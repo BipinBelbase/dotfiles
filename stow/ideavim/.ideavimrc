@@ -15,6 +15,9 @@ set sidescrolloff=8
 let mapleader=" "
 
 " Shift+H / Shift+L = previous/next editor tab
+nmap H <Action>(PreviousTab)
+nmap L <Action>(NextTab)
+
 " Leader + hjkl = move between split panes
 nnoremap <leader>h <C-w>h
 nnoremap <leader>j <C-w>j
@@ -80,13 +83,16 @@ nnoremap <leader>d "_d
 vnoremap <leader>d "_d
 
 " ---------------------------------
-" Explorer / Side menu toggle
+" Project file navigation
 " ---------------------------------
-" Space e = toggle Project (file explorer)
-nnoremap <leader>e :action ActivateProjectToolWindow<CR>
-
-" If you want "toggle" behavior more explicitly, also map:
-" nnoremap <leader>E :action HideAllWindows<CR>
+" Space e toggles Project from the editor and closes it from inside the tree.
+let g:NERDTreeMapQuit = "<Space>e"
+set NERDTree
+nnoremap <leader>e :NERDTreeToggle<CR>
+nmap <leader>ff <Action>(GotoFile)
+nmap <leader>, <Action>(RecentFiles)
+nmap <leader>fR <Action>(RecentFiles)
+nmap <leader>/ <Action>(FindInPath)
 
 " Netrw-like mapping: <leader>pv -> project view
 nnoremap <leader>pv :action ActivateProjectToolWindow<CR>
@@ -130,7 +136,17 @@ nnoremap <C-f> :action TerminalToolwindow<CR>
 " ---------------------------------
 " Run / Debug (closest to your runner)
 " ---------------------------------
-nnoremap <leader>rr :action Run<CR>
+" Run the cell and advance, or run the whole notebook / current context.
+function! RunFromEditor()
+  if @% =~? '\.ipynb$'
+    action NotebookRunAllAction
+  else
+    action RunClass
+  endif
+endfunction
+
+nmap <leader><CR> <Action>(NotebookRunCellSelectBelowAction)
+nnoremap <leader>rr :call RunFromEditor()<CR>
 nnoremap <leader>rd :action Debug<CR>
 nnoremap <leader>rs :action Stop<CR>
 

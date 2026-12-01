@@ -86,6 +86,8 @@ brew "asmvik/formulae/yabai", args: ["HEAD"], trusted: true
 cask "antigravity-cli"
 # OpenAI's official ChatGPT desktop app
 cask "chatgpt"
+# Anthropic's terminal coding assistant
+cask "claude-code"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
 # App to build and share containerised applications and microservices
@@ -105,7 +107,6 @@ vscode "ms-vscode.cpptools"
 vscode "openai.chatgpt"
 vscode "platformio.platformio-ide"
 cargo "rustlings"
-npm "@anthropic-ai/claude-code"
 npm "@github/copilot"
 npm "live-server"
 npm "typescript-language-server"

@@ -44,8 +44,7 @@ cmd + shift - l : yabai -m window --swap east || (yabai -m window --display east
 
 # Window control
 # alt - q : yabai -m window --close
-cmd - f : yabai -m window --toggle zoom-fullscreen
-# alt + shift - f : yabai -m window --toggle native-fullscreen
+alt + shift - f : yabai -m window --toggle zoom-fullscreen
 
 # Switch spaces
 # Space switching is handled directly by yabai through skhd.

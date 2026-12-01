@@ -58,6 +58,7 @@ yabai -m config mouse_modifier  alt
 yabai -m config mouse_action1   move  # Alt+Left-click drag → move window
 yabai -m config mouse_action2   resize  # Alt+Right-click drag → resize window
 
+yabai -m rule --add label=finder-preview app="^(Finder|Preview)$" manage=off
 yabai -m rule --add app="Music" manage=off
 yabai -m rule --add app="TV" manage=off
 yabai -m rule --add app="^System Settings$" title=".*" manage=off
