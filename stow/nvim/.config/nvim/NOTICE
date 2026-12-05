@@ -1,0 +1,12 @@
+Portions of this configuration are adapted from LazyVim and lazy.nvim,
+both licensed under the Apache License, Version 2.0. The license is included
+in LICENSE.
+
+LazyVim contributors:
+https://github.com/LazyVim/LazyVim/tree/999700997f72227187d49d8b92667183dc7fc809
+
+lazy.nvim contributors:
+https://github.com/folke/lazy.nvim/tree/85c7ff3711b730b4030d03144f6db6375044ae82
+
+The migrated defaults, startup hooks and package configuration have been
+modified to run from this profile using Neovim's native packages.

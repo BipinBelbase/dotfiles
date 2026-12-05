@@ -1,0 +1,229 @@
+{
+  "plugins": {
+    "LuaSnip": {
+      "rev": "0abc8f390b278c3b4aabc4c004ac8a088b65cf24",
+      "src": "https://github.com/L3MON4D3/LuaSnip.git",
+      "version": "'0abc8f390b278c3b4aabc4c004ac8a088b65cf24'"
+    },
+    "async.nvim": {
+      "rev": "15f28ec323a75f34f317336831c00c2d1b0a7192",
+      "src": "https://github.com/lewis6991/async.nvim.git",
+      "version": "'15f28ec323a75f34f317336831c00c2d1b0a7192'"
+    },
+    "blink.cmp": {
+      "rev": "78336bc89ee5365633bcf754d93df01678b5c08f",
+      "src": "https://github.com/saghen/blink.cmp.git",
+      "version": "'78336bc89ee5365633bcf754d93df01678b5c08f'"
+    },
+    "clangd_extensions.nvim": {
+      "rev": "78c2ecd659d54972be17aa6ba2deac3c53223b80",
+      "src": "https://github.com/p00f/clangd_extensions.nvim.git",
+      "version": "'78c2ecd659d54972be17aa6ba2deac3c53223b80'"
+    },
+    "conform.nvim": {
+      "rev": "016802de402556da54c36bd7359b441266b01cdd",
+      "src": "https://github.com/stevearc/conform.nvim.git",
+      "version": "'016802de402556da54c36bd7359b441266b01cdd'"
+    },
+    "friendly-snippets": {
+      "rev": "b4d01b0fdf3c9a549961c2f9ffe8dc09be166219",
+      "src": "https://github.com/rafamadriz/friendly-snippets.git",
+      "version": "'b4d01b0fdf3c9a549961c2f9ffe8dc09be166219'"
+    },
+    "hardtime.nvim": {
+      "rev": "5165840fe680eab46de1fc6dbff48f148fdcf018",
+      "src": "https://github.com/m4xshen/hardtime.nvim.git",
+      "version": "'5165840fe680eab46de1fc6dbff48f148fdcf018'"
+    },
+    "harpoon": {
+      "rev": "87b1a3506211538f460786c23f98ec63ad9af4e5",
+      "src": "https://github.com/ThePrimeagen/harpoon.git",
+      "version": "'87b1a3506211538f460786c23f98ec63ad9af4e5'"
+    },
+    "lazydev.nvim": {
+      "rev": "ff2cbcba459b637ec3fd165a2be59b7bbaeedf0d",
+      "src": "https://github.com/folke/lazydev.nvim.git",
+      "version": "'ff2cbcba459b637ec3fd165a2be59b7bbaeedf0d'"
+    },
+    "lsp_signature.nvim": {
+      "rev": "1997451c4c9956a1380d8bea4b0e33ebdf07976e",
+      "src": "https://github.com/ray-x/lsp_signature.nvim.git",
+      "version": "'1997451c4c9956a1380d8bea4b0e33ebdf07976e'"
+    },
+    "lualine.nvim": {
+      "rev": "221ce6b2d999187044529f49da6554a92f740a96",
+      "src": "https://github.com/nvim-lualine/lualine.nvim.git",
+      "version": "'221ce6b2d999187044529f49da6554a92f740a96'"
+    },
+    "mason-lspconfig.nvim": {
+      "rev": "b3298993d55fa194279b5eb9dbfb3a43da65cadf",
+      "src": "https://github.com/mason-org/mason-lspconfig.nvim.git",
+      "version": "'b3298993d55fa194279b5eb9dbfb3a43da65cadf'"
+    },
+    "mason-nvim-dap.nvim": {
+      "rev": "9a10e096703966335bd5c46c8c875d5b0690dade",
+      "src": "https://github.com/jay-babu/mason-nvim-dap.nvim.git",
+      "version": "'9a10e096703966335bd5c46c8c875d5b0690dade'"
+    },
+    "mason-tool-installer.nvim": {
+      "rev": "443f1ef8b5e6bf47045cb2217b6f748a223cf7dc",
+      "src": "https://github.com/WhoIsSethDaniel/mason-tool-installer.nvim.git",
+      "version": "'443f1ef8b5e6bf47045cb2217b6f748a223cf7dc'"
+    },
+    "mason.nvim": {
+      "rev": "2a6940af80375532e5e9e7c1f2fc6319a1b7a69d",
+      "src": "https://github.com/mason-org/mason.nvim.git",
+      "version": "'2a6940af80375532e5e9e7c1f2fc6319a1b7a69d'"
+    },
+    "mini.ai": {
+      "rev": "6c39ae7b11abe479fbe1bc81bf00ac6bca7afa07",
+      "src": "https://github.com/nvim-mini/mini.ai.git",
+      "version": "'6c39ae7b11abe479fbe1bc81bf00ac6bca7afa07'"
+    },
+    "mini.diff": {
+      "rev": "626b8a5b93874c4d05ca25aedec56cfff0b378fb",
+      "src": "https://github.com/nvim-mini/mini.diff.git",
+      "version": "'626b8a5b93874c4d05ca25aedec56cfff0b378fb'"
+    },
+    "mini.icons": {
+      "rev": "f642e3ba8c12afbc8f32f6d77ef6597eac56786f",
+      "src": "https://github.com/nvim-mini/mini.icons.git",
+      "version": "'f642e3ba8c12afbc8f32f6d77ef6597eac56786f'"
+    },
+    "mini.pairs": {
+      "rev": "b1c5a726921b7a8c9321e9a7a208aa0571de5810",
+      "src": "https://github.com/nvim-mini/mini.pairs.git",
+      "version": "'b1c5a726921b7a8c9321e9a7a208aa0571de5810'"
+    },
+    "noice.nvim": {
+      "rev": "7bfd942445fb63089b59f97ca487d605e715f155",
+      "src": "https://github.com/folke/noice.nvim.git",
+      "version": "'7bfd942445fb63089b59f97ca487d605e715f155'"
+    },
+    "nui.nvim": {
+      "rev": "10fc361835c856ba4233ef5ea135b919bf3dce97",
+      "src": "https://github.com/MunifTanjim/nui.nvim.git",
+      "version": "'10fc361835c856ba4233ef5ea135b919bf3dce97'"
+    },
+    "nvim-dap": {
+      "rev": "cfa2d58f4537aca6ca83e2de1a0d9f1491121264",
+      "src": "https://github.com/mfussenegger/nvim-dap.git",
+      "version": "'cfa2d58f4537aca6ca83e2de1a0d9f1491121264'"
+    },
+    "nvim-dap-python": {
+      "rev": "1808458eba2b18f178f990e01376941a42c7f93b",
+      "src": "https://github.com/mfussenegger/nvim-dap-python.git",
+      "version": "'1808458eba2b18f178f990e01376941a42c7f93b'"
+    },
+    "nvim-dap-ui": {
+      "rev": "cc9dd33aade7f20bae414d0cba163bc60d4d4b43",
+      "src": "https://github.com/rcarriga/nvim-dap-ui.git",
+      "version": "'cc9dd33aade7f20bae414d0cba163bc60d4d4b43'"
+    },
+    "nvim-dap-virtual-text": {
+      "rev": "fbdb48c2ed45f4a8293d0d483f7730d24467ccb6",
+      "src": "https://github.com/theHamsta/nvim-dap-virtual-text.git",
+      "version": "'fbdb48c2ed45f4a8293d0d483f7730d24467ccb6'"
+    },
+    "nvim-lint": {
+      "rev": "3d55c8f67c6ae5c15e1042571e107c7a3d5c5f4e",
+      "src": "https://github.com/mfussenegger/nvim-lint.git",
+      "version": "'3d55c8f67c6ae5c15e1042571e107c7a3d5c5f4e'"
+    },
+    "nvim-lspconfig": {
+      "rev": "a9bb4d5f4276aa5cddc015faa3ecc5a7b5a26b14",
+      "src": "https://github.com/neovim/nvim-lspconfig.git",
+      "version": "'a9bb4d5f4276aa5cddc015faa3ecc5a7b5a26b14'"
+    },
+    "nvim-nio": {
+      "rev": "edcc181a875301dd21840189aa2f2f9ad69fc172",
+      "src": "https://github.com/nvim-neotest/nvim-nio.git",
+      "version": "'edcc181a875301dd21840189aa2f2f9ad69fc172'"
+    },
+    "nvim-treesitter": {
+      "rev": "728e031f6b11d03d1f0708b7dc4fb0f1d9c8a137",
+      "src": "https://github.com/nvim-treesitter/nvim-treesitter.git",
+      "version": "'728e031f6b11d03d1f0708b7dc4fb0f1d9c8a137'"
+    },
+    "nvim-treesitter-textobjects": {
+      "rev": "5c7b0263797dfd1bd6202f2b219f3b53a80b2187",
+      "src": "https://github.com/nvim-treesitter/nvim-treesitter-textobjects.git",
+      "version": "'5c7b0263797dfd1bd6202f2b219f3b53a80b2187'"
+    },
+    "nvim-ts-autotag": {
+      "rev": "88c1453db4ba7dd24131086fe51fdf74e587d275",
+      "src": "https://github.com/windwp/nvim-ts-autotag.git",
+      "version": "'88c1453db4ba7dd24131086fe51fdf74e587d275'"
+    },
+    "plenary.nvim": {
+      "rev": "74b06c6c75e4eeb3108ec01852001636d85a932b",
+      "src": "https://github.com/nvim-lua/plenary.nvim.git",
+      "version": "'74b06c6c75e4eeb3108ec01852001636d85a932b'"
+    },
+    "refactoring.nvim": {
+      "rev": "684b3484796ea44595bebbfddee4fa4dbfc90939",
+      "src": "https://github.com/ThePrimeagen/refactoring.nvim.git",
+      "version": "'684b3484796ea44595bebbfddee4fa4dbfc90939'"
+    },
+    "snacks.nvim": {
+      "rev": "882c996cf28183f4d63640de0b4c02ec886d01f2",
+      "src": "https://github.com/folke/snacks.nvim.git",
+      "version": "'882c996cf28183f4d63640de0b4c02ec886d01f2'"
+    },
+    "telescope-fzf-native.nvim": {
+      "rev": "b25b749b9db64d375d782094e2b9dce53ad53a40",
+      "src": "https://github.com/nvim-telescope/telescope-fzf-native.nvim.git",
+      "version": "'b25b749b9db64d375d782094e2b9dce53ad53a40'"
+    },
+    "telescope.nvim": {
+      "rev": "40aedd8a68c78a656a10a8d62d80c54af59420fb",
+      "src": "https://github.com/nvim-telescope/telescope.nvim.git",
+      "version": "'40aedd8a68c78a656a10a8d62d80c54af59420fb'"
+    },
+    "tokyonight.nvim": {
+      "rev": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "src": "https://github.com/folke/tokyonight.nvim.git",
+      "version": "'cdc07ac78467a233fd62c493de29a17e0cf2b2b6'"
+    },
+    "trouble.nvim": {
+      "rev": "bd67efe408d4816e25e8491cc5ad4088e708a69a",
+      "src": "https://github.com/folke/trouble.nvim.git",
+      "version": "'bd67efe408d4816e25e8491cc5ad4088e708a69a'"
+    },
+    "ts-comments.nvim": {
+      "rev": "a59d6092213447450191122c9346f309161504cb",
+      "src": "https://github.com/folke/ts-comments.nvim.git",
+      "version": "'a59d6092213447450191122c9346f309161504cb'"
+    },
+    "undotree": {
+      "rev": "6fa6b57cda8459e1e4b2ca34df702f55242f4e4d",
+      "src": "https://github.com/mbbill/undotree.git",
+      "version": "'6fa6b57cda8459e1e4b2ca34df702f55242f4e4d'"
+    },
+    "venv-selector.nvim": {
+      "rev": "cc4bb3975de8835291f9bb45889e96c6b2795fc4",
+      "src": "https://github.com/linux-cultist/venv-selector.nvim.git",
+      "version": "'cc4bb3975de8835291f9bb45889e96c6b2795fc4'"
+    },
+    "vim-dadbod": {
+      "rev": "6d1d41da4873a445c5605f2005ad2c68c99d8770",
+      "src": "https://github.com/tpope/vim-dadbod.git",
+      "version": "'6d1d41da4873a445c5605f2005ad2c68c99d8770'"
+    },
+    "vim-dadbod-completion": {
+      "rev": "a8dac0b3cf6132c80dc9b18bef36d4cf7a9e1fe6",
+      "src": "https://github.com/kristijanhusak/vim-dadbod-completion.git",
+      "version": "'a8dac0b3cf6132c80dc9b18bef36d4cf7a9e1fe6'"
+    },
+    "vim-dadbod-ui": {
+      "rev": "afd07819d8efcefc3317205b855ad4e3513b0011",
+      "src": "https://github.com/kristijanhusak/vim-dadbod-ui.git",
+      "version": "'afd07819d8efcefc3317205b855ad4e3513b0011'"
+    },
+    "which-key.nvim": {
+      "rev": "3aab2147e74890957785941f0c1ad87d0a44c15a",
+      "src": "https://github.com/folke/which-key.nvim.git",
+      "version": "'3aab2147e74890957785941f0c1ad87d0a44c15a'"
+    }
+  }
+}
