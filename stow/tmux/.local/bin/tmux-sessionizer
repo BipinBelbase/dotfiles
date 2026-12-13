@@ -11,7 +11,9 @@ selected=$(find "$HOME" \
     -type d -name '.oh-my-zsh' -prune -o \
     -type d -print | fzf) || exit 0
 
-selected_name=$(basename "$selected" | tr . _)
+# tmux turns '.' and ':' into '_' in session names; match it so the
+# has-session and switch-client lookups below find the session again.
+selected_name=$(basename "$selected" | tr '.:' '__')
 
 if [[ -z $TMUX ]]; then
     # Outside tmux: attach or create
