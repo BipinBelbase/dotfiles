@@ -72,10 +72,12 @@ zsh_files() {
   chmod +x "$HOME/.tmux/plugins/tpm/tpm"
   unset TMUX TMUX_TMPDIR
   socket="dotfiles-check-$$-$BATS_TEST_NUMBER"
+  # Run from the sandbox: with -v, tmux writes its client and server logs
+  # to the current folder, and they are printed if anything goes wrong.
+  cd "$SANDBOX" || return 1
   for conf in stow/tmux/.tmux.conf stow/linux-tmux/.tmux.conf; do
-    if ! tmux -L "$socket" -f /dev/null new-session -d -x 80 -y 24 'sleep 30'; then
-      # Show why the server would not start (logs land in the current dir).
-      (cd "$SANDBOX" && tmux -vv -L "$socket-debug" -f /dev/null new-session -d 'sleep 1'; cat tmux-*.log) >&2 || true
+    if ! tmux -v -L "$socket" -f /dev/null new-session -d 'sleep 30'; then
+      cat tmux-*.log >&2 || true
       return 1
     fi
     run tmux -L "$socket" source-file "$REPO_ROOT/$conf"
