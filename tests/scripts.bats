@@ -51,6 +51,18 @@ run_isolated() {
   grep -Fx "tmux switch-client -t my_project_v2" "$CALLS"
 }
 
+@test "Linux sessionizer: a pick made before the directory scan finishes still opens" {
+  # fzf answers as soon as the user picks, often while find is still
+  # listing directories. find is then cut off with SIGPIPE; that must not
+  # throw the user's choice away.
+  for i in $(seq 1 3000); do mkdir -p "$HOME/many/directory-number-$i"; done
+  stub fzf "echo '$HOME/code/my.project:v2'"
+  stub tmux
+  run_isolated "$LINUX_BIN/tmux-sessionizer"
+  assert_status 0
+  grep -Fx "tmux new-session -A -s my_project_v2 -c $HOME/code/my.project:v2" "$CALLS"
+}
+
 @test "Mac sessionizer: outside tmux it attaches, inside it switches" {
   stub fzf "cat >/dev/null; echo '$HOME/code/my.project:v2'"
   stub tmux 'case "$1" in has-session) exit 1 ;; esac'
