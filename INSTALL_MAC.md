@@ -50,6 +50,9 @@ Mac. Existing conflicting destinations are moved to timestamped backups.
 The full installation has not yet been proven on a clean Mac. Keep the
 ServBay-managed `~/.bash_profile` outside the managed paths.
 
+The installer skips the pauses between its banners by default. Add `--slow` (or set
+`DOTFILES_SLOW=true`) to play the banners with their original pauses.
+
 ## Restart after an interrupted stage
 
 The installer can resume at a named stage. Earlier stages are skipped:

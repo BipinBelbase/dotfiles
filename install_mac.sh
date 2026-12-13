@@ -29,6 +29,7 @@ FILES=(
 
 # === FLAGS ===
 DRY_RUN=false
+SLOW=${DOTFILES_SLOW:-false}
 SHOW_HELP=false
 CHECK_ONLY=false
 UPDATE_TPM=false
@@ -62,6 +63,9 @@ for arg in "$@"; do
     --check)
         CHECK_ONLY=true
         ;;
+    --slow)
+        SLOW=true
+        ;;
     --update-tpm)
         UPDATE_TPM=true
         ;;
@@ -87,6 +91,8 @@ Options:
   --module=NAME       Link only one module: zsh, nvim, tmux, ghostty,
                       yabai, skhd, wm, bash, ideavim, vscode.
   --dry-run           Preview the full setup without applying changes.
+  --slow              Play the banners with their original pauses
+                      (or set DOTFILES_SLOW=true). Default is fast.
   --from=STEP         Resume at a stage: homebrew, git, clone, packages,
                       zsh, tmux, links.
   --update-tpm        Explicitly update an existing TPM checkout.
@@ -100,6 +106,11 @@ Example:
   ./install_mac.sh --update-tpm
 EOF
     exit 0
+fi
+
+# The banners stay; their pauses (over 3 minutes in total) only play with --slow.
+if [[ "$SLOW" != true ]]; then
+    sleep() { :; }
 fi
 
 run() {
@@ -153,7 +164,7 @@ if $CHECK_ONLY && $DRY_RUN; then
     echo "❌ Use --check by itself; it is already read-only."
     exit 1
 fi
-if $CHECK_ONLY && "$FROM_STEP" != homebrew; then
+if $CHECK_ONLY && [[ "$FROM_STEP" != homebrew ]]; then
     echo "❌ --check cannot be combined with --from."
     exit 1
 fi
@@ -552,7 +563,7 @@ if [ -f "$BFILE" ]; then
     else
         echo "🍻 Installing only missing Brew packages from Brewfile..."
         sleep 3
-        run "brew bundle install --file='$BFILE' --no-upgrade --no-lock"
+        run "brew bundle install --file='$BFILE' --no-upgrade"
     fi
     # Replacing these binaries can invalidate macOS Accessibility/Input Monitoring approvals.
     PINNED="$(brew list --pinned || true)"
