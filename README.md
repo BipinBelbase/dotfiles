@@ -21,7 +21,8 @@ exist.
 - `install_mac.sh`: Mac installer, retaining the original designed sequence.
 - `docs/`: migration status, setup instructions, and future platform notes.
 - `archive/legacy-root/`: read-only snapshot of the previous root structure.
-- `tests/`: the two existing root checks, with repository paths updated.
+- `tests/`: Bats tests for both installers, the helper scripts and every
+  config file, plus the two original checks. CI runs them on Ubuntu and macOS.
 
 The older AI-created `dotfiles2.0` settings and installer were not carried
 forward. Its former package organization informed the folder layout.
@@ -40,6 +41,8 @@ macOS-only window tools and app settings are not installed on Linux. See
 [`docs/PLANNING_FOR_LINUX.md`](docs/PLANNING_FOR_LINUX.md).
 
 Review Linux actions with `./install.sh --dry-run`, then run `./install.sh`.
+`./install_linux.sh --check` reports which links and tools are in place
+without changing anything.
 For macOS, use `./install_mac.sh --check` before repairing or extending that
 setup. Windows remains future work.
 
@@ -53,6 +56,15 @@ Use `./install_mac.sh --check` before a full rerun. A green check means the
 managed setup is already present; Homebrew may refresh its local metadata cache.
 
 For yabai/skhd failures, read the [diagnosis and recovery runbook](docs/YABAI_TROUBLESHOOTING.md) before changing shortcuts or macOS settings.
+
+## Tests
+
+Run `tests/run.sh` before pushing a change. It needs `bats`, `shellcheck`,
+`zsh`, `tmux` and `lua` (on a Mac: `brew install bats-core shellcheck tmux lua`).
+The tests run each installer inside a throwaway home folder with package
+managers and downloads replaced by fakes, so they never touch your real setup
+or install anything. GitHub Actions runs the same suite on Ubuntu and macOS for
+every pull request.
 
 ## Start here
 
