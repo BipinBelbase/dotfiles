@@ -75,11 +75,14 @@ zsh_files() {
   printf '#!/bin/sh\nexit 0\n' >"$HOME/.tmux/plugins/tpm/tpm"
   chmod +x "$HOME/.tmux/plugins/tpm/tpm"
   unset TMUX TMUX_TMPDIR
-  socket="dotfiles-check-$$-$BATS_TEST_NUMBER"
   # Run from the sandbox: with -v, tmux writes its client and server logs
   # to the current folder, and they are printed if anything goes wrong.
   cd "$SANDBOX" || return 1
   for conf in stow/tmux/.tmux.conf stow/linux-tmux/.tmux.conf; do
+    # One server per config: a new client on a socket whose server is still
+    # shutting down after kill-server fails with "server exited unexpectedly".
+    socket="dotfiles-check-$$-$BATS_TEST_NUMBER-${conf%%/.tmux.conf}"
+    socket=${socket//\//-}
     if ! tmux -v -L "$socket" -f /dev/null new-session -d 'sleep 30'; then
       cat tmux-*.log >&2 || true
       return 1
