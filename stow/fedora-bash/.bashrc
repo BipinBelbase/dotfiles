@@ -77,7 +77,7 @@ if [[ $- == *i* ]]; then
     j() {
       local target
       target=$(zoxide query --interactive "$@") || return
-      builtin cd -- "$target"
+      builtin cd -- "$target" || return
     }
   fi
 

@@ -1,4 +1,6 @@
 # shellcheck shell=bash
+# `status` and `output` are set by bats' `run`.
+# shellcheck disable=SC2154
 # Shared helpers for the bats suites. Every test runs against a throwaway
 # HOME and a PATH whose first entry holds logging stubs, so no test can touch
 # the real home directory, install packages, or reach the network.
@@ -8,6 +10,7 @@ export REPO_ROOT
 
 # System directories only; Homebrew and user tool paths are left out on
 # purpose so real package managers can never be reached by accident.
+# shellcheck disable=SC2034 # used by the .bats files that load this
 BASE_PATH="/usr/bin:/bin:/usr/sbin:/sbin"
 
 setup_sandbox() {
