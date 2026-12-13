@@ -20,7 +20,8 @@ setup() {
 }
 
 run_linux() {
-  run env -i HOME="$HOME" USER="$(id -un)" CALLS="$CALLS" \
+  mkdir -p "$SANDBOX/tmp"
+  run env -i HOME="$HOME" USER="$(id -un)" CALLS="$CALLS" TMPDIR="$SANDBOX/tmp" \
     PATH="$STUB_BIN:$BASE_PATH" "$REPO_ROOT/install_linux.sh" "$@"
 }
 
@@ -164,4 +165,81 @@ EOF
   [ "$(home_snapshot)" = "$before" ]
   run grep -E '^sudo ' "$CALLS"
   [ "$status" -ne 0 ]
+}
+
+nvim_asset() {
+  case "$(uname -m)" in
+    x86_64 | amd64) echo x86_64 ;;
+    aarch64 | arm64) echo arm64 ;;
+  esac
+}
+
+@test "an old Neovim is replaced by the official release, keeping backups" {
+  require_normal_user
+  asset="$(nvim_asset)"
+  [ -n "$asset" ] || skip "no Neovim release mapped for $(uname -m)"
+  # A fake release archive with the layout of the real one
+  mkdir -p "$SANDBOX/release/nvim-linux-$asset/bin" "$SANDBOX/release/nvim-linux-$asset/share/nvim/runtime"
+  printf '#!/bin/sh\necho "NVIM v0.12.0"\n' >"$SANDBOX/release/nvim-linux-$asset/bin/nvim"
+  chmod +x "$SANDBOX/release/nvim-linux-$asset/bin/nvim"
+  tar -czf "$SANDBOX/nvim.tar.gz" -C "$SANDBOX/release" "nvim-linux-$asset"
+  stub curl "while [ \$# -gt 0 ]; do [ \"\$1\" = -o ] && out=\$2; shift; done; cp '$SANDBOX/nvim.tar.gz' \"\$out\""
+  # The Neovim already on PATH is too old, and earlier installs exist.
+  mkdir -p "$HOME/.local/bin" "$HOME/.local/opt/nvim"
+  printf 'old install\n' >"$HOME/.local/opt/nvim/marker"
+  printf '#!/bin/sh\necho "NVIM v0.9.5"\n' >"$HOME/.local/bin/nvim"
+  chmod +x "$HOME/.local/bin/nvim"
+
+  run_linux --nvim-only
+  assert_status 0
+  assert_output_contains "Installed the official Neovim release"
+  [ -x "$HOME/.local/opt/nvim/bin/nvim" ]
+  [ ! -e "$HOME/.local/opt/nvim/marker" ]
+  old_opt=( "$HOME"/.local/opt/nvim.backup-* )
+  [ "$(cat "${old_opt[0]}/marker")" = "old install" ]
+  old_bin=( "$HOME"/.local/bin/nvim.backup-* )
+  grep -q 'v0.9.5' "${old_bin[0]}"
+  run env -i HOME="$HOME" PATH="$BASE_PATH" "$HOME/.local/bin/nvim" --version
+  assert_output_contains "NVIM v0.12.0"
+  # No download leftovers
+  [ -z "$(find "$HOME/.local" -name 'nvim-download.*' -o -name '.nvim-wrapper.*')" ]
+}
+
+@test "a failed Neovim download fails clearly and leaves nothing behind" {
+  require_normal_user
+  [ -n "$(nvim_asset)" ] || skip "no Neovim release mapped for $(uname -m)"
+  stub nvim 'echo "NVIM v0.9.5"'
+  stub curl 'exit 22'
+  mkdir -p "$HOME/.local/opt/nvim"
+  printf 'old install\n' >"$HOME/.local/opt/nvim/marker"
+
+  run_linux --nvim-only
+  [ "$status" -ne 0 ]
+  [ "$(cat "$HOME/.local/opt/nvim/marker")" = "old install" ]
+  leftovers="$(find "$HOME" -name 'nvim-download.*')"
+  [ -z "$leftovers" ] || { echo "left behind: $leftovers" >&2; return 1; }
+}
+
+@test "more than one option is rejected instead of silently ignored" {
+  run_linux --dry-run --nvim-only
+  assert_status 2
+  assert_output_contains "Usage:"
+}
+
+@test "a failed font or Minikube download is reported, cleaned up, and does not stop setup" {
+  require_normal_user
+  stub fc-list 'exit 0'   # font not installed yet
+  rm "$STUB_BIN/minikube" # Minikube not installed yet
+  stub curl 'exit 22'
+
+  run_linux
+  # Like the npm and Cargo tools, these are extras: setup goes on without
+  # them, says so, and still links every config.
+  assert_status 0
+  assert_output_contains "JetBrainsMono Nerd Font could not be downloaded"
+  assert_output_contains "Minikube could not be downloaded"
+  assert_link_to "$HOME/.zshrc" "$REPO_ROOT/stow/linux-zsh/.zshrc"
+  [ -z "$(ls -A "$SANDBOX/tmp")" ] || { ls -la "$SANDBOX/tmp" >&2; return 1; }
+  [ -z "$(find "$HOME" -name '.minikube.*')" ]
+  [ ! -e "$HOME/.local/bin/minikube" ]
 }

@@ -12,6 +12,10 @@ usage() {
   printf '%s\n' 'Detects Fedora, Arch, Debian, or Ubuntu; installs portable tools and links their configs.'
 }
 
+if [[ $# -gt 1 ]]; then
+  usage >&2
+  exit 2
+fi
 case "${1:-}" in
   --dry-run) dry_run=true ;;
   --nvim-only) nvim_only=true ;;
@@ -157,7 +161,7 @@ link_file() {
 }
 
 install_newer_neovim_if_needed() {
-  local current version major minor patch asset archive temp_dir extracted install_dir wrapper_tmp
+  local current version major minor patch asset temp_dir extracted install_dir wrapper_tmp
   if $dry_run; then
     say 'Would check the installed Neovim version after package installation and use the official release archive if it is older than 0.12.'
     return
@@ -188,10 +192,16 @@ install_newer_neovim_if_needed() {
   esac
   mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
   temp_dir=$(mktemp -d "$HOME/.local/opt/nvim-download.XXXXXX")
-  trap '[[ -z "${temp_dir:-}" ]] || rm -rf -- "$temp_dir"' RETURN
-  curl -fL --retry 3 "https://github.com/neovim/neovim/releases/latest/download/nvim-linux-${asset}.tar.gz" -o "$temp_dir/nvim.tar.gz"
-  tar -xzf "$temp_dir/nvim.tar.gz" -C "$temp_dir"
   extracted="$temp_dir/nvim-linux-${asset}"
+  # Download and unpack completely before touching the current install.
+  if ! curl -fL --retry 3 "https://github.com/neovim/neovim/releases/latest/download/nvim-linux-${asset}.tar.gz" -o "$temp_dir/nvim.tar.gz" ||
+    ! tar -xzf "$temp_dir/nvim.tar.gz" -C "$temp_dir" ||
+    [[ ! -x "$extracted/bin/nvim" ]]; then
+    rm -rf -- "$temp_dir"
+    say 'Neovim 0.12+ could not be downloaded; your current Neovim was left unchanged.'
+    say "Retry later with: $0 --nvim-only"
+    return 1
+  fi
   install_dir="$HOME/.local/opt/nvim"
   if [[ -e "$install_dir" ]]; then
     mv -- "$install_dir" "${install_dir}.backup-${timestamp}"
@@ -210,6 +220,7 @@ WRAPPER
     mv -- "$HOME/.local/bin/nvim" "$HOME/.local/bin/nvim.backup-${timestamp}"
   fi
   mv -- "$wrapper_tmp" "$HOME/.local/bin/nvim"
+  rm -rf -- "$temp_dir"
   say 'Installed the official Neovim release under ~/.local/opt/nvim.'
 }
 
@@ -229,9 +240,14 @@ install_nerd_font_if_needed() {
   fi
 
   temp_dir=$(mktemp -d)
-  curl -fL --retry 3 'https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.tar.xz' -o "$temp_dir/font.tar.xz"
   mkdir -p "$temp_dir/extracted"
-  tar -xJf "$temp_dir/font.tar.xz" -C "$temp_dir/extracted"
+  # The font is optional, so a failed download must not stop setup.
+  if ! curl -fL --retry 3 'https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.tar.xz' -o "$temp_dir/font.tar.xz" ||
+    ! tar -xJf "$temp_dir/font.tar.xz" -C "$temp_dir/extracted"; then
+    rm -rf -- "$temp_dir"
+    say 'The JetBrainsMono Nerd Font could not be downloaded; continuing without it.'
+    return 0
+  fi
   font_dir="$HOME/.local/share/fonts/dotfiles/JetBrainsMono"
   if [[ -e "$font_dir" ]]; then
     mv -- "$font_dir" "${font_dir}.backup-${timestamp}"
@@ -260,7 +276,12 @@ install_minikube_if_needed() {
   fi
   mkdir -p "$HOME/.local/bin"
   temp_binary=$(mktemp "$HOME/.local/bin/.minikube.XXXXXX")
-  curl -fL --retry 3 "https://github.com/kubernetes/minikube/releases/latest/download/minikube-linux-${asset}" -o "$temp_binary"
+  # Like the npm and Cargo tools, Minikube is an extra: report and go on.
+  if ! curl -fL --retry 3 "https://github.com/kubernetes/minikube/releases/latest/download/minikube-linux-${asset}" -o "$temp_binary"; then
+    rm -f -- "$temp_binary"
+    say 'Minikube could not be downloaded; continuing without it. Rerun this installer to try again.'
+    return 0
+  fi
   chmod 0755 "$temp_binary"
   destination="$HOME/.local/bin/minikube"
   if [[ -e "$destination" || -L "$destination" ]]; then
