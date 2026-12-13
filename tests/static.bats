@@ -55,12 +55,16 @@ zsh_files() {
   done
 }
 
-@test "shellcheck finds no errors" {
+@test "shellcheck finds no warnings" {
   command -v shellcheck >/dev/null || skip "shellcheck not installed"
   # shellcheck disable=SC2046
-  shellcheck --severity=error --shell=bash $(bash_scripts) $(bash_rc_files)
+  shellcheck --severity=warning --shell=bash $(bash_scripts)
+  # Interactive rc files source optional files that only exist at runtime.
   # shellcheck disable=SC2046
-  shellcheck --severity=error --shell=sh $(posix_scripts)
+  shellcheck --severity=warning --shell=bash --exclude=SC1090,SC1091 $(bash_rc_files)
+  # shellcheck disable=SC2046
+  shellcheck --severity=warning --shell=sh $(posix_scripts)
+  shellcheck --severity=warning tests/*.bats
 }
 
 @test "both tmux configs load in an isolated tmux server" {
