@@ -3,11 +3,9 @@ if [[ -x /opt/homebrew/bin/brew ]]; then
 elif [[ -x /usr/local/bin/brew ]]; then
   eval "$(/usr/local/bin/brew shellenv)"
 fi
-bindkey -s ^f "tmux-sessionizer\n"
-
-VIM="nvim"
+export EDITOR=nvim VISUAL=nvim
 
 
 if [[ -t 1 ]] && [[ $- == *i* ]] && command -v tmux &>/dev/null && [[ -z "$TMUX" ]]; then
-  tmux attach -t "$USER" || tmux new -s "$USER"
+  tmux new-session -A -s "$USER"
 fi

@@ -8,7 +8,6 @@
 # jo <CR> find fild and open in the vim
 
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
-echo "......"
 # Set VI mode (this must be early)
 set -o vi
 
@@ -22,6 +21,17 @@ fi
 #############################
 # Set the path to your Oh My Zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
+
+# Homebrew prefix from .zprofile's `brew shellenv`; avoids running `brew --prefix`
+# (slow) on every new shell.
+: ${HOMEBREW_PREFIX:=$([[ -d /opt/homebrew ]] && echo /opt/homebrew || echo /usr/local)}
+
+export EDITOR=nvim VISUAL=nvim
+
+# Extra completions go on fpath before Oh My Zsh runs compinit, so compinit
+# runs once instead of twice.
+[[ -d "$HOMEBREW_PREFIX/share/zsh-completions" ]] && fpath=("$HOMEBREW_PREFIX/share/zsh-completions" $fpath)
+[[ -d "$HOME/.docker/completions" ]] && fpath=("$HOME/.docker/completions" $fpath)
 
 
 # Declare plugins to load. (This must come before sourcing Oh My Zsh.)
@@ -39,12 +49,14 @@ source $ZSH/oh-my-zsh.sh
 function brew() {
   # Run the real brew command with all arguments
   command brew "$@"
+  local brew_status=$?
 
-  # Check if the command was install, uninstall, or remove
-  if [[ "$1" == "install" || "$1" == "uninstall" || "$1" == "remove" ]]; then
+  # Check if the command was install, uninstall, or remove, and only after it worked
+  if (( brew_status == 0 )) && [[ "$1" == "install" || "$1" == "uninstall" || "$1" == "remove" ]]; then
     echo "Updating Brewfile..."
-    brew bundle dump --file="$HOME/dotfiles/packages/Brewfile" --force
+    command brew bundle dump --file="$HOME/dotfiles/packages/Brewfile" --force --describe
   fi
+  return $brew_status
 }
 #############################
 # User Customizations & Aliases
@@ -62,9 +74,7 @@ function nvim() {
 if [[ "$OSTYPE" == "linux-gnu"* ]]; then
   alias vim='/usr/bin/nvim'       # Linux typical path
 elif [[ "$OSTYPE" == "darwin"* ]]; then
-  if command -v brew &>/dev/null; then
-    alias vim="$(brew --prefix)/bin/nvim"  # macOS Homebrew path
-  fi
+  alias vim="$HOMEBREW_PREFIX/bin/nvim"  # macOS Homebrew path
 fi
 alias ..='cd ..'
 alias python='python3'
@@ -88,19 +98,19 @@ alias help='navi'
 alias linux="ssh fareast"
 alias reload="source ~/.zshrc"
 extract () {
-     if [ -f $1 ] ; then
-         case $1 in
-             *.tar.bz2)   tar xjf $1        ;;
-             *.tar.gz)    tar xzf $1     ;;
-             *.bz2)       bunzip2 $1       ;;
-             *.rar)       rar x $1     ;;
-             *.gz)        gunzip $1     ;;
-             *.tar)       tar xf $1        ;;
-             *.tbz2)      tar xjf $1      ;;
-             *.tgz)       tar xzf $1       ;;
-             *.zip)       unzip $1     ;;
-             *.Z)         uncompress $1  ;;
-             *.7z)        7z x $1    ;;
+     if [ -f "$1" ] ; then
+         case "$1" in
+             *.tar.bz2)   tar xjf "$1"        ;;
+             *.tar.gz)    tar xzf "$1"     ;;
+             *.bz2)       bunzip2 "$1"       ;;
+             *.rar)       rar x "$1"     ;;
+             *.gz)        gunzip "$1"     ;;
+             *.tar)       tar xf "$1"        ;;
+             *.tbz2)      tar xjf "$1"      ;;
+             *.tgz)       tar xzf "$1"       ;;
+             *.zip)       unzip "$1"     ;;
+             *.Z)         uncompress "$1"  ;;
+             *.7z)        7z x "$1"    ;;
              *)           echo "'$1' cannot be extracted via extract()" ;;
          esac
      else
@@ -181,7 +191,7 @@ size() {
 }
 
 catr() {
-    tail -n "+$1" $3 | head -n "$(($2 - $1 + 1))"
+    tail -n "+$1" "$3" | head -n "$(($2 - $1 + 1))"
 }
 
 jo() {
@@ -204,11 +214,11 @@ j() {
       fzd
   else
     local target
-    target=$(zoxide query "$*")
-    if [ $? -eq 0 ]; then
+    if target=$(zoxide query -- "$@" 2>/dev/null); then
       cd "$target"
     else
-      cd "$(zoxide query -l | fzd)"
+      # No direct match: pick from every remembered directory.
+      target=$(zoxide query -l | fzf --height 60% --layout=reverse --border --query "$*") && cd "$target"
     fi
   fi
 }
@@ -251,10 +261,10 @@ alias tls='tmux ls'
 # Additional Tools: Powerlevel10k & Plugins
 #############################
 # Load Powerlevel10k theme (installed via Homebrew)
-source "$(brew --prefix)/share/powerlevel10k/powerlevel10k.zsh-theme"
+source "$HOMEBREW_PREFIX/share/powerlevel10k/powerlevel10k.zsh-theme"
 
-source "$(brew --prefix)/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
-source "$(brew --prefix)/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+source "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+source "$HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 
 #############################
 # #############################
@@ -272,7 +282,6 @@ if [[ -d "$HOME/.cargo/bin" ]]; then
   export PATH="$HOME/.cargo/bin:$PATH"
 fi
 
-bindkey -s '^F' 'tmux-sessionizer\n'
 # Define a function named "ff"
 ff() {
     if [ -n "$TMUX" ]; then
@@ -296,9 +305,13 @@ tmux_sessionizer_widget() {
 }
 # 2) Register it as a ZLE widget
 zle -N tmux_sessionizer_widget
-# 3) Bind Ctrl+F (ASCII ^F) to that widget
-bindkey '^F' tmux_sessionizer_widget
-bindkey '^Y' autosuggest-accept
+# 3) Bind Ctrl+F (ASCII ^F) and Ctrl+Y after zsh-vi-mode starts. zsh-vi-mode
+#    resets key bindings at the first prompt, so bindings made directly here
+#    were lost (Ctrl+F moved the cursor and Ctrl+Y yanked instead).
+zvm_after_init() {
+  bindkey '^F' tmux_sessionizer_widget
+  bindkey '^Y' autosuggest-accept
+}
 
 # Enable menu-style completions
 zstyle ':completion:*' menu select
@@ -318,16 +331,8 @@ appledock() {
   fi
   killall Dock >/dev/null 2>&1
 }
-if command -v brew &>/dev/null; then
-  OPENJDK_PREFIX="$(brew --prefix openjdk 2>/dev/null)"
-  if [[ -n "$OPENJDK_PREFIX" && -d "$OPENJDK_PREFIX/bin" ]]; then
-    export PATH="$OPENJDK_PREFIX/bin:$PATH"
-  fi
+# openjdk's stable opt path; `brew --prefix openjdk` took about half a second per shell.
+if [[ -d "$HOMEBREW_PREFIX/opt/openjdk/bin" ]]; then
+  export PATH="$HOMEBREW_PREFIX/opt/openjdk/bin:$PATH"
 fi
-# The following lines have been added by Docker Desktop to enable Docker CLI completions.
-if [[ -d "$HOME/.docker/completions" ]]; then
-  fpath=("$HOME/.docker/completions" $fpath)
-fi
-autoload -Uz compinit
-compinit
-# End of Docker CLI completions
+# Docker CLI completions are added to fpath near the top, before Oh My Zsh's compinit.
