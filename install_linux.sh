@@ -231,7 +231,9 @@ WRAPPER
 
 install_nerd_font_if_needed() {
   local font_dir temp_dir
-  if command -v fc-list >/dev/null 2>&1 && fc-list : family | grep -Fq 'JetBrainsMono Nerd Font'; then
+  # Feed grep through process substitution: in a pipe, grep -q exits at the
+  # first match, fc-list gets a broken pipe, and pipefail makes it look missing.
+  if command -v fc-list >/dev/null 2>&1 && grep -Fq 'JetBrainsMono Nerd Font' < <(fc-list : family); then
     say 'JetBrainsMono Nerd Font is already installed.'
     return
   fi
@@ -305,7 +307,7 @@ install_user_dev_tools() {
     elif ! npm install --global --prefix "$HOME/.local" "${npm_packages[@]}"; then
       say 'Some npm tools could not be installed. Retry after checking the npm output above.'
     fi
-  elif $dry_run && printf '%s\n' "${required_packages[@]}" "${optional_packages[@]}" | grep -Eq '^(nodejs-npm|npm)$'; then
+  elif $dry_run && grep -Eq '^(nodejs-npm|npm)$' < <(printf '%s\n' "${required_packages[@]}" "${optional_packages[@]}"); then
     say "Would install user-local npm tools after the distro package manager installs npm: ${npm_packages[*]}"
   else
     say 'npm is unavailable; skipping user-local JavaScript tools.'
@@ -317,7 +319,7 @@ install_user_dev_tools() {
     elif ! cargo install --locked rustlings; then
       say 'Rustlings could not be installed. Retry with: cargo install --locked rustlings'
     fi
-  elif $dry_run && printf '%s\n' "${required_packages[@]}" "${optional_packages[@]}" | grep -Eq '^(cargo|rust)$'; then
+  elif $dry_run && grep -Eq '^(cargo|rust)$' < <(printf '%s\n' "${required_packages[@]}" "${optional_packages[@]}"); then
     say 'Would install Rustlings after the distro package manager installs Cargo.'
   else
     say 'Cargo is unavailable; skipping Rustlings.'

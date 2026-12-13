@@ -272,3 +272,15 @@ nvim_asset() {
   assert_output_contains "MISMATCH .tmux.conf"
   [ "$(cat "$HOME/.tmux.conf")" = "hand edited" ]
 }
+
+@test "an installed Nerd Font is recognised even when fc-list prints many fonts" {
+  require_normal_user
+  # grep -q stops at the first match; fc-list keeps writing and, with
+  # pipefail, its broken pipe used to make the font look missing.
+  stub fc-list 'echo "JetBrainsMono Nerd Font"; i=0; while [ $i -lt 200000 ]; do echo "Some Other Font $i"; i=$((i+1)); done'
+  run_linux
+  assert_status 0
+  assert_output_contains "JetBrainsMono Nerd Font is already installed."
+  run grep -F 'nerd-fonts' "$CALLS"
+  [ "$status" -ne 0 ]
+}
