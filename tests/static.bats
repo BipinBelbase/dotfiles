@@ -70,17 +70,18 @@ zsh_files() {
   mkdir -p "$HOME/.tmux/plugins/tpm"
   printf '#!/bin/sh\nexit 0\n' >"$HOME/.tmux/plugins/tpm/tpm"
   chmod +x "$HOME/.tmux/plugins/tpm/tpm"
-  # Short socket directory: macOS limits socket paths to about 104 bytes.
-  TMUX_TMPDIR="$(mktemp -d /tmp/dotfiles-tmux.XXXXXX)"
-  export TMUX_TMPDIR
-  unset TMUX
+  unset TMUX TMUX_TMPDIR
+  socket="dotfiles-check-$$-$BATS_TEST_NUMBER"
   for conf in stow/tmux/.tmux.conf stow/linux-tmux/.tmux.conf; do
-    tmux -L check -f /dev/null new-session -d -x 80 -y 24 'sleep 30'
-    run tmux -L check source-file "$REPO_ROOT/$conf"
-    tmux -L check kill-server || true
-    [ "$status" -eq 0 ] || { echo "$conf: $output" >&2; rm -rf "$TMUX_TMPDIR"; return 1; }
+    if ! tmux -L "$socket" -f /dev/null new-session -d -x 80 -y 24 'sleep 30'; then
+      # Show why the server would not start (logs land in the current dir).
+      (cd "$SANDBOX" && tmux -vv -L "$socket-debug" -f /dev/null new-session -d 'sleep 1'; cat tmux-*.log) >&2 || true
+      return 1
+    fi
+    run tmux -L "$socket" source-file "$REPO_ROOT/$conf"
+    tmux -L "$socket" kill-server || true
+    [ "$status" -eq 0 ] || { echo "$conf: $output" >&2; return 1; }
   done
-  rm -rf "$TMUX_TMPDIR"
 }
 
 @test "Lua configs and tests compile" {
