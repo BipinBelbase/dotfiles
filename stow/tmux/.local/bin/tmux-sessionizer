@@ -1,30 +1,17 @@
 #!/usr/bin/env bash
 
-# Skipped folders: same list as before, plus node_modules. fd searches in
-# parallel and is much faster than find on a large home folder; find is the
-# fallback when fd is missing.
-if command -v fd >/dev/null 2>&1; then
-    list_dirs() {
-        fd --type d --hidden --no-ignore-vcs \
-            --exclude .git --exclude Library --exclude .local --exclude raycast \
-            --exclude .npm --exclude .cache --exclude .oh-my-zsh --exclude node_modules \
-            . "$HOME"
-    }
-else
-    list_dirs() {
-        find "$HOME" \
-            -type d \( -name '.git' -o -name 'Library' -o -name '.local' -o -name 'raycast' \
-                -o -name '.npm' -o -name '.cache' -o -name '.oh-my-zsh' -o -name 'node_modules' \) -prune -o \
-            -type d -print
-    }
-fi
+selected=$(find "$HOME" \
+    -type d -name '.git' -prune -o \
+    -type d -name 'Library' -prune -o \
+    -type d -name '.local' -prune -o \
+    -type d -name 'raycast' -prune -o \
+    -type d -name '.npm' -prune -o \
+    -type d -name '.cache' -prune -o \
+    -type d -name '.DS_Store' -prune -o \
+    -type d -name '.oh-my-zsh' -prune -o \
+    -type d -print | fzf) || exit 0
 
-selected=$(list_dirs 2>/dev/null | fzf) || exit 0
-[[ -n "$selected" ]] || exit 0
-selected=${selected%/}
-
-# tmux session names cannot contain "." or ":".
-selected_name=$(basename "$selected" | tr '.:' '__')
+selected_name=$(basename "$selected" | tr . _)
 
 if [[ -z $TMUX ]]; then
     # Outside tmux: attach or create
@@ -34,5 +21,6 @@ else
     if ! tmux has-session -t="$selected_name" 2>/dev/null; then
         tmux new-session -ds "$selected_name" -c "$selected"
     fi
+    # Open a new window and attach to the session using nested tmux
     tmux switch-client -t "$selected_name"
 fi

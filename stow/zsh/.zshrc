@@ -8,6 +8,7 @@
 # jo <CR> find fild and open in the vim
 
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
+echo "......"
 # Set VI mode (this must be early)
 set -o vi
 
@@ -26,11 +27,8 @@ export ZSH="$HOME/.oh-my-zsh"
 # (slow) on every new shell.
 : ${HOMEBREW_PREFIX:=$([[ -d /opt/homebrew ]] && echo /opt/homebrew || echo /usr/local)}
 
-export EDITOR=nvim VISUAL=nvim
-
 # Extra completions go on fpath before Oh My Zsh runs compinit, so compinit
 # runs once instead of twice.
-[[ -d "$HOMEBREW_PREFIX/share/zsh-completions" ]] && fpath=("$HOMEBREW_PREFIX/share/zsh-completions" $fpath)
 [[ -d "$HOME/.docker/completions" ]] && fpath=("$HOME/.docker/completions" $fpath)
 
 
@@ -164,7 +162,9 @@ function cd() {
 			# If there is a file there, try and open it in vim
 			# ToDo: smarter open so it will open in zathura if it's a pdf for
 			# example
-			$EDITOR "$1"
+			# `command` skips the nvim() function below, which only prints a
+			# reminder; with no $EDITOR set, the old line ran the file itself.
+			command "${EDITOR:-nvim}" "$1"
 		else
 			# Otherwise fail clearly
 			echo "Can't cd"
@@ -214,11 +214,11 @@ j() {
       fzd
   else
     local target
-    if target=$(zoxide query -- "$@" 2>/dev/null); then
+    target=$(zoxide query "$*")
+    if [ $? -eq 0 ]; then
       cd "$target"
     else
-      # No direct match: pick from every remembered directory.
-      target=$(zoxide query -l | fzf --height 60% --layout=reverse --border --query "$*") && cd "$target"
+      cd "$(zoxide query -l | fzd)"
     fi
   fi
 }
