@@ -52,7 +52,7 @@ function brew() {
   # Check if the command was install, uninstall, or remove, and only after it worked
   if (( brew_status == 0 )) && [[ "$1" == "install" || "$1" == "uninstall" || "$1" == "remove" ]]; then
     echo "Updating Brewfile..."
-    command brew bundle dump --file="$HOME/dotfiles/packages/Brewfile" --force --describe
+    command brew bundle dump --file="$HOME/dotfiles/packages/Brewfile" --force --describe || return $?
   fi
   return $brew_status
 }
@@ -296,12 +296,10 @@ ff() {
 # ───────────────────────────────────────────────────────
 # Bind Ctrl+F to your tmux‑sessionizer script via a ZLE widget
 # ───────────────────────────────────────────────────────
-# 1) Define the widget function (call the right filename)
+# Submit through zsh so tmux can attach using the interactive terminal.
 tmux_sessionizer_widget() {
-  BUFFER=""                       # clear any partially typed command
-  zle -M ""                       # clear any status/message
-  ~/.local/bin/tmux-sessionizer  # run your script
-  zle reset-prompt                # redraw prompt after it exits
+  BUFFER='~/.local/bin/tmux-sessionizer'
+  zle accept-line
 }
 # 2) Register it as a ZLE widget
 zle -N tmux_sessionizer_widget
