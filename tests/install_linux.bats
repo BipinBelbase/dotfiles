@@ -243,3 +243,32 @@ nvim_asset() {
   [ -z "$(find "$HOME" -name '.minikube.*')" ]
   [ ! -e "$HOME/.local/bin/minikube" ]
 }
+
+@test "--check reports missing links read-only and fails" {
+  require_normal_user
+  before="$(home_snapshot)"
+  run_linux --check
+  assert_status 1
+  assert_output_contains "MISSING .zshrc"
+  [ "$(home_snapshot)" = "$before" ]
+  run grep -E '^(sudo|git|curl|npm|cargo) ' "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "--check passes after an install and flags a replaced config" {
+  require_normal_user
+  for tool in zsh tmux fzf; do stub "$tool"; done
+  run_linux
+  assert_status 0
+
+  run_linux --check
+  assert_status 0
+  assert_output_contains "Check complete"
+
+  rm "$HOME/.tmux.conf"
+  printf 'hand edited\n' >"$HOME/.tmux.conf"
+  run_linux --check
+  assert_status 1
+  assert_output_contains "MISMATCH .tmux.conf"
+  [ "$(cat "$HOME/.tmux.conf")" = "hand edited" ]
+}

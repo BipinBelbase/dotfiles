@@ -5,11 +5,15 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 repo_root=$script_dir
 dry_run=false
 nvim_only=false
+check_only=false
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 
 usage() {
-  printf 'Usage: %s [--dry-run|--nvim-only]\n' "${0##*/}"
+  printf 'Usage: %s [--dry-run|--check|--nvim-only]\n' "${0##*/}"
   printf '%s\n' 'Detects Fedora, Arch, Debian, or Ubuntu; installs portable tools and links their configs.'
+  printf '%s\n' '  --dry-run    show what would be installed and linked; change nothing'
+  printf '%s\n' '  --check      report the state of every managed link and core tool; change nothing'
+  printf '%s\n' '  --nvim-only  only make sure Neovim 0.12+ is installed'
 }
 
 if [[ $# -gt 1 ]]; then
@@ -18,6 +22,7 @@ if [[ $# -gt 1 ]]; then
 fi
 case "${1:-}" in
   --dry-run) dry_run=true ;;
+  --check) check_only=true ;;
   --nvim-only) nvim_only=true ;;
   -h|--help) usage; exit 0 ;;
   "") ;;
@@ -319,6 +324,70 @@ install_user_dev_tools() {
   fi
 }
 
+if [[ "$family" == arch ]]; then
+  code_user_dir="$HOME/.config/Code - OSS/User"
+else
+  code_user_dir="$HOME/.config/Code/User"
+fi
+
+# Every config this installer manages, as "source|destination" lines.
+managed_links() {
+  local name code_file
+  local code_source="$repo_root/stow/vscode/Library/Application Support/Code/User"
+  printf '%s|%s\n' \
+    "$repo_root/stow/fedora-bash/.bashrc" "$HOME/.bashrc" \
+    "$repo_root/stow/linux-zsh/.zshrc" "$HOME/.zshrc" \
+    "$repo_root/stow/zsh/.p10k.zsh" "$HOME/.p10k.zsh" \
+    "$repo_root/stow/linux-tmux/.tmux.conf" "$HOME/.tmux.conf"
+  for name in tmux-sessionizer dotfiles-copy dotfiles-open open; do
+    printf '%s|%s\n' "$repo_root/stow/linux-tmux/.local/bin/$name" "$HOME/.local/bin/$name"
+  done
+  printf '%s|%s\n' \
+    "$repo_root/stow/nvim/.config/nvim" "$HOME/.config/nvim" \
+    "$repo_root/stow/ideavim/.ideavimrc" "$HOME/.ideavimrc" \
+    "$repo_root/stow/linux-ghostty/.config/ghostty/config" "$HOME/.config/ghostty/config"
+  for code_file in settings.json keybindings.json tasks.json; do
+    printf '%s|%s\n' "$code_source/$code_file" "$code_user_dir/$code_file"
+  done
+}
+
+# Read-only report, the Linux counterpart of install_mac.sh --check.
+check_setup() {
+  local source destination name label
+  local -i checked=0 failures=0
+  say "Read-only setup check for ${PRETTY_NAME:-Linux} (package family: $family)"
+  while IFS='|' read -r source destination; do
+    label=${destination#"$HOME"/}
+    checked+=1
+    if [[ -L "$destination" && "$(readlink -- "$destination")" == "$source" ]]; then
+      say "✔ $label"
+    elif [[ -e "$destination" || -L "$destination" ]]; then
+      say "⚠ MISMATCH $label"
+      failures+=1
+    else
+      say "✘ MISSING $label"
+      failures+=1
+    fi
+  done < <(managed_links)
+  say "Checked $checked links; $failures need attention."
+  for name in git curl zsh tmux fzf nvim; do
+    if ! command -v "$name" >/dev/null 2>&1; then
+      say "✘ Required command missing: $name"
+      failures+=1
+    fi
+  done
+  if ((failures == 0)); then
+    say '✔ Check complete; nothing was changed.'
+    return 0
+  fi
+  return 1
+}
+
+if $check_only; then
+  check_setup
+  exit
+fi
+
 if $nvim_only; then
   install_newer_neovim_if_needed
   exit 0
@@ -346,25 +415,9 @@ install_nerd_font_if_needed
 install_minikube_if_needed
 install_user_dev_tools
 
-link_file "$repo_root/stow/fedora-bash/.bashrc" "$HOME/.bashrc"
-link_file "$repo_root/stow/linux-zsh/.zshrc" "$HOME/.zshrc"
-link_file "$repo_root/stow/zsh/.p10k.zsh" "$HOME/.p10k.zsh"
-link_file "$repo_root/stow/linux-tmux/.tmux.conf" "$HOME/.tmux.conf"
-for name in tmux-sessionizer dotfiles-copy dotfiles-open open; do
-  link_file "$repo_root/stow/linux-tmux/.local/bin/$name" "$HOME/.local/bin/$name"
-done
-link_file "$repo_root/stow/nvim/.config/nvim" "$HOME/.config/nvim"
-link_file "$repo_root/stow/ideavim/.ideavimrc" "$HOME/.ideavimrc"
-link_file "$repo_root/stow/linux-ghostty/.config/ghostty/config" "$HOME/.config/ghostty/config"
-if [[ "$family" == arch ]]; then
-  code_user_dir="$HOME/.config/Code - OSS/User"
-else
-  code_user_dir="$HOME/.config/Code/User"
-fi
-code_source="$repo_root/stow/vscode/Library/Application Support/Code/User"
-for code_file in settings.json keybindings.json tasks.json; do
-  link_file "$code_source/$code_file" "$code_user_dir/$code_file"
-done
+while IFS='|' read -r source destination; do
+  link_file "$source" "$destination"
+done < <(managed_links)
 
 install_newer_neovim_if_needed
 
