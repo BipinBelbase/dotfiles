@@ -6,10 +6,17 @@ command -v fzf >/dev/null 2>&1 || {
   exit 1
 }
 
-selected=$(find "$HOME" \
-  -type d \( -name .git -o -name node_modules -o -name .cache \
-    -o -name .local -o -name .oh-my-zsh -o -name .tmux \) -prune -o \
-  -type d -print | fzf) || exit 0
+# fzf can return a pick while find is still listing (find then dies of
+# SIGPIPE), and find also fails on unreadable folders. Neither may discard
+# the pick: only fzf's own status (non-zero when cancelled) decides.
+selected=$(
+  {
+    find "$HOME" \
+      -type d \( -name .git -o -name node_modules -o -name .cache \
+        -o -name .local -o -name .oh-my-zsh -o -name .tmux \) -prune -o \
+      -type d -print 2>/dev/null || true
+  } | fzf
+) || exit 0
 [[ -n "$selected" ]] || exit 0
 
 selected_name=$(basename "$selected" | tr '.:' '__')
