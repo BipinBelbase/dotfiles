@@ -63,18 +63,18 @@ run_isolated() {
   grep -Fx "tmux new-session -A -s my_project_v2 -c $HOME/code/my.project:v2" "$CALLS"
 }
 
-@test "Mac sessionizer: outside tmux it attaches, inside it switches" {
+@test "Mac sessionizer: outside tmux it attaches, inside it switches (colons made safe)" {
   stub fzf "cat >/dev/null; echo '$HOME/code/my.project:v2'"
   stub tmux 'case "$1" in has-session) exit 1 ;; esac'
   run_isolated "$MAC_SESSIONIZER"
   assert_status 0
-  grep -Fx "tmux new-session -A -s my_project:v2 -c $HOME/code/my.project:v2" "$CALLS"
+  grep -Fx "tmux new-session -A -s my_project_v2 -c $HOME/code/my.project:v2" "$CALLS"
 
   : >"$CALLS"
   run env -i HOME="$HOME" CALLS="$CALLS" TMUX=/tmp/fake,1,0 PATH="$STUB_BIN" "$MAC_SESSIONIZER"
   assert_status 0
-  grep -Fx "tmux new-session -ds my_project:v2 -c $HOME/code/my.project:v2" "$CALLS"
-  grep -Fx "tmux switch-client -t my_project:v2" "$CALLS"
+  grep -Fx "tmux new-session -ds my_project_v2 -c $HOME/code/my.project:v2" "$CALLS"
+  grep -Fx "tmux switch-client -t my_project_v2" "$CALLS"
 }
 
 @test "Mac sessionizer: cancelling the picker does nothing" {
