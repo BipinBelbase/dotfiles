@@ -1,0 +1,143 @@
+#!/usr/bin/env bats
+# Static checks: every script and config parses, lints cleanly, and the
+# repository carries no obvious secrets.
+
+setup() {
+  load helpers/common
+  cd "$REPO_ROOT" || return 1
+}
+
+# Tracked shell scripts, grouped by the shell that runs them. Generated or
+# frozen reference copies under archive/ are deliberately left out.
+bash_scripts() {
+  printf '%s\n' install.sh install_fedora.sh install_linux.sh \
+    stow/linux-tmux/.local/bin/tmux-sessionizer \
+    stow/linux-tmux/.local/bin/dotfiles-copy \
+    stow/linux-tmux/.local/bin/dotfiles-open \
+    stow/linux-tmux/.local/bin/open \
+    stow/tmux/.local/bin/tmux-sessionizer \
+    tests/helpers/common.bash tests/run.sh
+}
+bash_rc_files() { printf '%s\n' stow/bash/.bashrc stow/fedora-bash/.bashrc; }
+posix_scripts() { printf '%s\n' stow/yabai/.config/yabai/wm-doctor.sh; }
+zsh_files() {
+  printf '%s\n' install_mac.sh stow/zsh/.zshrc stow/zsh/.zprofile stow/zsh/.p10k.zsh \
+    stow/linux-zsh/.zshrc stow/yabai/.config/yabai/yabairc
+}
+
+@test "every shell script listed here is tracked and executable where it should be" {
+  for f in $(bash_scripts) $(posix_scripts) install_mac.sh; do
+    git ls-files --error-unmatch "$f" >/dev/null
+  done
+  for f in install.sh install_fedora.sh install_linux.sh install_mac.sh \
+    stow/linux-tmux/.local/bin/* stow/tmux/.local/bin/* \
+    stow/yabai/.config/yabai/wm-doctor.sh; do
+    [ -x "$f" ] || { echo "not executable: $f" >&2; return 1; }
+  done
+}
+
+@test "bash scripts and rc files parse" {
+  for f in $(bash_scripts) $(bash_rc_files); do
+    bash -n "$f" || { echo "bash -n failed: $f" >&2; return 1; }
+  done
+}
+
+@test "POSIX sh scripts parse" {
+  for f in $(posix_scripts); do
+    sh -n "$f" || { echo "sh -n failed: $f" >&2; return 1; }
+  done
+}
+
+@test "zsh scripts and rc files parse" {
+  command -v zsh >/dev/null || skip "zsh not installed"
+  for f in $(zsh_files); do
+    zsh -n "$f" || { echo "zsh -n failed: $f" >&2; return 1; }
+  done
+}
+
+@test "shellcheck finds no errors" {
+  command -v shellcheck >/dev/null || skip "shellcheck not installed"
+  # shellcheck disable=SC2046
+  shellcheck --severity=error --shell=bash $(bash_scripts) $(bash_rc_files)
+  # shellcheck disable=SC2046
+  shellcheck --severity=error --shell=sh $(posix_scripts)
+}
+
+@test "both tmux configs load in an isolated tmux server" {
+  command -v tmux >/dev/null || skip "tmux not installed"
+  setup_sandbox
+  # The Mac config runs TPM unconditionally; give it a harmless stand-in.
+  mkdir -p "$HOME/.tmux/plugins/tpm"
+  printf '#!/bin/sh\nexit 0\n' >"$HOME/.tmux/plugins/tpm/tpm"
+  chmod +x "$HOME/.tmux/plugins/tpm/tpm"
+  # Short socket directory: macOS limits socket paths to about 104 bytes.
+  TMUX_TMPDIR="$(mktemp -d /tmp/dotfiles-tmux.XXXXXX)"
+  export TMUX_TMPDIR
+  unset TMUX
+  for conf in stow/tmux/.tmux.conf stow/linux-tmux/.tmux.conf; do
+    tmux -L check -f /dev/null new-session -d -x 80 -y 24 'sleep 30'
+    run tmux -L check source-file "$REPO_ROOT/$conf"
+    tmux -L check kill-server || true
+    [ "$status" -eq 0 ] || { echo "$conf: $output" >&2; rm -rf "$TMUX_TMPDIR"; return 1; }
+  done
+  rm -rf "$TMUX_TMPDIR"
+}
+
+@test "Lua configs and tests compile" {
+  luac=
+  for candidate in luac luac5.4 luac5.3 luac5.1; do
+    if command -v "$candidate" >/dev/null; then luac=$candidate; break; fi
+  done
+  [ -n "$luac" ] || skip "no luac available"
+  while IFS= read -r f; do
+    "$luac" -p "$f" || { echo "luac failed: $f" >&2; return 1; }
+  done < <(git ls-files 'stow/*.lua' 'tests/*.lua')
+}
+
+@test "VS Code JSON settings parse (keybindings allow // comments)" {
+  dir="stow/vscode/Library/Application Support/Code/User"
+  python3 - "$dir" <<'PY'
+import json, re, sys, pathlib
+d = pathlib.Path(sys.argv[1])
+for name in ("settings.json", "tasks.json"):
+    json.loads((d / name).read_text())
+text = (d / "keybindings.json").read_text()
+json.loads(re.sub(r"^\s*//.*$", "", text, flags=re.M))
+PY
+}
+
+@test "package lists have no duplicates and each Linux family has both lists" {
+  for family in debian fedora arch; do
+    for kind in required optional; do
+      f="packages/linux/$family-$kind.txt"
+      [ -s "$f" ] || { echo "missing or empty: $f" >&2; return 1; }
+    done
+  done
+  for f in packages/linux/*.txt packages/npm-global.txt; do
+    dups="$(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$f" | sort | uniq -d)"
+    [ -z "$dups" ] || { echo "duplicates in $f: $dups" >&2; return 1; }
+    bad="$(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$f" | grep -E '[[:space:]]' || true)"
+    [ -z "$bad" ] || { echo "entries with spaces in $f: $bad" >&2; return 1; }
+  done
+  bad="$(grep -vE '^[[:space:]]*(#|$|(tap|brew|cask|mas|vscode|npm|cargo|go|whalebrew|uv) )' packages/Brewfile || true)"
+  [ -z "$bad" ] || { echo "unexpected Brewfile lines: $bad" >&2; return 1; }
+  dups="$(grep -vE '^[[:space:]]*(#|$)' packages/Brewfile | sort | uniq -d)"
+  [ -z "$dups" ] || { echo "duplicate Brewfile lines: $dups" >&2; return 1; }
+}
+
+@test "every config the installers link actually exists in the repo" {
+  # Sources named by install_linux.sh link_file calls
+  while IFS= read -r src; do
+    [ -e "$src" ] || { echo "missing Linux link source: $src" >&2; return 1; }
+  done < <(sed -n 's/^link_file "\$repo_root\/\([^"$]*\)".*/\1/p' install_linux.sh)
+  # Sources in install_mac.sh's FILES table (second quoted path on each line)
+  while IFS= read -r src; do
+    [ -e "$src" ] || { echo "missing Mac link source: $src" >&2; return 1; }
+  done < <(sed -n 's/^    [^ ]* *"\(stow\/[^"]*\)"$/\1/p; s/^    "[^"]*" "\(stow\/[^"]*\)"$/\1/p' install_mac.sh)
+}
+
+@test "tracked files contain no private keys or common API tokens" {
+  patterns='-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|gh[ousr]_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}|xox[abposr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{32,}|AIza[0-9A-Za-z_-]{35}|"(access)?token"[[:space:]]*:[[:space:]]*"[A-Za-z0-9_-]{20,}"'
+  run git grep -nIE "$patterns" -- . ':!tests/static.bats'
+  [ "$status" -ne 0 ] || { echo "possible secret committed:" >&2; echo "$output" | cut -c1-120 >&2; return 1; }
+}
