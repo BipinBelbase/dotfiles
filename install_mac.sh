@@ -113,6 +113,10 @@ if [[ "$SLOW" != true ]]; then
     sleep() { :; }
 fi
 
+# A missing or unknown TERM (over ssh, from a script) makes `clear` fail;
+# a cosmetic screen clear must never abort setup under `set -e`.
+clear() { command clear 2>/dev/null || true; }
+
 run() {
     if $DRY_RUN; then
         echo "🧪 [Dry Run] $*"
@@ -453,7 +457,10 @@ if ! command -v brew &>/dev/null; then
     echo "🍺 Installing Homebrew..."
     sleep 3
     run '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
-    if [[ -d /opt/homebrew ]]; then
+    # A dry run installed nothing, so it must not pick up a brew from disk.
+    if $DRY_RUN; then
+        :
+    elif [[ -d /opt/homebrew ]]; then
         eval "$('/opt/homebrew/bin/brew' shellenv)"
     elif [[ -d /usr/local/Homebrew ]]; then
         eval "$('/usr/local/bin/brew' shellenv)"
@@ -555,25 +562,31 @@ EOF
 # === STEP 4: Install Brew Packages ===
 if should_run_step packages; then
 if [ -f "$BFILE" ]; then
-    if ! command -v brew &>/dev/null; then
+    if ! command -v brew &>/dev/null && $DRY_RUN; then
+        # The homebrew stage above only previewed the Homebrew install.
+        echo "🧪 [Dry Run] brew bundle install --file='$BFILE' --no-upgrade (after Homebrew is installed)"
+        echo "🧪 [Dry Run] brew pin skhd yabai"
+    elif ! command -v brew &>/dev/null; then
         echo "❌ Homebrew is missing; cannot process the Brewfile."
         exit 1
-    elif brew bundle check --file="$BFILE" --no-upgrade; then
-        echo "🍻 Brewfile dependencies already satisfied; skipping package install"
     else
-        echo "🍻 Installing only missing Brew packages from Brewfile..."
-        sleep 3
-        run "brew bundle install --file='$BFILE' --no-upgrade"
-    fi
-    # Replacing these binaries can invalidate macOS Accessibility/Input Monitoring approvals.
-    PINNED="$(brew list --pinned || true)"
-    for package in skhd yabai; do
-        if print -r -- "$PINNED" | grep -Fxq "$package"; then
-            echo "✔ $package already pinned"
+        if brew bundle check --file="$BFILE" --no-upgrade; then
+            echo "🍻 Brewfile dependencies already satisfied; skipping package install"
         else
-            run "brew pin '$package'"
+            echo "🍻 Installing only missing Brew packages from Brewfile..."
+            sleep 3
+            run "brew bundle install --file='$BFILE' --no-upgrade"
         fi
-    done
+        # Replacing these binaries can invalidate macOS Accessibility/Input Monitoring approvals.
+        PINNED="$(brew list --pinned || true)"
+        for package in skhd yabai; do
+            if print -r -- "$PINNED" | grep -Fxq "$package"; then
+                echo "✔ $package already pinned"
+            else
+                run "brew pin '$package'"
+            fi
+        done
+    fi
     sleep 1
 else
     echo "❌ Brewfile not found: $BFILE"

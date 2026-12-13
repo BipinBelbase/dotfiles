@@ -181,3 +181,21 @@ module_links() {
   run grep -E '^brew (bundle install|pin|install)' "$CALLS"
   [ "$status" -ne 0 ]
 }
+
+@test "a full --dry-run works on a Mac that has no Homebrew yet" {
+  rm "$STUB_BIN/brew"
+  before="$(home_snapshot)"
+  run env -i HOME="$HOME" CALLS="$CALLS" TERM=dumb PATH="$STUB_BIN:$BASE_PATH" "$MAC" --dry-run
+  assert_status 0
+  assert_output_contains "STEP: packages"
+  assert_output_contains "Setup complete"
+  [ "$(home_snapshot)" = "$before" ]
+}
+
+@test "the installer does not stop when the terminal cannot be cleared" {
+  # e.g. TERM unset over ssh or in a script: `clear` fails, setup must go on.
+  rm "$STUB_BIN/clear"
+  run env -i HOME="$HOME" CALLS="$CALLS" PATH="$STUB_BIN:$BASE_PATH" "$MAC" --dry-run
+  assert_status 0
+  assert_output_contains "Setup complete"
+}
