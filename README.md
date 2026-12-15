@@ -7,6 +7,12 @@ the trusted root `dotfiles/` setup. The existing user `.bashrc` and
 `.ideavimrc` are included as extra user-owned files because no root copies
 exist.
 
+## Roadmap
+
+The [dotfiles roadmap](docs/ROADMAP.md) tracks the shared Mac/Linux core,
+read-only checks, recovery, and which platforms have been tested. Start with
+D01, the read-only checker. Windows is planned, not supported yet.
+
 ## What's here
 
 - `stow/`: per-application home-directory layouts for Zsh, Neovim, tmux,
