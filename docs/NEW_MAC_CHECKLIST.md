@@ -1,7 +1,8 @@
 # Separate-Mac install checklist
 
-Use this only on a separate test Mac. Do not use it to switch the current
-Mac. Record a date and notes beside any item that fails.
+Use a separate test Mac. Record the date, macOS version, architecture, and
+Git commit before you start. For a failure, record what you expected, what
+you saw, and the first error. Leave unchecked steps unchecked.
 
 ## 1. Before installing
 
@@ -13,8 +14,7 @@ Mac. Record a date and notes beside any item that fails.
       `~/dotfiles` (the installer expects that path).
 - [ ] Run `git status --short --branch` and confirm the intended branch and
       clean checkout.
-- [ ] Read `README.md`, `docs/MIGRATION_STATUS.md`, and
-      `INSTALL_MAC.md`.
+- [ ] Read the [README](../README.md) and [Mac install guide](../INSTALL_MAC.md).
 - [ ] Run `./install_mac.sh --help`.
 - [ ] Run `./install_mac.sh --dry-run`; review every destination and backup
       path it prints. A dry run does not install or validate software.
@@ -30,14 +30,12 @@ Mac. Record a date and notes beside any item that fails.
 - [ ] Press Ctrl+F in Zsh and confirm the project picker launches. Confirm
       `~/.local/bin/tmux-sessionizer` exists and is executable.
 - [ ] Start tmux. Confirm the prefix, pane/window commands, plugins, and
-      session picker match `docs/config-reference/tmux/REFERENCE.md`.
-- [ ] Start Neovim. Check startup and plugin loading; use the mappings in
-      `stow/nvim/.config/nvim/docs/reference-keymap-inventory.md`. Check the
+      session picker match the [tmux reference](config-reference/tmux/REFERENCE.md).
+- [ ] Start Neovim. Check startup and plugin loading; use the [keymap reference](../stow/nvim/.config/nvim/docs/reference-keymap-inventory.md). Check the
       editing, LSP/formatting, debugging, and project workflows you use.
 - [ ] On this test Mac, run the two existing repository checks:
       `nvim --headless -u NONE -c 'luafile tests/test_debugging.lua' -c 'qa'`
-      and `python3 tests/test_window_manager.py`. These are copied from the
-      trusted root tests with only their repository paths updated.
+      and `python3 tests/test_window_manager.py`. These checks don’t replace using the apps.
 - [ ] Open Ghostty and check fonts, colors, and terminal behavior.
 - [ ] Check yabai/skhd. Grant macOS Accessibility and Input Monitoring
       permissions if requested; run the included WM doctor if available.
@@ -72,12 +70,11 @@ the entire install without checking state.
 
 ## 4. Record the result
 
-- [ ] Write pass/fail and notes for each area in a test report or this
-      checklist.
+- [ ] Save a dated test report with passes, failures and skipped checks. Keep
+      this checklist reusable.
 - [ ] Make fixes only in the migration candidate, then transfer the reviewed
       change to the test Mac and repeat the affected checks.
 - [ ] Keep the original checkout and backups until the candidate passes.
 - [ ] Decide separately whether to use this configuration on another Mac.
 
-This checklist is a plan. It is not evidence that the installer or a fresh
-Mac setup has already passed.
+A blank checklist is not a test result.

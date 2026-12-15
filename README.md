@@ -1,90 +1,61 @@
 # Bipin's dotfiles
 
-This repository supports macOS and Linux with platform-specific profiles. It
-is organized into small application packages. The package layout follows the useful organizational idea from an
-earlier experiment, while the actual configurations and behavior come from
-the trusted root `dotfiles/` setup. The existing user `.bashrc` and
-`.ideavimrc` are included as extra user-owned files because no root copies
-exist.
-
-## Roadmap
-
-The [dotfiles roadmap](docs/ROADMAP.md) tracks the shared Mac/Linux core,
-read-only checks, recovery, and which platforms have been tested. Start with
-D01, the read-only checker. Windows is planned, not supported yet.
-
-## What's here
-
-- `stow/`: per-application home-directory layouts for Zsh, Neovim, tmux,
-  Ghostty, yabai, skhd, Bash, IdeaVim, and VS Code settings.
-- `stow/fedora-bash/`, `stow/linux-zsh/`, `stow/linux-tmux/`, and
-  `stow/linux-ghostty/`: Linux configs separate from their Mac versions.
-- `packages/Brewfile`: the trusted root Mac package list.
-- `packages/linux/`: Fedora, Arch, and Debian/Ubuntu package-name maps.
-- `install.sh`: one entry point that detects macOS or a supported Linux family.
-  Linux setup backs up existing config paths before linking.
-- `exports/raycast/`: manual-import Raycast exports.
-- `install_mac.sh`: Mac installer, retaining the original designed sequence.
-- `docs/`: migration status, setup instructions, and future platform notes.
-- `archive/legacy-root/`: read-only snapshot of the previous root structure.
-- `tests/`: Bats tests for both installers, the helper scripts and every
-  config file, plus the two original checks. CI runs them on Ubuntu and macOS.
-
-The older AI-created `dotfiles2.0` settings and installer were not carried
-forward. Its former package organization informed the folder layout.
-The folders use a Stow-compatible shape, but `install_mac.sh` makes the links
-itself; GNU Stow is not required. Bash and IdeaVim files are linked by the
-installer even if you do not use those apps. VS Code settings/keybindings are
-optional on macOS and linked with `--module=vscode`; its shell-based tasks file
-is not linked there. `install.sh` sends macOS to the existing Mac installer.
-On Linux, it detects Fedora/RHEL, Arch, or Debian/Ubuntu, installs portable CLI
-and development packages, and configures Bash, Zsh, tmux, Neovim, and IdeaVim.
-It links the Linux VS Code tasks, installs the Linux Zsh and tmux plugins, and
-adds Minikube plus selected JavaScript and Rust command-line tools. Debian and
-Ubuntu optional packages install only when available from enabled sources;
-Neovim below 0.12 is supplemented with the official user-local release.
-macOS-only window tools and app settings are not installed on Linux. See
-[`docs/PLANNING_FOR_LINUX.md`](docs/PLANNING_FOR_LINUX.md).
-
-Review Linux actions with `./install.sh --dry-run`, then run `./install.sh`.
-`./install_linux.sh --check` reports which links and tools are in place
-without changing anything.
-For macOS, use `./install_mac.sh --check` before repairing or extending that
-setup. Windows remains future work.
-
-## Safety and review
-
-The user approved the live cutover on 2026-09-30. `~/dotfiles` on `main` is
-the maintained setup. Live configs link into `stow/`; the prior tracked configs
-remain in `archive/legacy-root`. Read
-[`docs/CUTOVER_REPORT.md`](docs/CUTOVER_REPORT.md) for verification and recovery.
-Use `./install_mac.sh --check` before a full rerun. A green check means the
-managed setup is already present; Homebrew may refresh its local metadata cache.
-
-For yabai/skhd failures, read the [diagnosis and recovery runbook](docs/YABAI_TROUBLESHOOTING.md) before changing shortcuts or macOS settings.
-
-## Tests
-
-Run `tests/run.sh` before pushing a change. It needs `bats`, `shellcheck`,
-`zsh`, `tmux` and `lua` (on a Mac: `brew install bats-core shellcheck tmux lua`).
-The tests run each installer inside a throwaway home folder with package
-managers and downloads replaced by fakes, so they never touch your real setup
-or install anything. GitHub Actions runs the same suite on Ubuntu and macOS for
-every pull request.
+The shell, editor and terminal setup I use on Apple Silicon macOS and Linux.
+Neovim shares one config. Zsh, tmux and Ghostty keep separate files where the
+operating systems behave differently.
 
 ## Start here
 
-Use `./install_mac.sh --check` for a status report. Use
-`./install_mac.sh --module=nvim` to link one app. When the check is fully
-green, a full rerun skips matching links and installed packages. It also
-preserves native VS Code settings unless you explicitly select that module.
-TPM updates are opt-in. See [`INSTALL_MAC.md`](INSTALL_MAC.md) for details.
+| If you want to… | Read this |
+| --- | --- |
+| Check or repair an existing Mac | [Mac setup and recovery](INSTALL_MAC.md) |
+| Try the full install on a separate Mac | [New Mac checklist](docs/NEW_MAC_CHECKLIST.md) |
+| Set up Arch, Fedora, Ubuntu, or Debian | [Linux setup](docs/PLANNING_FOR_LINUX.md) |
+| Diagnose Mac desktop shortcuts | [yabai and skhd runbook](docs/YABAI_TROUBLESHOOTING.md) |
+| See what still needs work | [Roadmap](docs/ROADMAP.md) |
+| Find an older setup or Neovim experiment | [Archive](archive/) |
 
-On another configured Mac, `git pull --ff-only origin main` updates configs
-through the existing symbolic links; reload apps as needed. Run the installer
-when adding packages or repairing links.
+The [Mac cutover report](docs/CUTOVER_REPORT.md) records the working links
+checked on the original machine. The [Linux notes](docs/PLANNING_FOR_LINUX.md)
+separate the Fedora result from distros that still need a real install.
+Windows is not supported yet.
 
-Read [`docs/MIGRATION_STATUS.md`](docs/MIGRATION_STATUS.md), then
-[`INSTALL_MAC.md`](INSTALL_MAC.md). Use the
-[`separate-Mac checklist`](docs/NEW_MAC_CHECKLIST.md) only on a dedicated test
-Mac.
+## Check before installing
+
+From the repository, run the command for your system:
+
+```sh
+./install_mac.sh --check --module=nvim  # Mac: inspect the Neovim links
+./install_linux.sh --check            # Linux: inspect managed links and tools
+```
+
+A full Mac check (`./install_mac.sh --check`) also checks the Brewfile.
+Homebrew may refresh its metadata cache. Neither check installs packages.
+For a new installation, start with `./install.sh --dry-run`. Read the preview
+before running it without that flag: a full install can download tools and
+move existing settings to backups.
+
+## Edit one setting
+
+Find the source under `stow/<app>/`. For example, change the shared Neovim
+config in [`stow/nvim/.config/nvim/`](stow/nvim/.config/nvim/). On a configured
+machine the link in your home directory already points there. Review the
+diff and reload the app when needed. No reinstall is required for a config
+edit. Test on a separate checkout first if the change could break startup.
+Don't auto-pull into a checkout that your live configs use.
+
+Mac packages are listed in [`packages/Brewfile`](packages/Brewfile). Linux
+package names are in [`packages/linux/`](packages/linux/). The installers
+create the links themselves; GNU Stow is not required. Keep private settings
+outside the repo, and don't update the archive when changing live files.
+
+## Run the tests
+
+```sh
+tests/run.sh
+```
+
+The suite needs Bats and Python 3; some tests also need Zsh, ShellCheck, tmux
+or Lua. GitHub Actions runs it on Ubuntu and macOS. The installer tests use
+throwaway home directories and fake download and package commands. A pass
+doesn't prove that every app opens or every shortcut works on your desktop.

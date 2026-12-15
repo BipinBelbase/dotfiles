@@ -1,8 +1,8 @@
 # Dotfiles roadmap
 
-Status: proposed. This file describes what to build next, not what the
-installer already does. Start with the first unchecked item whose prerequisites
-are met. Read [AGENTS.md](../AGENTS.md) before changing any code.
+**Next: D01, the read-only checker.** Nothing below changes the working Mac
+until an implementation has been reviewed and tested. For the commands that
+exist today, use the [Mac guide](../INSTALL_MAC.md) or [Linux guide](PLANNING_FOR_LINUX.md).
 
 ## What stays the same
 
@@ -175,22 +175,12 @@ dependency upgrades reviewable separately from config changes.
 | Mac desktop module | Verify actual behavior on a Mac, with permission. A Linux fixture or successful shell startup isn't enough. |
 | Resume | Inject a failure before/after backup and link; verify old files survive and only unfinished work is retried. |
 
-### Handoff for any contributor or coding assistant
+### Picking up a task
 
-Read the live repo status, this roadmap, the relevant app's source and the
-existing tests. Pick one task. State the paths you will touch and one test
-that proves the intended result. Preserve unrelated work. In the PR, record
-the task ID, commit, platform/version, commands actually run, results and
-skips, and the next unchecked step. Check a roadmap item only after the
-implementation and its evidence are reviewed and merged. If the check
-was not run, say so. Do not announce a clean install or healthy live machine
-based on fixtures.
-
-Write short docs that answer a real question. Example: “To change the editor
-shortcut, edit this file; to verify it, open a fresh Neovim session and try
-this key.” Explain why a rule exists where it prevents a real failure.
-No generated filler, invented benchmarks, or new tool just to copy someone
-else's setup.
+Check Git status before editing and keep the diff to one task. In the PR,
+record the task ID, commit, platform, commands run, results, skips, and next
+step. Check off an item when the change and its evidence have merged. Keep
+fixture results separate from tests on the actual machine.
 
 ## Upstream patterns worth keeping
 
