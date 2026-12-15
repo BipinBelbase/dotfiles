@@ -48,6 +48,53 @@ change still runs the shared checks plus the Mac-specific ones. GitHub cannot
 update machines that have not fetched, and CI must never push edits to HOME.
 Prefer one short, reviewed sync and a check over unattended upgrades.
 
+## Protect the live Mac
+
+**Automate detection, not repair.** The Mac's live links point into the active
+checkout. Changing a tracked config there can change what the next terminal
+or editor launch reads, even if nobody runs the installer. Never auto-pull
+into that checkout. CI can test and report on GitHub; it must not apply changes
+to the Mac. A local checker can report drift, but it must not fix drift.
+
+1. **Capture a baseline without changing anything.** Record the current Git
+   revision and whether the working tree is dirty; inspect only the expected
+   managed links and necessary tool paths. Record real shell, tmux, Neovim, and
+   Ghostty behavior separately. For Mac desktop work, keep the established
+   Cmd+number / skhd / yabai workflow as a manual check, not a command to
+   rerun from CI. Do not collect secrets, personal Git settings, or a full
+   environment dump.
+2. **Test a candidate outside the active checkout.** Use a separate checkout
+   and disposable HOME and XDG paths. A worktree alone is not isolation.
+   Run syntax checks and fixture-based installer tests first; use stubbed
+   package managers and downloads. For any later startup checks, use test
+   sessions or sockets rather than the live tmux server or desktop daemons.
+   No services, sudo, install scripts, or system settings need to change
+   for this gate.
+3. **Fail the review, not the workstation.** CI should flag missing config
+   sources, broken or wrong symlinks, a destructive second run, and failed
+   syntax or startup checks where supported. A report should name the module,
+   expected result, actual result, and one safe next step, plus checks it
+   did not run. Example: “tmux: link resolves outside the checkout; inspect
+   the destination before replacing it.” Report findings in the PR. Do not
+   create public issues from private logs or guess that an unchecked Mac
+   shortcut works.
+4. **Apply only after approval.** Show the exact files and effects before
+   touching the live checkout. Preserve local edits and verify any needed
+   backup before writing. Start with one reviewed module; do not run a full
+   installer, relink unrelated apps, upgrade packages or plugins, restart
+   services, change the login shell, or alter Mac permissions as a side
+   effect. Keep the last known-good revision and original path handy.
+5. **Stop on the first live regression.** Don't roll forward blindly. Show
+   what changed and how to restore only the affected config from the
+   known-good revision or verified backup. Never hard-reset unrelated
+   work or overwrite a newer local edit. Recheck the affected behavior
+   before proposing another change.
+
+D01 starts with a read-only checker run on demand and CI fixtures that prove
+it never invokes installers or auto-repairs. No background job on the Mac
+is part of D01. If opted in later, local monitoring should report a change
+once, not repeatedly alert about an unchanged issue.
+
 ## Installer contract
 
 These are target behaviors, not new flags to run today.
