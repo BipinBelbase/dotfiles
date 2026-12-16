@@ -108,6 +108,49 @@ All four signatures matched once in each slice, within the payload scan windows:
 Offsets are evidence for **this Dock**, not constants to reuse blindly after
 another update. Static matches alone do not establish runtime compatibility.
 
+## Prepared: macOS 27.3 (2026-12-16, not yet installed)
+
+Upstream (`asmvik/yabai`) has not released a macOS 27 scripting-addition fix:
+latest release is v7.1.25 and master only has Mission Control fixes. The work is
+in open issues [#2832](https://github.com/asmvik/yabai/issues/2832) and
+[#2853](https://github.com/asmvik/yabai/issues/2853). Reports there on 27.3 beta 2
+(`26C5047e`) show:
+
+- **Space focus (Cmd+number) should keep working.** All four Dock patterns still
+  match inside this patch's scan starts (`0x20000`, `0x160000`, `0x120000`,
+  `0x160000`); payload attrib `0x4D`. Final 27.3 (`26C62`) is unconfirmed.
+- **Moving windows (Cmd+Shift+number, Cmd+Ctrl+number) is expected to break.**
+  `yabai -m window --space N` exits 0 but the window stays. The log shows
+  `Rejecting bridged window management operation SLSBridgedMoveWindowsToManagedSpaceOperation`.
+  WindowManager rejects every bridged move from a client on 27.3; a move sent
+  from the Dock's connection (the payload) still works.
+
+Fix: [patches/yabai-macos-27.3-window-move.patch](patches/yabai-macos-27.3-window-move.patch)
+makes `src/space_manager.c` try the scripting addition before the bridged call
+(from LCS-Dev-Ergos in #2832). It changes only the yabai binary; the Dock payload
+stays 2.1.32. It applies cleanly on top of the 27.2 patch in `~/src/yabai` and
+builds; it was not installed or live-tested on 27.2.1.
+
+After updating to 27.3:
+
+1. `~/.config/yabai/wm-doctor.sh diagnose`, then test Cmd+2 and Cmd+Ctrl+3.
+2. If Space focus fails: compare the Dock hash with the table above and #2832
+   before anything else. This patch does not address that.
+3. If only window moves fail, install the fix. `make install` only builds `bin/yabai`.
+
+```sh
+cd ~/src/yabai
+git apply ~/dotfiles/docs/patches/yabai-macos-27.3-window-move.patch
+make install
+codesign -fs yabai-cert bin/yabai
+codesign -d -r- bin/yabai   # must say identifier "com.asmvik.yabai"
+cp bin/yabai /opt/homebrew/bin/yabai
+~/.config/yabai/wm-doctor.sh after-upgrade   # new sudo hash, --load-sa, restart
+```
+
+Undo: `cp ~/dotfiles-backups/2026-12-16-before-macos-27.3/yabai /opt/homebrew/bin/yabai`,
+`git -C ~/src/yabai checkout src/space_manager.c`, then `wm-doctor.sh after-upgrade`.
+
 ## Installed state and evidence
 
 - Installed binary: `/opt/homebrew/bin/yabai`, reporting `yabai-v7.1.25`.
