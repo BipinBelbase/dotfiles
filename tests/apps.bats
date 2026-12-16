@@ -1,0 +1,190 @@
+#!/usr/bin/env bats
+# The `apps` command: list, status, update and install across Homebrew,
+# the App Store, npm and VS Code, with every tool stubbed.
+
+setup() {
+  load helpers/common
+  setup_sandbox
+  APPS="$REPO_ROOT/stow/zsh/.local/bin/apps"
+  mkdir -p "$HOME/dotfiles/packages"
+  : >"$HOME/dotfiles/packages/Brewfile"
+  stub_uname Darwin arm64
+  stub softwareupdate 'echo "No new software available."'
+  stub sudo 'exec "$@"'
+}
+
+run_apps() {
+  run env -i HOME="$HOME" CALLS="$CALLS" PATH="$STUB_BIN:$BASE_PATH" "$APPS" "$@"
+}
+
+# Stubs that report one outdated item per source. Set BUNDLE_MISSING=1 to
+# make `brew bundle check` report a missing Brewfile entry.
+stub_outdated() {
+  stub brew 'case "$*" in
+    "outdated --formula --verbose") echo "curl (8.23.0) < 8.24.0" ;;
+    "outdated --cask --greedy --verbose") echo "visual-studio-code (1.148.0) != 1.151.0" ;;
+    "upgrade --cask --greedy") exit ${CASK_FAIL:-0} ;;
+  esac'
+  stub mas 'case "$1" in outdated) echo "1575542220  Pets Therapy  (4.4.0 -> 4.5.0)" ;; esac'
+  stub npm 'case "$*" in
+    "outdated -g --parseable") echo "/x/typescript:typescript@7.0.2:typescript@5.8.3:typescript@7.0.2:global"; exit 1 ;;
+  esac'
+  stub code
+}
+
+stub_current() {
+  stub brew
+  stub mas
+  stub npm
+  stub code
+}
+
+@test "help lists every command" {
+  run_apps help
+  assert_status 0
+  for cmd in list status update install; do
+    assert_output_contains "  $cmd"
+  done
+}
+
+@test "no command prints help" {
+  run_apps
+  assert_status 0
+  assert_output_contains "Usage: apps"
+}
+
+@test "unknown command fails with help" {
+  run_apps frobnicate
+  assert_status 1
+  assert_output_contains "Usage: apps"
+}
+
+@test "on Linux it says macOS only and exits 1" {
+  stub_uname Linux x86_64
+  run_apps status
+  assert_status 1
+  assert_output_contains "macOS only for now"
+}
+
+@test "status shows every outdated source and changes nothing" {
+  stub_outdated
+  run_apps status
+  assert_status 0
+  assert_output_contains "curl"
+  assert_output_contains "8.23.0 -> 8.24.0"
+  assert_output_contains "visual-studio-code"
+  assert_output_contains "Pets Therapy"
+  assert_output_contains "typescript"
+  run grep -E '^(brew upgrade|brew cleanup|sudo|npm update|code --update)' "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "status shows Brewfile entries this Mac is missing" {
+  stub_current
+  # brew bundle prints the missing entries on stderr.
+  stub brew 'case "$1" in bundle) echo "→ Formula wget needs to be installed or updated." >&2; exit 1 ;; esac'
+  run_apps status
+  assert_status 0
+  assert_output_contains "wget"
+  assert_output_contains "missing"
+}
+
+@test "update with nothing outdated says so and upgrades nothing" {
+  stub_current
+  run_apps update </dev/null
+  assert_status 0
+  assert_output_contains "Everything is up to date."
+  run grep -E '^brew upgrade' "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "update answered no changes nothing" {
+  stub_outdated
+  run_apps update <<<"n"
+  assert_status 0
+  assert_output_contains "Nothing changed."
+  run grep -E '^(brew upgrade|brew cleanup|sudo|npm update|code --update)' "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "update with no answer (not a terminal) changes nothing" {
+  stub_outdated
+  run_apps update </dev/null
+  assert_status 0
+  assert_output_contains "Nothing changed."
+  run grep -E '^(brew upgrade|brew cleanup|sudo|npm update|code --update)' "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "update answered yes updates every source and cleans up" {
+  stub_outdated
+  run_apps update <<<"y"
+  assert_status 0
+  grep -Fx "brew update --quiet" "$CALLS"
+  grep -Fx "brew upgrade --formula" "$CALLS"
+  grep -Fx "brew upgrade --cask --greedy" "$CALLS"
+  grep -Fx "sudo mas upgrade" "$CALLS"
+  grep -Fx "npm update -g" "$CALLS"
+  grep -Fx "code --update-extensions" "$CALLS"
+  grep -Fx "brew cleanup" "$CALLS"
+}
+
+@test "update installs missing Brewfile entries without upgrading them" {
+  stub_current
+  stub brew 'case "$1" in bundle) if [ "$2" = check ]; then echo "→ Formula wget needs to be installed or updated."; exit 1; fi ;; esac'
+  run_apps update <<<"yes"
+  assert_status 0
+  grep -Fx "brew bundle install --no-upgrade --file $HOME/dotfiles/packages/Brewfile" "$CALLS"
+}
+
+@test "a failed step still runs the rest and the exit code reports it" {
+  CASK_FAIL=1 stub_outdated
+  run env -i HOME="$HOME" CALLS="$CALLS" CASK_FAIL=1 PATH="$STUB_BIN:$BASE_PATH" "$APPS" update <<<"y"
+  assert_status 1
+  assert_output_contains "Failed: Homebrew apps (casks)"
+  grep -Fx "npm update -g" "$CALLS"
+  grep -Fx "brew cleanup" "$CALLS"
+}
+
+@test "missing tools are skipped" {
+  stub brew
+  run_apps status
+  assert_status 0
+  assert_output_contains "Everything is up to date."
+}
+
+@test "install installs only what the Brewfile lists" {
+  stub brew
+  run_apps install
+  assert_status 0
+  grep -Fx "brew bundle install --no-upgrade --file $HOME/dotfiles/packages/Brewfile" "$CALLS"
+  run grep -E '^brew upgrade' "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "list shows each source with its version and whether it is current" {
+  stub brew 'case "$*" in
+    leaves) printf "%s\n" curl someone/tap/tool ;;
+    "list --versions curl tool") printf "%s\n" "curl 8.23.0" "tool 1.0" ;;
+    "list --cask --versions") echo "chatgpt 26.1" ;;
+    "outdated --formula --verbose") echo "curl (8.23.0) < 8.24.0" ;;
+    "info --cask --installed --json=v2") printf "%s\n" "{" "  \"app\": [" "    \"Cask App.app\"" "  ]," "}" ;;
+  esac'
+  stub mas 'case "$1" in list) echo " 409183694  Keynote               (14.5)" ;; esac'
+  stub npm
+  stub code 'echo "vscodevim.vim@1.2.3"'
+  APPS_DIR="$SANDBOX/Applications"
+  mkdir -p "$APPS_DIR/My Tool.app/Contents" "$APPS_DIR/Cask App.app/Contents" "$SANDBOX/Builtin.app"
+  ln -s "$SANDBOX/Builtin.app" "$APPS_DIR/Builtin.app"
+  run env -i HOME="$HOME" CALLS="$CALLS" APPS_DIR="$APPS_DIR" PATH="$STUB_BIN:$BASE_PATH" "$APPS" list
+  assert_status 0
+  assert_output_contains "update -> 8.24.0"
+  assert_output_contains "tool"
+  assert_output_contains "chatgpt"
+  assert_output_contains "Keynote"
+  assert_output_contains "vscodevim.vim"
+  assert_output_contains "My Tool"
+  assert_output_contains "manual"
+  refute_output_contains "Cask App"
+  refute_output_contains "Builtin"
+}

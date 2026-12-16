@@ -40,6 +40,8 @@ brew "libtiff"
 brew "openjdk"
 # Java-based project management
 brew "maven"
+# Mac App Store command-line interface
+brew "mas"
 # Run a Kubernetes cluster locally
 brew "minikube"
 # Interactive cheatsheet tool for the command-line

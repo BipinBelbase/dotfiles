@@ -32,7 +32,8 @@ run_mac() {
 # destination|source for each module, as declared in install_mac.sh
 module_links() {
   case "$1" in
-    zsh) printf '%s\n' '.zshrc|stow/zsh/.zshrc' '.zprofile|stow/zsh/.zprofile' '.p10k.zsh|stow/zsh/.p10k.zsh' ;;
+    zsh) printf '%s\n' '.zshrc|stow/zsh/.zshrc' '.zprofile|stow/zsh/.zprofile' '.p10k.zsh|stow/zsh/.p10k.zsh' \
+      '.local/bin/apps|stow/zsh/.local/bin/apps' ;;
     nvim) printf '%s\n' '.config/nvim|stow/nvim/.config/nvim' ;;
     tmux) printf '%s\n' '.tmux.conf|stow/tmux/.tmux.conf' \
       '.local/bin/tmux-sessionizer|stow/tmux/.local/bin/tmux-sessionizer' \

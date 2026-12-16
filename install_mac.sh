@@ -12,6 +12,7 @@ FILES=(
     .zshrc "stow/zsh/.zshrc"
     .zprofile "stow/zsh/.zprofile"
     .p10k.zsh "stow/zsh/.p10k.zsh"
+    .local/bin/apps "stow/zsh/.local/bin/apps"
     .bashrc "stow/bash/.bashrc"
     .ideavimrc "stow/ideavim/.ideavimrc"
     .tmux.conf "stow/tmux/.tmux.conf"
@@ -40,7 +41,7 @@ CHECK_FAILURES=0
 
 typeset -A MODULES
 MODULES=(
-    zsh ".zshrc|.zprofile|.p10k.zsh"
+    zsh ".zshrc|.zprofile|.p10k.zsh|.local/bin/apps"
     nvim ".config/nvim"
     tmux ".tmux.conf|.local/bin/tmux-sessionizer|.local/bin/tmux_sessionizer.sh"
     ghostty ".config/ghostty"

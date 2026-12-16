@@ -1,0 +1,287 @@
+#!/usr/bin/env bash
+# apps: see and update everything installed on this Mac, apt-style.
+#
+#   apps list      every installed app, where it came from, current or not
+#   apps status    what needs updating or installing (changes nothing)
+#   apps update    show that list, ask once, then update everything
+#   apps install   install what packages/Brewfile lists but this Mac lacks
+#
+# Sources: Homebrew formulae and casks, App Store (mas), npm globals,
+# VS Code extensions and uv tools. A source whose tool is not installed is
+# skipped. macOS updates are shown but never installed: they need a restart.
+# Written for macOS's bash 3.2.
+set -uo pipefail
+
+DOTFILES=${DOTFILES:-$HOME/dotfiles}
+BREWFILE="$DOTFILES/packages/Brewfile"
+APPS_DIR=${APPS_DIR:-/Applications}
+TAB=$(printf '\t')
+
+if [ -t 1 ]; then
+  BOLD=$'\033[1m' DIM=$'\033[2m' GREEN=$'\033[32m' YELLOW=$'\033[33m' RED=$'\033[31m' RESET=$'\033[0m'
+else
+  BOLD='' DIM='' GREEN='' YELLOW='' RED='' RESET=''
+fi
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+usage() {
+  cat <<'EOF'
+Usage: apps <command>
+
+  list      every installed app, where it came from, and whether it needs an update (also: all)
+  status    what needs updating or installing; changes nothing
+  update    show what needs updating, ask once, then update everything
+  install   install what packages/Brewfile lists but this Mac lacks
+  help      show this help
+
+Sources: Homebrew formulae and casks, App Store, npm globals, VS Code
+extensions, uv tools. macOS updates are shown but never installed.
+EOF
+}
+
+# ---- outdated checks: each prints "source<TAB>name<TAB>installed<TAB>latest"
+
+# "curl (8.23.0) < 8.24.0" and "vscode (1.148.0) != 1.151.0" share a shape.
+outdated_brew() {
+  local src=$1; shift
+  brew outdated "$@" 2>/dev/null | awk -v s="$src" '
+    NF >= 4 { cur = $(NF-2); gsub(/[(),]/, "", cur); print s "\t" $1 "\t" cur "\t" $NF }'
+}
+outdated_formulae() { outdated_brew brew --formula --verbose; }
+outdated_casks() { outdated_brew cask --cask --greedy --verbose; }
+
+# "1575542220  Pets Therapy  (4.4.0 -> 4.5.0)"
+outdated_appstore() {
+  have mas || return 0
+  mas outdated 2>/dev/null | awk '
+    / -> / {
+      line = $0; sub(/^ *[0-9]+ +/, "", line)
+      name = line; sub(/ +\(.*$/, "", name)
+      v = line; sub(/^.*\(/, "", v); sub(/\).*$/, "", v); split(v, a, " -> ")
+      print "appstore\t" name "\t" a[1] "\t" a[2] }'
+}
+
+# "path:pkg@wanted:pkg@current:pkg@latest:global"; npm exits 1 when outdated.
+outdated_npm() {
+  have npm || return 0
+  npm outdated -g --parseable 2>/dev/null | awk -F: '
+    NF >= 4 { name = $3; sub(/@[^@]*$/, "", name)
+              cur = $3; sub(/^.*@/, "", cur); lat = $4; sub(/^.*@/, "", lat)
+              print "npm\t" name "\t" cur "\t" lat }'
+  return 0
+}
+
+# "→ Formula wget needs to be installed or updated."
+missing_brewfile() {
+  [ -f "$BREWFILE" ] || return 0
+  # The "needs to be installed" lines go to stderr.
+  brew bundle check --verbose --no-upgrade --file "$BREWFILE" 2>&1 | awk '
+    /needs to be installed/ { line = $0; sub(/^[^ ]* /, "", line); sub(/ needs to be installed.*$/, "", line)
+                              print "brewfile\t" line "\t-\tmissing" }'
+  return 0
+}
+
+# "* Label: macOS 27.3-26C62"
+macos_updates() {
+  have softwareupdate || return 0
+  softwareupdate -l 2>/dev/null | awk '/^\* Label: / { sub(/^\* Label: /, ""); print "macOS\t" $0 "\t-\tsystem update" }'
+}
+
+# Runs every check in parallel into $WORK/<name>; prints the combined list.
+# softwareupdate alone takes ~30 seconds, so it runs alongside the rest.
+collect() {
+  local with_os=$1 f
+  outdated_formulae >"$WORK/formulae" &
+  outdated_casks >"$WORK/casks" &
+  outdated_appstore >"$WORK/appstore" &
+  outdated_npm >"$WORK/npm" &
+  missing_brewfile >"$WORK/missing" &
+  if [ "$with_os" = yes ]; then macos_updates >"$WORK/macos" & else : >"$WORK/macos"; fi
+  wait
+  for f in formulae casks appstore npm missing; do cat "$WORK/$f"; done >"$WORK/todo"
+}
+
+# Prints a list of "source<TAB>name<TAB>from<TAB>to" lines as a table.
+show_table() {
+  awk -F'\t' '{ to = ($4 == "missing" || $3 == "-") ? $4 : $3 " -> " $4; print "  " $1 "\t" $2 "\t" to }' "$1" |
+    column -t -s "$TAB"
+}
+
+show_todo() {
+  local n
+  n=$(wc -l <"$WORK/todo" | tr -d ' ')
+  if [ "$n" -eq 0 ]; then
+    printf '%sEverything is up to date.%s\n' "$GREEN" "$RESET"
+  else
+    printf '%sNeeds updating or installing (%s)%s\n' "$BOLD" "$n" "$RESET"
+    show_table "$WORK/todo"
+  fi
+  if [ -s "$WORK/macos" ]; then
+    printf '\n%smacOS updates (install yourself: sudo softwareupdate -ia --restart)%s\n' "$BOLD" "$RESET"
+    show_table "$WORK/macos"
+  fi
+}
+
+refresh() {
+  printf '%sChecking for updates...%s\n' "$DIM" "$RESET" >&2
+  brew update --quiet >/dev/null 2>&1 || printf '%sbrew update failed; showing the last known state.%s\n' "$YELLOW" "$RESET" >&2
+}
+
+cmd_status() {
+  refresh
+  collect yes
+  echo
+  show_todo
+  [ -s "$WORK/todo" ] && printf '\nRun %sapps update%s to update.\n' "$BOLD" "$RESET"
+  return 0
+}
+
+FAILED=''
+step() {
+  local label=$1; shift
+  printf '\n%s==> %s%s\n' "$BOLD" "$label" "$RESET"
+  "$@" || FAILED="$FAILED${FAILED:+, }$label"
+}
+has_source() { grep -q "^$1$TAB" "$WORK/todo"; }
+
+cmd_update() {
+  local answer=''
+  refresh
+  collect yes
+  echo
+  show_todo
+  [ -s "$WORK/todo" ] || return 0
+
+  printf '\nUpdate all of these? [y/N] '
+  read -r answer || answer=''
+  case "$answer" in
+    y | Y | yes | YES | Yes) ;;
+    *) echo; echo "Nothing changed."; return 0 ;;
+  esac
+
+  # The index was refreshed above; skip brew's own auto-update per command.
+  export HOMEBREW_NO_AUTO_UPDATE=1
+  has_source brew && step "Homebrew formulae" brew upgrade --formula
+  has_source cask && step "Homebrew apps (casks)" brew upgrade --cask --greedy
+  has_source appstore && step "App Store (needs your password)" sudo mas upgrade
+  has_source npm && step "npm global packages" npm update -g
+  has_source brewfile && step "Missing from Brewfile" brew bundle install --no-upgrade --file "$BREWFILE"
+  have code && step "VS Code extensions" code --update-extensions
+  if have uv && [ -n "$(uv tool list 2>/dev/null)" ]; then step "uv tools" uv tool upgrade --all; fi
+  step "Clean up old versions" brew cleanup
+
+  echo
+  if [ -n "$FAILED" ]; then
+    printf '%sFailed: %s%s\n' "$RED" "$FAILED" "$RESET"
+    return 1
+  fi
+  printf '%sDone.%s\n' "$GREEN" "$RESET"
+}
+
+cmd_install() {
+  brew bundle install --no-upgrade --file "$BREWFILE"
+}
+
+# ---- list: every installed item as "source<TAB>name<TAB>version"
+
+installed_formulae() {
+  local leaves
+  leaves=$(brew leaves 2>/dev/null | sed 's#.*/##' | tr '\n' ' ')
+  [ -n "${leaves// /}" ] || return 0
+  # shellcheck disable=SC2086 # one word per formula name
+  brew list --versions $leaves 2>/dev/null | awk '{ print "brew\t" $1 "\t" $NF }'
+}
+installed_casks() { brew list --cask --versions 2>/dev/null | awk '{ print "cask\t" $1 "\t" $NF }'; }
+installed_appstore() {
+  have mas || return 0
+  mas list 2>/dev/null | awk '{ line = $0; sub(/^ *[0-9]+ +/, "", line)
+    name = line; sub(/ +\(.*$/, "", name); v = line; sub(/^.*\(/, "", v); sub(/\).*$/, "", v)
+    print "appstore\t" name "\t" v }'
+}
+installed_npm() {
+  have npm || return 0
+  npm ls -g --depth=0 --parseable --long 2>/dev/null | awk -F: '
+    $2 ~ /@[^@]+$/ && $2 != "lib@" { name = $2; sub(/@[^@]*$/, "", name); v = $2; sub(/^.*@/, "", v)
+                                     print "npm\t" name "\t" v }'
+}
+installed_vscode() {
+  have code || return 0
+  code --list-extensions --show-versions 2>/dev/null | awk '{ name = $0; sub(/@[^@]*$/, "", name); v = $0; sub(/^.*@/, "", v)
+    print "vscode\t" name "\t" v }'
+}
+installed_uv() {
+  have uv || return 0
+  uv tool list 2>/dev/null | awk '!/^-/ && NF >= 2 { v = $2; sub(/^v/, "", v); print "uv\t" $1 "\t" v }'
+}
+# Apps in APPS_DIR that came from neither a cask nor the App Store.
+installed_manual() {
+  local casks app name version
+  # The JSON puts each app name on the line after `"app": [`.
+  casks=$(brew info --cask --installed --json=v2 2>/dev/null |
+    awk '/"app": *\[/ { getline; gsub(/^[ \t]*"|",?[ \t]*$/, ""); print }')
+  for app in "$APPS_DIR"/*.app; do
+    # Symlinks such as Safari point at macOS's own apps.
+    [ -L "$app" ] && continue
+    [ -d "$app" ] || continue
+    [ -d "$app/Contents/_MASReceipt" ] && continue
+    name=${app##*/}
+    grep -Fxq "$name" <<<"$casks" && continue
+    version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null) || version='?'
+    printf 'manual\t%s\t%s\n' "${name%.app}" "${version:-?}"
+  done
+}
+
+cmd_list() {
+  {
+    installed_formulae; installed_casks; installed_appstore
+    installed_npm; installed_vscode; installed_uv; installed_manual
+  } >"$WORK/installed" &
+  outdated_formulae >"$WORK/formulae" &
+  outdated_casks >"$WORK/casks" &
+  outdated_appstore >"$WORK/appstore" &
+  outdated_npm >"$WORK/npm" &
+  wait
+  cat "$WORK/formulae" "$WORK/casks" "$WORK/appstore" "$WORK/npm" >"$WORK/todo"
+
+  awk -F'\t' '
+    NR == FNR { latest[$1 FS $2] = $4; next }
+    { key = $1 FS $2
+      if (key in latest) state = "update -> " latest[key]
+      else if ($1 == "manual") state = "manual (updates itself)"
+      else if ($1 == "vscode" || $1 == "uv") state = "updated by apps update"
+      else state = "current"
+      print "  " $1 "\t" $2 "\t" $3 "\t" state }' "$WORK/todo" "$WORK/installed" |
+    column -t -s "$TAB" |
+    sed -e "s/update -> .*/$YELLOW&$RESET/" -e "s/current\$/$GREEN&$RESET/"
+
+  printf '\n%s apps installed, %s need an update. Run %sapps update%s to update.\n' \
+    "$(wc -l <"$WORK/installed" | tr -d ' ')" "$(wc -l <"$WORK/todo" | tr -d ' ')" "$BOLD" "$RESET"
+}
+
+main() {
+  local cmd=${1:-help}
+  case "$cmd" in
+    help | -h | --help) usage; return 0 ;;
+    list | all | status | update | install) ;;
+    *) usage >&2; return 1 ;;
+  esac
+  if [ "$(uname -s)" != Darwin ]; then
+    echo "apps: macOS only for now" >&2
+    return 1
+  fi
+  if ! have brew; then
+    echo "apps: Homebrew is not installed (https://brew.sh)" >&2
+    return 1
+  fi
+  WORK=$(mktemp -d "${TMPDIR:-/tmp}/apps.XXXXXX") || return 1
+  trap 'rm -rf "$WORK"' EXIT
+  case "$cmd" in
+    list | all) cmd_list ;;
+    status) cmd_status ;;
+    update) cmd_update ;;
+    install) cmd_install ;;
+  esac
+}
+
+main "$@"
