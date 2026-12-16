@@ -164,16 +164,24 @@ builds with no warnings, and `dock-check` found all 8 offsets recorded above in
 both slices. The 2.1.33 payload has not been loaded into the Dock yet.
 
 Install it while still on 27.2.1 so a failure can't be confused with the OS update.
-First check that `/private/etc/sudoers.d/yabai` is in the backup folder. Then:
+Two traps hit on 2026-12-16:
+
+- The login keychain has two certificates labelled `yabai-cert`; only
+  `30D883363DD8BBB5E691DA9925D9B1B90248D5CF` has a private key. `codesign -fs yabai-cert`
+  fails as "ambiguous" and leaves the binary unsigned, which macOS kills (`Killed: 9`).
+  Sign with the SHA-1 instead.
+- Overwriting `/opt/homebrew/bin/yabai` in place with `cp` reuses the inode and macOS
+  kills it on launch even when correctly signed. Copy to a new file and `mv` it over.
 
 ```sh
 cd ~/src/yabai
 git apply ~/dotfiles/docs/patches/yabai-macos-27.3.patch
 make install && make dock-check
 ./bin/dock-check                 # must end with "Result: OK"
-codesign -fs yabai-cert bin/yabai
+codesign -fs 30D883363DD8BBB5E691DA9925D9B1B90248D5CF bin/yabai
 codesign -d -r- bin/yabai        # must say identifier "com.asmvik.yabai"
-cp bin/yabai /opt/homebrew/bin/yabai
+cp bin/yabai /opt/homebrew/bin/yabai.new && mv -f /opt/homebrew/bin/yabai.new /opt/homebrew/bin/yabai
+yabai --version                  # must print a version, not "Killed: 9"
 ~/.config/yabai/wm-doctor.sh after-upgrade   # new sudo hash, --load-sa, restart
 ~/.config/yabai/wm-doctor.sh diagnose        # expect payload 2.1.33, capabilities 0x4D
 log show --last 5m --predicate 'process == "Dock"' | grep yabai-sa   # expect "Spaces by class name: 1 instance(s)" and "agree"
@@ -184,10 +192,9 @@ Then test Cmd+2, Cmd+Ctrl+3 and Option+[ / ]. After updating to 27.3, run
 shortcuts. If dock-check is NOT OK, the Dock needs new patterns; record its output
 in #2832 instead of trying other versions' patterns.
 
-Undo: `cp ~/dotfiles-backups/2026-12-16-before-macos-27.3/yabai /opt/homebrew/bin/yabai`,
-`git -C ~/src/yabai checkout makefile src/space_manager.c src/osax/payload.m src/osax/common.h`,
-`rm ~/src/yabai/src/osax/pattern_search.h ~/src/yabai/src/osax/dock_check.m`,
-then `wm-doctor.sh after-upgrade`. That reloads the backed-up 2.1.32 payload.
+Undo: `cp ~/dotfiles-backups/2026-12-16-before-macos-27.3/yabai-2.1.32-rebuilt /opt/homebrew/bin/yabai.new && mv -f /opt/homebrew/bin/yabai.new /opt/homebrew/bin/yabai`,
+then `wm-doctor.sh after-upgrade`. That reloads the 2.1.32 payload. To also revert
+the source: `cd ~/src/yabai && patch -R -p1 -i ~/dotfiles/docs/patches/yabai-macos-27.3.patch`.
 
 ## Installed state and evidence
 
@@ -202,9 +209,13 @@ then `wm-doctor.sh after-upgrade`. That reloads the backed-up 2.1.32 payload.
 - Backups: the original `~/dotfiles-backups/2026-10-27-space-fix/` backup (pre-patch
   binary, evidence JSONs) was deleted on 2026-12-16. The working patched setup on
   macOS 27.2.1 (26B131) is backed up in `~/dotfiles-backups/2026-12-16-before-macos-27.3/`:
-  yabai and skhd binaries, payload bundle, launch-agent plists, `symbolichotkeys.plist`
-  and a `state-27.2.1.txt` report with the binary and Dock hashes. The sudo rule is
-  not in it unless copied with `sudo cp /private/etc/sudoers.d/yabai`.
+  skhd binary, payload bundle, launch-agent plists, `symbolichotkeys.plist`, a
+  `state-27.2.1.txt` report with the binary and Dock hashes, and `sudoers.d-yabai`
+  (the hash-pinned rule for the original binary). The original signed yabai binary in
+  that folder was overwritten by the sudo-rule copy on 2026-12-16;
+  `yabai-2.1.32-rebuilt` replaces it: the same source minus the 27.3 patch, signed
+  with the same certificate and identifier (SHA256 prefix `9a4ec24a1dd18db8`,
+  not byte-identical to the original `6d412ac1`).
 
 Verified on this Mac after installation:
 
