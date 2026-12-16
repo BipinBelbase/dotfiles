@@ -152,7 +152,8 @@ the 27.2 work in `~/src/yabai`. It contains four changes:
    `DockCore.DisplaySpaces._currentSpace`; `dock-check` reports whether these names
    are present. `make instance-search-test` (arm64e, needs `-arm64e_preview_abi`)
    passed: one instance among 20,000 objects found, subclasses ignored, two
-   instances refused. Not yet run inside the Dock.
+   instances refused. Live on 27.2.1 (2026-12-16): `Spaces by class name: 1 instance(s)`,
+   `pattern and class-name search agree`; Space switching worked.
 
 Only the running macOS version's patterns are used. Trying other versions'
 patterns is unsafe: on the 27.2.1 Dock, the macOS 14.1 `fix_animation` pattern
@@ -161,7 +162,7 @@ Aliasing to older tables also crashed the Dock in #2832.
 
 Verified on macOS 27.2.1 (26B131), not live: the patch applies to `~/src/yabai`,
 builds with no warnings, and `dock-check` found all 8 offsets recorded above in
-both slices. The 2.1.33 payload has not been loaded into the Dock yet.
+both slices. Installed and loaded on 27.2.1 on 2026-12-16: payload 2.1.33, 0x4D.
 
 Install it while still on 27.2.1 so a failure can't be confused with the OS update.
 Two traps hit on 2026-12-16:
@@ -200,10 +201,11 @@ the source: `cd ~/src/yabai && patch -R -p1 -i ~/dotfiles/docs/patches/yabai-mac
 
 - Installed binary: `/opt/homebrew/bin/yabai`, reporting `yabai-v7.1.25`.
 - Signed binary SHA256:
-  `6d412ac1b1f9b8f9f31e82f4bacdd3b2bd43398494171dea0cd639562b5ab3bd`.
+  `48a57d195889849102301e985cca4af6d4d5fec950d50ebd01eebd6d024e726d` (27.3 patch, 2026-12-16;
+  the 27.2-only build was `6d412ac1…`).
 - Stable signing identity: existing `yabai-cert`; the designated requirement
   remains identifier `com.asmvik.yabai` with the same signing certificate.
-- Installed Dock payload: **2.1.32**, live capability mask **0x4D**.
+- Installed Dock payload: **2.1.33**, live capability mask **0x4D**.
 - Patched source retained in `~/src/yabai`; its tracked changes are intentionally
   left reviewable. The existing install-local script/target was preserved.
 - Backups: the original `~/dotfiles-backups/2026-10-27-space-fix/` backup (pre-patch
