@@ -81,6 +81,7 @@ alias reloadtm='tmux source-file ~/.tmux.conf'
 unalias gl 2>/dev/null
 alias lg='lazygit'
 alias c='clear'
+alias app='apps'
 alias poweroff='sudo shutdown -h now'       
 alias reboot='sudo shutdown -r now'         
 alias sleepnow='pmset sleepnow'
