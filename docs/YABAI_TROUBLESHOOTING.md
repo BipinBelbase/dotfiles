@@ -153,7 +153,8 @@ the 27.2 work in `~/src/yabai`. It contains four changes:
    are present. `make instance-search-test` (arm64e, needs `-arm64e_preview_abi`)
    passed: one instance among 20,000 objects found, subclasses ignored, two
    instances refused. Live on 27.2.1 (2026-12-16): `Spaces by class name: 1 instance(s)`,
-   `pattern and class-name search agree`; Space switching worked.
+   `pattern and class-name search agree`; Cmd+number, Cmd+Ctrl+3 (move and follow)
+   and Option+[ / ] all worked.
 
 Only the running macOS version's patterns are used. Trying other versions'
 patterns is unsafe: on the 27.2.1 Dock, the macOS 14.1 `fix_animation` pattern
