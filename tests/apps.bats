@@ -234,6 +234,34 @@ stub_current() {
   refute_output_contains "Have It"
 }
 
+@test "update adds newly installed apps to the Brewfile and keeps the rest" {
+  stub_outdated
+  printf '%s\n' 'brew "curl"' 'brew "only-on-old-mac"' >"$HOME/dotfiles/packages/Brewfile"
+  stub brew 'case "$1 $2" in
+    "outdated --formula") echo "curl (8.23.0) < 8.24.0" ;;
+    "bundle dump") f=$(printf "%s" "$*" | sed "s/.*--file //"); printf "%s\n" "brew \"curl\"" "cask \"new-app\"" >"$f" ;;
+  esac'
+  run_apps update <<<"y"
+  assert_status 0
+  assert_output_contains "Saved 1 new apps"
+  grep -Fx 'cask "new-app"' "$HOME/dotfiles/packages/Brewfile"
+  grep -Fx 'brew "only-on-old-mac"' "$HOME/dotfiles/packages/Brewfile"
+  [ "$(grep -c '^brew "curl"' "$HOME/dotfiles/packages/Brewfile")" -eq 1 ]
+}
+
+@test "install on a new Mac never drops apps it could not install from the lists" {
+  stub brew
+  APPS_DIR="$SANDBOX/Applications"
+  mkdir -p "$APPS_DIR/New Here.app"
+  printf '%s\n' 'mas "Xcode", id: 497799835' >"$HOME/dotfiles/packages/Brewfile"
+  printf '# header\nGet Me\t2.0\n' >"$HOME/dotfiles/packages/manual-apps.txt"
+  run env -i HOME="$HOME" CALLS="$CALLS" APPS_DIR="$APPS_DIR" PATH="$STUB_BIN:$BASE_PATH" "$APPS" install
+  assert_status 0
+  grep -Fx 'mas "Xcode", id: 497799835' "$HOME/dotfiles/packages/Brewfile"
+  grep -q "^Get Me" "$HOME/dotfiles/packages/manual-apps.txt"
+  grep -q "^New Here" "$HOME/dotfiles/packages/manual-apps.txt"
+}
+
 @test "list still shows every app when nothing is outdated" {
   stub brew 'case "$*" in
     leaves) echo curl ;;

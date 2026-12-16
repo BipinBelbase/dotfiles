@@ -140,6 +140,15 @@ check_all() {
 # Installed but not in the Brewfile: compares a fresh dump with it, by kind
 # and name (App Store apps by id), ignoring options such as `args:`.
 not_saved() {
+  unsaved_lines | awk '{
+    match($0, /"[^"]*"/); name = substr($0, RSTART + 1, RLENGTH - 2); sub(/^.*\//, "", name)
+    src = $1 == "mas" ? "appstore" : $1
+    print src "\t" name "\t-\tnot saved" }'
+}
+
+# Brewfile lines for what is installed but not yet in the Brewfile, from a
+# fresh dump into $WORK/Brewfile.now.
+unsaved_lines() {
   [ -f "$BREWFILE" ] || return 0
   brew bundle dump --force --file "$WORK/Brewfile.now" >/dev/null 2>&1 || return 0
   [ -f "$WORK/Brewfile.now" ] || return 0
@@ -153,10 +162,32 @@ not_saved() {
     /^(brew|cask|mas|vscode|npm|cargo) / {
       k = key($0)
       if (FILENAME == ARGV[1]) { saved[k] = 1; next }
-      if (k in saved) next
-      match($0, /"[^"]*"/); name = substr($0, RSTART + 1, RLENGTH - 2); sub(/^.*\//, "", name)
-      src = $1 == "mas" ? "appstore" : $1
-      print src "\t" name "\t-\tnot saved" }' "$BREWFILE" "$WORK/Brewfile.now"
+      if (!(k in saved)) print }' "$BREWFILE" "$WORK/Brewfile.now"
+}
+
+# After update and install: adds newly installed apps to the Brewfile and
+# manual-apps.txt. It never removes a line, so apps that are not (yet)
+# installed on this Mac stay in the backup. `apps save` rewrites both.
+auto_save() {
+  local added manual_added=0 name version listed
+  unsaved_lines >"$WORK/new-lines"
+  added=$(wc -l <"$WORK/new-lines" | tr -d ' ')
+  [ "$added" -gt 0 ] && cat "$WORK/new-lines" >>"$BREWFILE"
+  if [ -f "$MANUAL_FILE" ]; then
+    installed_manual >"$WORK/manual-now"
+    listed=$(cut -f1 "$MANUAL_FILE")
+    while IFS="$TAB" read -r _ name version; do
+      grep -Fxq "$name" <<<"$listed" && continue
+      printf '%s\t%s\n' "$name" "$version" >>"$MANUAL_FILE"
+      manual_added=$((manual_added + 1))
+    done <"$WORK/manual-now"
+  fi
+  if [ "$added" -eq 0 ] && [ "$manual_added" -eq 0 ]; then
+    printf '  %s✓%s Your app list was already saved\n' "$GREEN" "$RESET"
+  else
+    printf '  %s✓%s Saved %s new apps to your app list %s(commit packages/ in ~/dotfiles to back up)%s\n' \
+      "$GREEN" "$RESET" "$((added + manual_added))" "$DIM" "$RESET"
+  fi
 }
 
 # "16 Dec 2026, 15:40" from the newest update log's name, or nothing.
@@ -278,7 +309,8 @@ SUDO_KEEPALIVE=''
 get_password() {
   printf '\n  %s🔑 Some apps need your Mac password to update.%s\n' "$BOLD" "$RESET"
   sudo -v -p "     Password: " || return 0
-  while true; do sudo -n -v 2>/dev/null; sleep 50; done &
+  # Its output is detached so a leftover `sleep` never holds the terminal or a pipe open.
+  while true; do sudo -n -v; sleep 50; done >/dev/null 2>&1 &
   SUDO_KEEPALIVE=$!
 }
 
@@ -310,6 +342,7 @@ cmd_update() {
   have code && step "Updating VS Code extensions" env NODE_NO_WARNINGS=1 code --update-extensions
   if have uv && [ -n "$(uv tool list 2>/dev/null)" ]; then step "Updating uv tools" uv tool upgrade --all; fi
   step "Cleaning up old versions" brew cleanup
+  auto_save
 
   echo
   if [ -n "$FAILED" ]; then
@@ -327,6 +360,7 @@ cmd_install() {
   start_log
   echo
   step "Installing what your Brewfile lists" brew bundle install --quiet --no-upgrade --file "$BREWFILE"
+  auto_save
   # Apps installed by hand on the old Mac can only be listed, not installed.
   if [ -f "$MANUAL_FILE" ]; then
     while IFS="$TAB" read -r name _; do
@@ -485,7 +519,8 @@ main() {
     return 1
   fi
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/apps.XXXXXX") || return 1
-  trap 'rm -rf "$WORK"; if [ -n "$SUDO_KEEPALIVE" ]; then kill "$SUDO_KEEPALIVE" 2>/dev/null; fi' EXIT
+  # Stops the sudo keep-alive loop and its `sleep`, which would otherwise linger.
+  trap 'rm -rf "$WORK"; if [ -n "$SUDO_KEEPALIVE" ]; then pkill -P "$SUDO_KEEPALIVE" 2>/dev/null; kill "$SUDO_KEEPALIVE" 2>/dev/null; fi' EXIT
   trap 'exit 130' INT
   case "$cmd" in
     list | all) cmd_list ;;
