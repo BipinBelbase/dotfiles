@@ -1,11 +1,9 @@
 tap "anomalyco/tap"
 tap "asmvik/formulae", "https://github.com/asmvik/homebrew-formulae.git"
 tap "jurplel/tap", trusted: { casks: ["instant-space-switcher"] }
-tap "localstack/tap"
 tap "mhaeuser/mhaeuser"
 tap "nikitabobko/tap"
 tap "romkatv/powerlevel10k"
-tap "spring-io/tap"
 # Clone of cat(1) with syntax highlighting and Git integration
 brew "bat"
 # Bash Automated Testing System
@@ -26,6 +24,8 @@ brew "fzf"
 brew "gcc"
 # TIFF library and utilities
 brew "libtiff"
+# GitHub command-line tool
+brew "gh"
 # Distributed revision control system
 brew "git"
 # Graph visualization software from AT&T and Bell Labs
