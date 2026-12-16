@@ -9,25 +9,29 @@
 # Sources: Homebrew formulae and casks, App Store (mas), npm globals,
 # VS Code extensions and uv tools. A source whose tool is not installed is
 # skipped. macOS updates are shown but never installed: they need a restart.
+# The tools' own output goes to a log file; the screen shows one line per step.
 # Written for macOS's bash 3.2.
 set -uo pipefail
 
 DOTFILES=${DOTFILES:-$HOME/dotfiles}
 BREWFILE="$DOTFILES/packages/Brewfile"
 APPS_DIR=${APPS_DIR:-/Applications}
+LOG_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/apps
 TAB=$(printf '\t')
 
 if [ -t 1 ]; then
-  BOLD=$'\033[1m' DIM=$'\033[2m' GREEN=$'\033[32m' YELLOW=$'\033[33m' RED=$'\033[31m' RESET=$'\033[0m'
+  TTY=yes
+  BOLD=$'\033[1m' DIM=$'\033[2m' GREEN=$'\033[32m' YELLOW=$'\033[33m'
+  RED=$'\033[31m' CYAN=$'\033[36m' RESET=$'\033[0m'
 else
-  BOLD='' DIM='' GREEN='' YELLOW='' RED='' RESET=''
+  TTY=no BOLD='' DIM='' GREEN='' YELLOW='' RED='' CYAN='' RESET=''
 fi
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
 usage() {
-  cat <<'EOF'
-Usage: apps <command>
+  cat <<EOF
+${BOLD}Usage: apps <command>${RESET}
 
   list      every installed app, where it came from, and whether it needs an update (also: all)
   status    what needs updating or installing; changes nothing
@@ -35,9 +39,36 @@ Usage: apps <command>
   install   install what packages/Brewfile lists but this Mac lacks
   help      show this help
 
-Sources: Homebrew formulae and casks, App Store, npm globals, VS Code
-extensions, uv tools. macOS updates are shown but never installed.
+${DIM}Covers Homebrew tools and apps, the App Store, npm, VS Code extensions and
+uv tools. macOS updates are shown but never installed. Logs: $LOG_DIR${RESET}
 EOF
+}
+
+heading() { printf '\n  %s%s%s\n' "$BOLD" "$1" "$RESET"; }
+
+# Shows a spinner next to LABEL while PID runs (terminal only).
+spin() {
+  local pid=$1 label=$2 i=0
+  local frames=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏')
+  while kill -0 "$pid" 2>/dev/null; do
+    printf '\r  %s%s%s %s' "$CYAN" "${frames[i]}" "$RESET" "$label"
+    i=$(((i + 1) % 10))
+    sleep 0.1
+  done
+  printf '\r\033[K'
+}
+
+# Runs a function in the background behind a spinner, or plainly without a terminal.
+with_spinner() {
+  local label=$1; shift
+  if [ "$TTY" = yes ]; then
+    "$@" &
+    local pid=$!
+    spin "$pid" "$label"
+    wait "$pid"
+  else
+    "$@"
+  fi
 }
 
 # ---- outdated checks: each prints "source<TAB>name<TAB>installed<TAB>latest"
@@ -72,117 +103,179 @@ outdated_npm() {
   return 0
 }
 
-# "→ Formula wget needs to be installed or updated."
+# "→ Formula wget needs to be installed or updated." (on stderr)
 missing_brewfile() {
   [ -f "$BREWFILE" ] || return 0
-  # The "needs to be installed" lines go to stderr.
   brew bundle check --verbose --no-upgrade --file "$BREWFILE" 2>&1 | awk '
-    /needs to be installed/ { line = $0; sub(/^[^ ]* /, "", line); sub(/ needs to be installed.*$/, "", line)
-                              print "brewfile\t" line "\t-\tmissing" }'
+    /needs to be installed/ {
+      line = $0; sub(/^[^ ]* /, "", line); sub(/ needs to be installed.*$/, "", line)
+      n = split(line, w, " "); name = w[n]
+      src = line ~ /^Cask/ ? "cask" : line ~ /^VSCode/ ? "vscode" : line ~ /^(Mac App Store|mas)/ ? "appstore" : "brew"
+      print src "\t" name "\t-\tnot installed" }'
   return 0
 }
 
 # "* Label: macOS 27.3-26C62"
 macos_updates() {
   have softwareupdate || return 0
-  softwareupdate -l 2>/dev/null | awk '/^\* Label: / { sub(/^\* Label: /, ""); print "macOS\t" $0 "\t-\tsystem update" }'
+  softwareupdate -l 2>/dev/null | awk '/^\* Label: / { sub(/^\* Label: /, ""); print "macOS\t" $0 "\t-\t-" }'
 }
 
-# Runs every check in parallel into $WORK/<name>; prints the combined list.
-# softwareupdate alone takes ~30 seconds, so it runs alongside the rest.
-collect() {
-  local with_os=$1 f
+# Refreshes brew's index and runs every check in parallel into $WORK.
+# softwareupdate alone can take ~30 seconds, so it runs alongside the rest.
+check_all() {
+  brew update --quiet >/dev/null 2>&1 || : >"$WORK/refresh-failed"
   outdated_formulae >"$WORK/formulae" &
   outdated_casks >"$WORK/casks" &
   outdated_appstore >"$WORK/appstore" &
   outdated_npm >"$WORK/npm" &
   missing_brewfile >"$WORK/missing" &
-  if [ "$with_os" = yes ]; then macos_updates >"$WORK/macos" & else : >"$WORK/macos"; fi
+  macos_updates >"$WORK/macos" &
   wait
-  for f in formulae casks appstore npm missing; do cat "$WORK/$f"; done >"$WORK/todo"
+  cat "$WORK/formulae" "$WORK/casks" "$WORK/appstore" "$WORK/npm" "$WORK/missing" >"$WORK/todo"
 }
 
-# Prints a list of "source<TAB>name<TAB>from<TAB>to" lines as a table.
-show_table() {
-  awk -F'\t' '{ to = ($4 == "missing" || $3 == "-") ? $4 : $3 " -> " $4; print "  " $1 "\t" $2 "\t" to }' "$1" |
-    column -t -s "$TAB"
+# Human names for each source, shared by every table.
+AWK_LABEL='function label(s) {
+  return s == "brew" ? "Homebrew" : s == "cask" ? "Homebrew app" : s == "appstore" ? "App Store" : \
+         s == "vscode" ? "VS Code" : s == "manual" ? "Installed by hand" : s }'
+
+# Prints "source<TAB>name<TAB>from<TAB>to" rows as an aligned table.
+print_rows() {
+  awk -F'\t' -v dim="$DIM" -v yellow="$YELLOW" -v reset="$RESET" "$AWK_LABEL"'
+    { n[NR] = $2; s[NR] = label($1); f[NR] = $3; t[NR] = $4
+      if (length($2) > w) w = length($2); if (length(s[NR]) > v) v = length(s[NR]) }
+    END { for (i = 1; i <= NR; i++) {
+            change = t[i] == "not installed" ? dim "not installed" reset : f[i] " → " yellow t[i] reset
+            printf "     %-" w "s  %s%-" v "s%s  %s\n", n[i], dim, s[i], reset, change } }' "$1"
 }
 
 show_todo() {
-  local n
-  n=$(wc -l <"$WORK/todo" | tr -d ' ')
-  if [ "$n" -eq 0 ]; then
-    printf '%sEverything is up to date.%s\n' "$GREEN" "$RESET"
-  else
-    printf '%sNeeds updating or installing (%s)%s\n' "$BOLD" "$n" "$RESET"
-    show_table "$WORK/todo"
+  grep -v "${TAB}not installed\$" "$WORK/todo" >"$WORK/updates"
+  grep "${TAB}not installed\$" "$WORK/todo" >"$WORK/missing-only"
+  [ -f "$WORK/refresh-failed" ] &&
+    printf '\n  %s⚠ Could not reach Homebrew; showing what it knew last time.%s\n' "$YELLOW" "$RESET"
+  if [ ! -s "$WORK/todo" ]; then
+    printf '\n  %s✓ Everything is up to date.%s\n' "$GREEN" "$RESET"
+  fi
+  if [ -s "$WORK/updates" ]; then
+    heading "${YELLOW}↑${RESET}${BOLD} Updates available ($(wc -l <"$WORK/updates" | tr -d ' '))"
+    print_rows "$WORK/updates"
+  fi
+  if [ -s "$WORK/missing-only" ]; then
+    heading "${CYAN}+${RESET}${BOLD} In your Brewfile but not installed ($(wc -l <"$WORK/missing-only" | tr -d ' '))"
+    print_rows "$WORK/missing-only"
   fi
   if [ -s "$WORK/macos" ]; then
-    printf '\n%smacOS updates (install yourself: sudo softwareupdate -ia --restart)%s\n' "$BOLD" "$RESET"
-    show_table "$WORK/macos"
+    heading "macOS updates ${DIM}(not installed by apps: System Settings › General › Software Update)${RESET}"
+    awk -F'\t' '{ print "     " $2 }' "$WORK/macos"
   fi
-}
-
-refresh() {
-  printf '%sChecking for updates...%s\n' "$DIM" "$RESET" >&2
-  brew update --quiet >/dev/null 2>&1 || printf '%sbrew update failed; showing the last known state.%s\n' "$YELLOW" "$RESET" >&2
 }
 
 cmd_status() {
-  refresh
-  collect yes
-  echo
+  with_spinner "Checking for updates…" check_all
   show_todo
-  [ -s "$WORK/todo" ] && printf '\nRun %sapps update%s to update.\n' "$BOLD" "$RESET"
+  [ -s "$WORK/todo" ] && printf '\n  Run %sapps update%s to update.\n' "$BOLD" "$RESET"
+  echo
   return 0
 }
 
+# ---- update steps
+
 FAILED=''
+STEP_COUNT=0
+LOG=''
+
+start_log() {
+  mkdir -p "$LOG_DIR"
+  LOG="$LOG_DIR/update-$(date +%Y%m%d-%H%M%S).log"
+  : >"$LOG"
+  # Keep the ten newest logs.
+  find "$LOG_DIR" -name 'update-*.log' -type f | sort -r | tail -n +11 | while IFS= read -r old; do rm -f -- "$old"; done
+}
+
+# step LABEL COMMAND...: runs COMMAND with its output in the log and prints
+# one ✓ or ✗ line. On failure it shows the last lines of the output.
 step() {
   local label=$1; shift
-  printf '\n%s==> %s%s\n' "$BOLD" "$label" "$RESET"
-  "$@" || FAILED="$FAILED${FAILED:+, }$label"
+  local out="$WORK/step.out" started=$SECONDS rc
+  printf '\n==> %s\n$ %s\n' "$label" "$*" >>"$LOG"
+  if [ "$TTY" = yes ]; then
+    "$@" >"$out" 2>&1 </dev/null &
+    local pid=$!
+    spin "$pid" "$label…"
+    wait "$pid"; rc=$?
+  else
+    "$@" >"$out" 2>&1 </dev/null; rc=$?
+  fi
+  cat "$out" >>"$LOG"
+  STEP_COUNT=$((STEP_COUNT + 1))
+  if [ "$rc" -eq 0 ]; then
+    printf '  %s✓%s %s %s(%ss)%s\n' "$GREEN" "$RESET" "$label" "$DIM" "$((SECONDS - started))" "$RESET"
+  else
+    printf '  %s✗ %s failed%s\n' "$RED" "$label" "$RESET"
+    grep -v '^[[:space:]]*$' "$out" | tail -n 5 | sed "s/^/      $DIM/; s/\$/$RESET/"
+    FAILED="$FAILED${FAILED:+, }$label"
+  fi
 }
-has_source() { grep -q "^$1$TAB" "$WORK/todo"; }
+# $WORK/updates is written by show_todo.
+has_source() { grep -q "^$1$TAB" "$WORK/updates"; }
+has_missing() { grep -q "${TAB}not installed\$" "$WORK/todo"; }
+
+# Asks for the password once and keeps sudo's timestamp fresh while the steps run.
+SUDO_KEEPALIVE=''
+get_password() {
+  printf '\n  %s🔑 Some apps need your Mac password to update.%s\n' "$BOLD" "$RESET"
+  sudo -v -p "     Password: " || return 0
+  while true; do sudo -n -v 2>/dev/null; sleep 50; done &
+  SUDO_KEEPALIVE=$!
+}
 
 cmd_update() {
-  local answer=''
-  refresh
-  collect yes
-  echo
+  local answer='' started=$SECONDS
+  with_spinner "Checking for updates…" check_all
   show_todo
-  [ -s "$WORK/todo" ] || return 0
+  if [ ! -s "$WORK/todo" ]; then echo; return 0; fi
 
-  printf '\nUpdate all of these? [y/N] '
+  printf '\n  %sUpdate all of these? [y/N]%s ' "$BOLD" "$RESET"
   read -r answer || answer=''
   case "$answer" in
     y | Y | yes | YES | Yes) ;;
-    *) echo; echo "Nothing changed."; return 0 ;;
+    *) printf '\n  Nothing changed.\n\n'; return 0 ;;
   esac
 
+  if has_source cask || has_source appstore; then get_password; fi
+  start_log
+  echo
   # The index was refreshed above; skip brew's own auto-update per command.
-  export HOMEBREW_NO_AUTO_UPDATE=1
   # Already asked once above, so --yes skips brew's own second prompt.
   # MAS_NO_AUTO_INDEX stops mas printing a Spotlight warning per app.
-  has_source brew && step "Homebrew formulae" brew upgrade --formula --yes
-  has_source cask && step "Homebrew apps (casks)" brew upgrade --cask --greedy --yes
-  has_source appstore && step "App Store (needs your password)" sudo env MAS_NO_AUTO_INDEX=1 mas upgrade
-  has_source npm && step "npm global packages" npm update -g --loglevel=error
-  has_source brewfile && step "Missing from Brewfile" brew bundle install --quiet --no-upgrade --file "$BREWFILE"
-  have code && step "VS Code extensions" env NODE_NO_WARNINGS=1 code --update-extensions
-  if have uv && [ -n "$(uv tool list 2>/dev/null)" ]; then step "uv tools" uv tool upgrade --all; fi
-  step "Clean up old versions" brew cleanup
+  export HOMEBREW_NO_AUTO_UPDATE=1
+  has_source brew && step "Updating Homebrew tools" brew upgrade --formula --yes
+  has_source cask && step "Updating Homebrew apps" brew upgrade --cask --greedy --yes
+  has_source appstore && step "Updating App Store apps" sudo env MAS_NO_AUTO_INDEX=1 mas upgrade
+  has_source npm && step "Updating npm packages" npm update -g --loglevel=error
+  has_missing && step "Installing what your Brewfile lists" brew bundle install --quiet --no-upgrade --file "$BREWFILE"
+  have code && step "Updating VS Code extensions" env NODE_NO_WARNINGS=1 code --update-extensions
+  if have uv && [ -n "$(uv tool list 2>/dev/null)" ]; then step "Updating uv tools" uv tool upgrade --all; fi
+  step "Cleaning up old versions" brew cleanup
 
   echo
   if [ -n "$FAILED" ]; then
-    printf '%sFailed: %s%s\n' "$RED" "$FAILED" "$RESET"
+    printf '  %s✗ Something failed: %s%s\n' "$RED" "$FAILED" "$RESET"
+    printf '  %sFull details: %s%s\n\n' "$DIM" "$LOG" "$RESET"
     return 1
   fi
-  printf '%sDone.%s\n' "$GREEN" "$RESET"
+  printf '  %s✓ All done in %ss.%s\n\n' "$GREEN" "$((SECONDS - started))" "$RESET"
 }
 
 cmd_install() {
-  brew bundle install --no-upgrade --file "$BREWFILE"
+  start_log
+  step "Installing what your Brewfile lists" brew bundle install --quiet --no-upgrade --file "$BREWFILE"
+  if [ -n "$FAILED" ]; then
+    printf '  %sFull details: %s%s\n' "$DIM" "$LOG" "$RESET"
+    return 1
+  fi
 }
 
 # ---- list: every installed item as "source<TAB>name<TAB>version"
@@ -209,7 +302,7 @@ installed_npm() {
 }
 installed_vscode() {
   have code || return 0
-  code --list-extensions --show-versions 2>/dev/null | awk '{ name = $0; sub(/@[^@]*$/, "", name); v = $0; sub(/^.*@/, "", v)
+  NODE_NO_WARNINGS=1 code --list-extensions --show-versions 2>/dev/null | awk '{ name = $0; sub(/@[^@]*$/, "", name); v = $0; sub(/^.*@/, "", v)
     print "vscode\t" name "\t" v }'
 }
 installed_uv() {
@@ -234,7 +327,7 @@ installed_manual() {
   done
 }
 
-cmd_list() {
+list_all() {
   {
     installed_formulae; installed_casks; installed_appstore
     installed_npm; installed_vscode; installed_uv; installed_manual
@@ -245,20 +338,45 @@ cmd_list() {
   outdated_npm >"$WORK/npm" &
   wait
   cat "$WORK/formulae" "$WORK/casks" "$WORK/appstore" "$WORK/npm" >"$WORK/todo"
+}
 
-  awk -F'\t' '
-    NR == FNR { latest[$1 FS $2] = $4; next }
-    { key = $1 FS $2
-      if (key in latest) state = "update -> " latest[key]
-      else if ($1 == "manual") state = "manual (updates itself)"
-      else if ($1 == "vscode" || $1 == "uv") state = "updated by apps update"
-      else state = "current"
-      print "  " $1 "\t" $2 "\t" $3 "\t" state }' "$WORK/todo" "$WORK/installed" |
-    column -t -s "$TAB" |
-    sed -e "s/update -> .*/$YELLOW&$RESET/" -e "s/current\$/$GREEN&$RESET/"
+cmd_list() {
+  with_spinner "Looking at everything installed…" list_all
 
-  printf '\n%s apps installed, %s need an update. Run %sapps update%s to update.\n' \
-    "$(wc -l <"$WORK/installed" | tr -d ' ')" "$(wc -l <"$WORK/todo" | tr -d ' ')" "$BOLD" "$RESET"
+  # One section per source, in install order, names and versions aligned.
+  awk -F'\t' -v bold="$BOLD" -v dim="$DIM" -v green="$GREEN" -v yellow="$YELLOW" -v reset="$RESET" "$AWK_LABEL"'
+    # FILENAME, not NR == FNR: the outdated list is often empty.
+    FILENAME == ARGV[1] { latest[$1 FS $2] = $4; next }
+    { rows++; src[rows] = $1; name[rows] = $2; ver[rows] = $3; count[$1]++
+      if (!($1 in seen)) { seen[$1] = 1; order[++groups] = $1 }
+      if (length($2) > w) w = length($2); if (length($3) > v) v = length($3) }
+    END {
+      for (g = 1; g <= groups; g++) {
+        s = order[g]
+        note = s == "manual" ? dim " — these update themselves" reset : s == "vscode" || s == "uv" ? dim " — updated by apps update" reset : ""
+        title = s == "brew" ? "Homebrew tools" : s == "cask" ? "Homebrew apps" : s == "appstore" ? "App Store apps" : \
+                s == "npm" ? "npm packages" : s == "vscode" ? "VS Code extensions" : s == "uv" ? "uv tools" : label(s)
+        printf "\n  %s%s (%d)%s%s\n", bold, title, count[s], reset, note
+        for (i = 1; i <= rows; i++) {
+          if (src[i] != s) continue
+          key = s FS name[i]
+          if (key in latest) state = yellow "↑ " latest[key] " available" reset
+          else if (s == "brew" || s == "cask" || s == "appstore" || s == "npm") state = green "✓" reset
+          else state = ""
+          printf "     %-" w "s  %s%-" v "s%s  %s\n", name[i], dim, ver[i], reset, state
+        }
+      }
+    }' "$WORK/todo" "$WORK/installed"
+
+  local total outdated
+  total=$(wc -l <"$WORK/installed" | tr -d ' ')
+  outdated=$(wc -l <"$WORK/todo" | tr -d ' ')
+  if [ "$outdated" -eq 0 ]; then
+    printf '\n  %s apps installed. %s✓ Everything is up to date.%s\n\n' "$total" "$GREEN" "$RESET"
+  else
+    printf '\n  %s apps installed, %s%s need an update%s. Run %sapps update%s.\n\n' \
+      "$total" "$YELLOW" "$outdated" "$RESET" "$BOLD" "$RESET"
+  fi
 }
 
 main() {
@@ -266,7 +384,7 @@ main() {
   case "$cmd" in
     help | -h | --help) usage; return 0 ;;
     list | all | status | update | install) ;;
-    *) usage >&2; return 1 ;;
+    *) printf '%sapps: unknown command "%s"%s\n\n' "$RED" "$cmd" "$RESET" >&2; usage >&2; return 1 ;;
   esac
   if [ "$(uname -s)" != Darwin ]; then
     echo "apps: macOS only for now" >&2
@@ -277,7 +395,8 @@ main() {
     return 1
   fi
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/apps.XXXXXX") || return 1
-  trap 'rm -rf "$WORK"' EXIT
+  trap 'rm -rf "$WORK"; if [ -n "$SUDO_KEEPALIVE" ]; then kill "$SUDO_KEEPALIVE" 2>/dev/null; fi' EXIT
+  trap 'exit 130' INT
   case "$cmd" in
     list | all) cmd_list ;;
     status) cmd_status ;;

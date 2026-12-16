@@ -10,7 +10,7 @@ setup() {
   : >"$HOME/dotfiles/packages/Brewfile"
   stub_uname Darwin arm64
   stub softwareupdate 'echo "No new software available."'
-  stub sudo 'exec "$@"'
+  stub sudo 'case "$1" in -v | -n) exit 0 ;; esac; exec "$@"'
 }
 
 run_apps() {
@@ -23,7 +23,7 @@ stub_outdated() {
   stub brew 'case "$*" in
     "outdated --formula --verbose") echo "curl (8.23.0) < 8.24.0" ;;
     "outdated --cask --greedy --verbose") echo "visual-studio-code (1.148.0) != 1.151.0" ;;
-    "upgrade --cask --greedy --yes") exit ${CASK_FAIL:-0} ;;
+    "upgrade --cask --greedy --yes") if [ "${CASK_FAIL:-0}" = 1 ]; then echo "Error: password refused"; exit 1; fi ;;
   esac'
   stub mas 'case "$1" in outdated) echo "1575542220  Pets Therapy  (4.4.0 -> 4.5.0)" ;; esac'
   stub npm 'case "$*" in
@@ -71,7 +71,9 @@ stub_current() {
   run_apps status
   assert_status 0
   assert_output_contains "curl"
-  assert_output_contains "8.23.0 -> 8.24.0"
+  assert_output_contains "8.23.0 → 8.24.0"
+  assert_output_contains "Homebrew app"
+  assert_output_contains "App Store"
   assert_output_contains "visual-studio-code"
   assert_output_contains "Pets Therapy"
   assert_output_contains "typescript"
@@ -86,7 +88,7 @@ stub_current() {
   run_apps status
   assert_status 0
   assert_output_contains "wget"
-  assert_output_contains "missing"
+  assert_output_contains "not installed"
 }
 
 @test "update with nothing outdated says so and upgrades nothing" {
@@ -141,7 +143,11 @@ stub_current() {
   CASK_FAIL=1 stub_outdated
   run env -i HOME="$HOME" CALLS="$CALLS" CASK_FAIL=1 PATH="$STUB_BIN:$BASE_PATH" "$APPS" update <<<"y"
   assert_status 1
-  assert_output_contains "Failed: Homebrew apps (casks)"
+  assert_output_contains "Updating Homebrew apps failed"
+  # The tool's own error and where the full log is.
+  assert_output_contains "Error: password refused"
+  assert_output_contains "$HOME/.local/state/apps/update-"
+  grep -q "Error: password refused" "$HOME"/.local/state/apps/update-*.log
   grep -Fx "npm update -g --loglevel=error" "$CALLS"
   grep -Fx "brew cleanup" "$CALLS"
 }
@@ -157,7 +163,7 @@ stub_current() {
   stub brew
   run_apps install
   assert_status 0
-  grep -Fx "brew bundle install --no-upgrade --file $HOME/dotfiles/packages/Brewfile" "$CALLS"
+  grep -Fx "brew bundle install --quiet --no-upgrade --file $HOME/dotfiles/packages/Brewfile" "$CALLS"
   run grep -E '^brew upgrade' "$CALLS"
   [ "$status" -ne 0 ]
 }
@@ -178,13 +184,30 @@ stub_current() {
   ln -s "$SANDBOX/Builtin.app" "$APPS_DIR/Builtin.app"
   run env -i HOME="$HOME" CALLS="$CALLS" APPS_DIR="$APPS_DIR" PATH="$STUB_BIN:$BASE_PATH" "$APPS" list
   assert_status 0
-  assert_output_contains "update -> 8.24.0"
+  assert_output_contains "8.24.0 available"
   assert_output_contains "tool"
   assert_output_contains "chatgpt"
   assert_output_contains "Keynote"
   assert_output_contains "vscodevim.vim"
   assert_output_contains "My Tool"
-  assert_output_contains "manual"
+  assert_output_contains "Installed by hand"
   refute_output_contains "Cask App"
   refute_output_contains "Builtin"
+}
+
+@test "list still shows every app when nothing is outdated" {
+  stub brew 'case "$*" in
+    leaves) echo curl ;;
+    "list --versions curl") echo "curl 8.24.0" ;;
+  esac'
+  stub mas
+  stub npm
+  stub code
+  APPS_DIR="$SANDBOX/Applications"
+  mkdir -p "$APPS_DIR"
+  run env -i HOME="$HOME" CALLS="$CALLS" APPS_DIR="$APPS_DIR" PATH="$STUB_BIN:$BASE_PATH" "$APPS" list
+  assert_status 0
+  assert_output_contains "curl"
+  assert_output_contains "8.24.0"
+  assert_output_contains "Everything is up to date."
 }
