@@ -193,9 +193,14 @@ Two traps hit on 2026-12-16:
 - Overwriting `/opt/homebrew/bin/yabai` in place with `cp` reuses the inode and macOS
   kills it on launch even when correctly signed. Copy to a new file and `mv` it over.
 
+Current source (since 2026-12-16 evening): `~/src/yabai-upstream`, branch
+`sa-robust-lookup`. The patch is now `git diff b96339d HEAD` (upstream master), so
+apply it to a clean upstream checkout, not to `~/src/yabai`'s older branch. The
+payload it builds is **2.1.32** and logs `Spaces by class: 1 instance(s)`; a
+`disagree` line means the pattern and class lookups found different objects.
+
 ```sh
-cd ~/src/yabai
-git apply ~/dotfiles/docs/patches/yabai-macos-27.3.patch
+cd ~/src/yabai-upstream          # or: git checkout b96339d && git apply <patch>
 make install && make dock-check
 ./bin/dock-check                 # must end with "Result: OK"
 codesign -fs 30D883363DD8BBB5E691DA9925D9B1B90248D5CF bin/yabai
@@ -203,8 +208,8 @@ codesign -d -r- bin/yabai        # must say identifier "com.asmvik.yabai"
 cp bin/yabai /opt/homebrew/bin/yabai.new && mv -f /opt/homebrew/bin/yabai.new /opt/homebrew/bin/yabai
 yabai --version                  # must print a version, not "Killed: 9"
 ~/.config/yabai/wm-doctor.sh after-upgrade   # new sudo hash, --load-sa, restart
-~/.config/yabai/wm-doctor.sh diagnose        # expect payload 2.1.33, capabilities 0x4D
-log show --last 5m --predicate 'process == "Dock"' | grep yabai-sa   # expect "Spaces by class name: 1 instance(s)" and "agree"
+~/.config/yabai/wm-doctor.sh diagnose        # expect payload 2.1.32, capabilities 0x4D
+log show --last 5m --predicate 'process == "Dock"' | grep yabai-sa   # expect "Spaces by class: 1 instance(s)", no "disagree"
 ```
 
 Then test Cmd+2, Cmd+Ctrl+3 and Option+[ / ]. After updating to 27.3, run
@@ -212,20 +217,30 @@ Then test Cmd+2, Cmd+Ctrl+3 and Option+[ / ]. After updating to 27.3, run
 shortcuts. If dock-check is NOT OK, the Dock needs new patterns; record its output
 in #2832 instead of trying other versions' patterns.
 
-Undo: `cp ~/dotfiles-backups/2026-12-16-before-macos-27.3/yabai-2.1.32-rebuilt /opt/homebrew/bin/yabai.new && mv -f /opt/homebrew/bin/yabai.new /opt/homebrew/bin/yabai`,
-then `wm-doctor.sh after-upgrade`. That reloads the 2.1.32 payload. To also revert
-the source: `cd ~/src/yabai && patch -R -p1 -i ~/dotfiles/docs/patches/yabai-macos-27.3.patch`.
+Undo: `cp ~/dotfiles-backups/2026-12-16-before-macos-27.3/yabai-2.1.33-installed /opt/homebrew/bin/yabai.new && mv -f /opt/homebrew/bin/yabai.new /opt/homebrew/bin/yabai`,
+then `wm-doctor.sh after-upgrade`. That reloads the earlier 2.1.33 payload (source:
+`~/src/yabai` branch `macos-27-robust-sa`). Its sudo rule is backed up as
+`sudoers.d-yabai-2.1.33` in the same folder.
 
 ## Installed state and evidence
 
 - Installed binary: `/opt/homebrew/bin/yabai`, reporting `yabai-v7.1.25`.
 - Signed binary SHA256:
-  `48a57d195889849102301e985cca4af6d4d5fec950d50ebd01eebd6d024e726d` (27.3 patch, 2026-12-16;
-  the 27.2-only build was `6d412ac1…`).
+  `8610ee0db9b76b9e7e3569b264effd5c026645b9903525ec6879e5f419fb09fb` (branch
+  `sa-robust-lookup` at `bf7845b`, 2026-12-16 evening). Before it:
+  `48a57d19…` (`macos-27-robust-sa`, payload 2.1.33); the 27.2-only build was `6d412ac1…`.
 - Stable signing identity: existing `yabai-cert`; the designated requirement
   remains identifier `com.asmvik.yabai` with the same signing certificate.
-- Installed Dock payload: **2.1.33**, live capability mask **0x4D**.
-- Source: `~/src/yabai` on branch `macos-27-robust-sa`, also pushed to the user's
+- Installed Dock payload: **2.1.32** (from `sa-robust-lookup`), live capability mask **0x4D**.
+- Installed source: `~/src/yabai-upstream` (git worktree of `~/src/yabai`), branch
+  `sa-robust-lookup`, pushed to https://github.com/BipinBelbase/yabai/tree/sa-robust-lookup.
+  On upstream master `b96339d`: LCS-Dev's three macOS 27 commits (authorship kept),
+  cyanonoob's `sa.m` attribute change (credited), then ours: whole-`__TEXT` unique
+  fallback (only when the per-version search fails), `Spaces` by class name (macOS 27+,
+  or when the pattern fails), `dock-check`, and SA-first window moves limited to macOS 27.
+  Live on 27.3 (26C62): Dock restart reloads it, `Spaces by class: 1 instance(s)`, no
+  disagree; space focus 3/3 (31-40 ms); window move to Space 2 and back; tests 8/8.
+- Previous source: `~/src/yabai` on branch `macos-27-robust-sa`, also pushed to the user's
   public fork (https://github.com/BipinBelbase/yabai/tree/macos-27-robust-sa). On top of
   upstream `dd84572` and the community 27.0 beta commit `fdb6113`, three commits:
   27.2 patterns (LCS-Dev-Ergos, #2832), 27.3 window moves (LCS-Dev-Ergos), and
