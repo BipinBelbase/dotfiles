@@ -1,9 +1,5 @@
 tap "anomalyco/tap"
 tap "asmvik/formulae", "https://github.com/asmvik/homebrew-formulae.git"
-tap "jurplel/tap", trusted: { casks: ["instant-space-switcher"] }
-tap "mhaeuser/mhaeuser"
-tap "nikitabobko/tap"
-tap "romkatv/powerlevel10k"
 # Clone of cat(1) with syntax highlighting and Git integration
 brew "bat"
 # Bash Automated Testing System
