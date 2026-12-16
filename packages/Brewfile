@@ -104,7 +104,6 @@ cask "visual-studio-code"
 # Gecko based web browser
 cask "zen"
 vscode "asvetliakov.vscode-neovim"
-vscode "github.copilot-chat"
 vscode "ms-vscode.cpptools"
 vscode "openai.chatgpt"
 vscode "platformio.platformio-ide"

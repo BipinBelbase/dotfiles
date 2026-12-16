@@ -23,7 +23,7 @@ stub_outdated() {
   stub brew 'case "$*" in
     "outdated --formula --verbose") echo "curl (8.23.0) < 8.24.0" ;;
     "outdated --cask --greedy --verbose") echo "visual-studio-code (1.148.0) != 1.151.0" ;;
-    "upgrade --cask --greedy") exit ${CASK_FAIL:-0} ;;
+    "upgrade --cask --greedy --yes") exit ${CASK_FAIL:-0} ;;
   esac'
   stub mas 'case "$1" in outdated) echo "1575542220  Pets Therapy  (4.4.0 -> 4.5.0)" ;; esac'
   stub npm 'case "$*" in
@@ -121,10 +121,10 @@ stub_current() {
   run_apps update <<<"y"
   assert_status 0
   grep -Fx "brew update --quiet" "$CALLS"
-  grep -Fx "brew upgrade --formula" "$CALLS"
-  grep -Fx "brew upgrade --cask --greedy" "$CALLS"
-  grep -Fx "sudo mas upgrade" "$CALLS"
-  grep -Fx "npm update -g" "$CALLS"
+  grep -Fx "brew upgrade --formula --yes" "$CALLS"
+  grep -Fx "brew upgrade --cask --greedy --yes" "$CALLS"
+  grep -Fx "sudo env MAS_NO_AUTO_INDEX=1 mas upgrade" "$CALLS"
+  grep -Fx "npm update -g --loglevel=error" "$CALLS"
   grep -Fx "code --update-extensions" "$CALLS"
   grep -Fx "brew cleanup" "$CALLS"
 }
@@ -134,7 +134,7 @@ stub_current() {
   stub brew 'case "$1" in bundle) if [ "$2" = check ]; then echo "→ Formula wget needs to be installed or updated."; exit 1; fi ;; esac'
   run_apps update <<<"yes"
   assert_status 0
-  grep -Fx "brew bundle install --no-upgrade --file $HOME/dotfiles/packages/Brewfile" "$CALLS"
+  grep -Fx "brew bundle install --quiet --no-upgrade --file $HOME/dotfiles/packages/Brewfile" "$CALLS"
 }
 
 @test "a failed step still runs the rest and the exit code reports it" {
@@ -142,7 +142,7 @@ stub_current() {
   run env -i HOME="$HOME" CALLS="$CALLS" CASK_FAIL=1 PATH="$STUB_BIN:$BASE_PATH" "$APPS" update <<<"y"
   assert_status 1
   assert_output_contains "Failed: Homebrew apps (casks)"
-  grep -Fx "npm update -g" "$CALLS"
+  grep -Fx "npm update -g --loglevel=error" "$CALLS"
   grep -Fx "brew cleanup" "$CALLS"
 }
 

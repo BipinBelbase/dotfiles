@@ -162,12 +162,14 @@ cmd_update() {
 
   # The index was refreshed above; skip brew's own auto-update per command.
   export HOMEBREW_NO_AUTO_UPDATE=1
-  has_source brew && step "Homebrew formulae" brew upgrade --formula
-  has_source cask && step "Homebrew apps (casks)" brew upgrade --cask --greedy
-  has_source appstore && step "App Store (needs your password)" sudo mas upgrade
-  has_source npm && step "npm global packages" npm update -g
-  has_source brewfile && step "Missing from Brewfile" brew bundle install --no-upgrade --file "$BREWFILE"
-  have code && step "VS Code extensions" code --update-extensions
+  # Already asked once above, so --yes skips brew's own second prompt.
+  # MAS_NO_AUTO_INDEX stops mas printing a Spotlight warning per app.
+  has_source brew && step "Homebrew formulae" brew upgrade --formula --yes
+  has_source cask && step "Homebrew apps (casks)" brew upgrade --cask --greedy --yes
+  has_source appstore && step "App Store (needs your password)" sudo env MAS_NO_AUTO_INDEX=1 mas upgrade
+  has_source npm && step "npm global packages" npm update -g --loglevel=error
+  has_source brewfile && step "Missing from Brewfile" brew bundle install --quiet --no-upgrade --file "$BREWFILE"
+  have code && step "VS Code extensions" env NODE_NO_WARNINGS=1 code --update-extensions
   if have uv && [ -n "$(uv tool list 2>/dev/null)" ]; then step "uv tools" uv tool upgrade --all; fi
   step "Clean up old versions" brew cleanup
 
