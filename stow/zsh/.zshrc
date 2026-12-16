@@ -52,7 +52,8 @@ function brew() {
   # Check if the command was install, uninstall, or remove, and only after it worked
   if (( brew_status == 0 )) && [[ "$1" == "install" || "$1" == "uninstall" || "$1" == "remove" ]]; then
     echo "Updating Brewfile..."
-    command brew bundle dump --file="$HOME/dotfiles/packages/Brewfile" --force --describe || return $?
+    # Homebrew 7 removed --describe; passing it made every dump fail.
+    command brew bundle dump --file="$HOME/dotfiles/packages/Brewfile" --force || return $?
   fi
   return $brew_status
 }

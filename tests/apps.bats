@@ -42,7 +42,7 @@ stub_current() {
 @test "help lists every command" {
   run_apps help
   assert_status 0
-  for cmd in list status update install; do
+  for cmd in list status update install save; do
     assert_output_contains "  $cmd"
   done
 }
@@ -193,6 +193,45 @@ stub_current() {
   assert_output_contains "Installed by hand"
   refute_output_contains "Cask App"
   refute_output_contains "Builtin"
+}
+
+@test "status shows apps that are installed but not saved in the Brewfile" {
+  stub_current
+  printf '%s\n' 'brew "curl"' >"$HOME/dotfiles/packages/Brewfile"
+  # A fresh dump has curl (saved, with extra options) plus two unsaved apps.
+  stub brew 'case "$1 $2" in "bundle dump")
+    f=$(printf "%s" "$*" | sed "s/.*--file //")
+    printf "%s\n" "brew \"curl\", args: [\"HEAD\"]" "cask \"ollama-app\"" "mas \"Pets Therapy\", id: 1575542220" >"$f" ;;
+  esac'
+  run_apps status
+  assert_status 0
+  assert_output_contains "not saved in your Brewfile (2)"
+  assert_output_contains "ollama-app"
+  assert_output_contains "Pets Therapy"
+  assert_output_contains "apps save"
+  assert_output_contains "Last apps update: never"
+}
+
+@test "save writes the Brewfile and lists apps installed by hand" {
+  stub brew
+  APPS_DIR="$SANDBOX/Applications"
+  mkdir -p "$APPS_DIR/My Tool.app/Contents"
+  run env -i HOME="$HOME" CALLS="$CALLS" APPS_DIR="$APPS_DIR" PATH="$STUB_BIN:$BASE_PATH" "$APPS" save
+  assert_status 0
+  grep -Fx "brew bundle dump --force --file $HOME/dotfiles/packages/Brewfile" "$CALLS"
+  grep -q "^My Tool" "$HOME/dotfiles/packages/manual-apps.txt"
+}
+
+@test "install lists hand-installed apps that this Mac is missing" {
+  stub brew
+  APPS_DIR="$SANDBOX/Applications"
+  mkdir -p "$APPS_DIR/Have It.app"
+  printf '# header\nHave It\t1.0\nGet Me\t2.0\n' >"$HOME/dotfiles/packages/manual-apps.txt"
+  run env -i HOME="$HOME" CALLS="$CALLS" APPS_DIR="$APPS_DIR" PATH="$STUB_BIN:$BASE_PATH" "$APPS" install
+  assert_status 0
+  assert_output_contains "Install these yourself"
+  assert_output_contains "Get Me"
+  refute_output_contains "Have It"
 }
 
 @test "list still shows every app when nothing is outdated" {

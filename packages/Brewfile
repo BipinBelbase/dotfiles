@@ -8,6 +8,8 @@ tap "romkatv/powerlevel10k"
 tap "spring-io/tap"
 # Clone of cat(1) with syntax highlighting and Git integration
 brew "bat"
+# Bash Automated Testing System
+brew "bats-core"
 # Shell script to build fancy DMGs
 brew "create-dmg"
 # Get a file from an HTTP, HTTPS or FTP server
@@ -22,8 +24,12 @@ brew "fd"
 brew "fzf"
 # GNU compiler collection
 brew "gcc"
+# TIFF library and utilities
+brew "libtiff"
 # Distributed revision control system
 brew "git"
+# Graph visualization software from AT&T and Bell Labs
+brew "graphviz"
 # Improved top (interactive process viewer)
 brew "htop"
 # Lightweight and flexible command-line JSON processor
@@ -34,14 +40,12 @@ brew "node"
 brew "jupyterlab"
 # Simple terminal UI for git commands
 brew "lazygit"
-# TIFF library and utilities
-brew "libtiff"
+# Mac App Store command-line interface
+brew "mas"
 # Development kit for the Java programming language
 brew "openjdk"
 # Java-based project management
 brew "maven"
-# Mac App Store command-line interface
-brew "mas"
 # Run a Kubernetes cluster locally
 brew "minikube"
 # Interactive cheatsheet tool for the command-line
@@ -58,6 +62,8 @@ brew "ripgrep"
 brew "rust"
 # Rust toolchain installer
 brew "rustup"
+# Static analysis and lint tool, for (ba)sh scripts
+brew "shellcheck"
 # Organize software neatly under a single directory tree (e.g. /usr/local)
 brew "stow"
 # Terminal multiplexer
@@ -81,31 +87,48 @@ brew "zsh-vi-mode"
 # The AI coding agent built for the terminal.
 brew "anomalyco/tap/opencode", trusted: true
 # Simple hotkey-daemon for macOS.
-brew "asmvik/formulae/skhd", args: ["HEAD"], trusted: true
+brew "asmvik/formulae/skhd", args: ["HEAD"], pin: true, trusted: true
 # A tiling window manager for macOS based on binary space partitioning.
-brew "asmvik/formulae/yabai", args: ["HEAD"], trusted: true
+brew "asmvik/formulae/yabai", args: ["HEAD"], pin: true, trusted: true
 # Terminal interface for Antigravity agents
 cask "antigravity-cli"
 # OpenAI's official ChatGPT desktop app
 cask "chatgpt"
-# Anthropic's terminal coding assistant
+# Terminal-based AI coding assistant
 cask "claude-code"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
 # App to build and share containerised applications and microservices
 cask "docker-desktop"
+# JetBrains Mono patched with Nerd Fonts developer icons
 cask "font-jetbrains-mono-nerd-font"
 # Terminal emulator that uses platform-native UI and GPU acceleration
 cask "ghostty"
 # Free and open-source image editor
 cask "gimp"
+# Get up and running with large language models locally
+cask "ollama-app"
 # Open-source code editor
 cask "visual-studio-code"
 # Gecko based web browser
 cask "zen"
+mas "DaVinci Resolve", id: 571213070
+mas "GarageBand", id: 682658836
+mas "Keynote", id: 409183694
+mas "Keynote", id: 361285480
+mas "Messenger", id: 1480068668
+mas "Microsoft Excel", id: 462058435
+mas "Microsoft PowerPoint", id: 462062816
+mas "Microsoft Word", id: 462054704
+mas "Numbers", id: 409203825
+mas "OneDrive", id: 823766827
+mas "Pages", id: 409201541
+mas "Pets Therapy", id: 1575542220
+mas "Xcode", id: 497799835
 vscode "asvetliakov.vscode-neovim"
 vscode "ms-vscode.cpptools"
 vscode "openai.chatgpt"
+vscode "openai.codex-audio"
 vscode "platformio.platformio-ide"
 cargo "rustlings"
 npm "@github/copilot"

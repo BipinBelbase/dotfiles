@@ -27,6 +27,10 @@ you saw, and the first error. Leave unchecked steps unchecked.
 - [ ] Run `./install_mac.sh` on the test Mac only.
 - [ ] Open a new terminal. Confirm Zsh starts, Powerlevel10k loads, and Zsh
       aliases/functions and fzf work.
+- [ ] Sign in to the App Store app, then run `apps install`. It installs
+      everything in `packages/Brewfile`, App Store apps included, and lists the
+      apps from `packages/manual-apps.txt` that you need to download yourself.
+      Run `apps status` afterwards to confirm nothing is missing.
 - [ ] Press Ctrl+F in Zsh and confirm the project picker launches. Confirm
       `~/.local/bin/tmux-sessionizer` exists and is executable.
 - [ ] Start tmux. Confirm the prefix, pane/window commands, plugins, and

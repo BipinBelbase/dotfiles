@@ -36,7 +36,8 @@ ${BOLD}Usage: apps <command>${RESET}
   list      every installed app, where it came from, and whether it needs an update (also: all)
   status    what needs updating or installing; changes nothing
   update    show what needs updating, ask once, then update everything
-  install   install what packages/Brewfile lists but this Mac lacks
+  install   install what packages/Brewfile lists but this Mac lacks (use on a new Mac)
+  save      save everything installed to packages/Brewfile and packages/manual-apps.txt
   help      show this help
 
 ${DIM}Covers Homebrew tools and apps, the App Store, npm, VS Code extensions and
@@ -131,14 +132,46 @@ check_all() {
   outdated_npm >"$WORK/npm" &
   missing_brewfile >"$WORK/missing" &
   macos_updates >"$WORK/macos" &
+  not_saved >"$WORK/unsaved" &
   wait
   cat "$WORK/formulae" "$WORK/casks" "$WORK/appstore" "$WORK/npm" "$WORK/missing" >"$WORK/todo"
+}
+
+# Installed but not in the Brewfile: compares a fresh dump with it, by kind
+# and name (App Store apps by id), ignoring options such as `args:`.
+not_saved() {
+  [ -f "$BREWFILE" ] || return 0
+  brew bundle dump --force --file "$WORK/Brewfile.now" >/dev/null 2>&1 || return 0
+  [ -f "$WORK/Brewfile.now" ] || return 0
+  awk '
+    function key(line,   name, id) {
+      if (!match(line, /"[^"]*"/)) return ""
+      name = substr(line, RSTART + 1, RLENGTH - 2)
+      if (match(line, /id: [0-9]+/)) id = substr(line, RSTART + 4, RLENGTH - 4)
+      return $1 " " (id != "" ? id : name)
+    }
+    /^(brew|cask|mas|vscode|npm|cargo) / {
+      k = key($0)
+      if (FILENAME == ARGV[1]) { saved[k] = 1; next }
+      if (k in saved) next
+      match($0, /"[^"]*"/); name = substr($0, RSTART + 1, RLENGTH - 2); sub(/^.*\//, "", name)
+      src = $1 == "mas" ? "appstore" : $1
+      print src "\t" name "\t-\tnot saved" }' "$BREWFILE" "$WORK/Brewfile.now"
+}
+
+# "16 Dec 2026, 15:40" from the newest update log's name, or nothing.
+last_update() {
+  local newest
+  newest=$(find "$LOG_DIR" -name 'update-*.log' -type f 2>/dev/null | sort | tail -n 1)
+  [ -n "$newest" ] || return 0
+  newest=${newest##*/update-}
+  printf '%s-%s-%s %s:%s' "${newest:0:4}" "${newest:4:2}" "${newest:6:2}" "${newest:9:2}" "${newest:11:2}"
 }
 
 # Human names for each source, shared by every table.
 AWK_LABEL='function label(s) {
   return s == "brew" ? "Homebrew" : s == "cask" ? "Homebrew app" : s == "appstore" ? "App Store" : \
-         s == "vscode" ? "VS Code" : s == "manual" ? "Installed by hand" : s }'
+         s == "vscode" ? "VS Code" : s == "manual" ? "Installed by hand" : s == "cargo" ? "Cargo" : s }'
 
 # Prints "source<TAB>name<TAB>from<TAB>to" rows as an aligned table.
 print_rows() {
@@ -146,7 +179,7 @@ print_rows() {
     { n[NR] = $2; s[NR] = label($1); f[NR] = $3; t[NR] = $4
       if (length($2) > w) w = length($2); if (length(s[NR]) > v) v = length(s[NR]) }
     END { for (i = 1; i <= NR; i++) {
-            change = t[i] == "not installed" ? dim "not installed" reset : f[i] " → " yellow t[i] reset
+            change = f[i] == "-" ? dim t[i] reset : f[i] " → " yellow t[i] reset
             printf "     %-" w "s  %s%-" v "s%s  %s\n", n[i], dim, s[i], reset, change } }' "$1"
 }
 
@@ -161,22 +194,40 @@ show_todo() {
   if [ -s "$WORK/updates" ]; then
     heading "${YELLOW}↑${RESET}${BOLD} Updates available ($(wc -l <"$WORK/updates" | tr -d ' '))"
     print_rows "$WORK/updates"
+    hint "apps update"
   fi
   if [ -s "$WORK/missing-only" ]; then
     heading "${CYAN}+${RESET}${BOLD} In your Brewfile but not installed ($(wc -l <"$WORK/missing-only" | tr -d ' '))"
     print_rows "$WORK/missing-only"
+    hint "apps install"
   fi
   if [ -s "$WORK/macos" ]; then
-    heading "macOS updates ${DIM}(not installed by apps: System Settings › General › Software Update)${RESET}"
+    heading "macOS updates ${DIM}(apps does not install these: they need a restart)${RESET}"
     awk -F'\t' '{ print "     " $2 }' "$WORK/macos"
+    printf '     %s→ System Settings › General › Software Update%s\n' "$DIM" "$RESET"
   fi
 }
 
+# Next-step lines, shown by `apps status` only.
+HINTS=no
+hint() { [ "$HINTS" = yes ] && printf '     %s→ run%s %s%s%s\n' "$DIM" "$RESET" "$BOLD" "$1" "$RESET"; return 0; }
+
+# Installed but missing from the Brewfile, so a new Mac would not get them.
+show_unsaved() {
+  [ -s "$WORK/unsaved" ] || return 0
+  heading "${YELLOW}!${RESET}${BOLD} Installed but not saved in your Brewfile ($(wc -l <"$WORK/unsaved" | tr -d ' '))"
+  print_rows "$WORK/unsaved"
+  hint "apps save"
+}
+
 cmd_status() {
+  local last
+  HINTS=yes
   with_spinner "Checking for updates…" check_all
   show_todo
-  [ -s "$WORK/todo" ] && printf '\n  Run %sapps update%s to update.\n' "$BOLD" "$RESET"
-  echo
+  show_unsaved
+  last=$(last_update)
+  printf '\n  %sLast apps update: %s%s\n\n' "$DIM" "${last:-never}" "$RESET"
   return 0
 }
 
@@ -269,13 +320,52 @@ cmd_update() {
   printf '  %s✓ All done in %ss.%s\n\n' "$GREEN" "$((SECONDS - started))" "$RESET"
 }
 
+MANUAL_FILE="$DOTFILES/packages/manual-apps.txt"
+
 cmd_install() {
+  local name missing=''
   start_log
+  echo
   step "Installing what your Brewfile lists" brew bundle install --quiet --no-upgrade --file "$BREWFILE"
+  # Apps installed by hand on the old Mac can only be listed, not installed.
+  if [ -f "$MANUAL_FILE" ]; then
+    while IFS="$TAB" read -r name _; do
+      case "$name" in '' | '#'*) continue ;; esac
+      [ -d "$APPS_DIR/$name.app" ] || missing="$missing     $name"$'\n'
+    done <"$MANUAL_FILE"
+    if [ -n "$missing" ]; then
+      heading "Install these yourself ${DIM}(from their websites; listed in packages/manual-apps.txt)${RESET}"
+      printf '%s' "$missing"
+    fi
+  fi
+  echo
   if [ -n "$FAILED" ]; then
-    printf '  %sFull details: %s%s\n' "$DIM" "$LOG" "$RESET"
+    printf '  %sFull details: %s%s\n\n' "$DIM" "$LOG" "$RESET"
     return 1
   fi
+}
+
+# Saves everything installed into the Brewfile (App Store apps included) and
+# lists hand-installed apps in packages/manual-apps.txt, so a new Mac can
+# get the same apps with `apps install`.
+cmd_save() {
+  local count
+  start_log
+  echo
+  step "Saving Homebrew, App Store, npm and VS Code apps to your Brewfile" \
+    brew bundle dump --force --file "$BREWFILE"
+  {
+    printf '# Apps installed by hand (not from Homebrew or the App Store), saved by `apps save`.\n'
+    printf '# They cannot be installed automatically: `apps install` lists the missing ones.\n'
+    installed_manual | awk -F'\t' '{ print $2 "\t" $3 }'
+  } >"$MANUAL_FILE"
+  count=$(grep -vc '^#' "$MANUAL_FILE")
+  printf '  %s✓%s Listed %s apps installed by hand %s(packages/manual-apps.txt)%s\n' "$GREEN" "$RESET" "$count" "$DIM" "$RESET"
+  if [ -n "$FAILED" ]; then
+    printf '\n  %sFull details: %s%s\n\n' "$DIM" "$LOG" "$RESET"
+    return 1
+  fi
+  printf '\n  To back them up on GitHub: %scd ~/dotfiles && git add packages && git commit -m "Save installed apps" && git push%s\n\n' "$BOLD" "$RESET"
 }
 
 # ---- list: every installed item as "source<TAB>name<TAB>version"
@@ -383,7 +473,7 @@ main() {
   local cmd=${1:-help}
   case "$cmd" in
     help | -h | --help) usage; return 0 ;;
-    list | all | status | update | install) ;;
+    list | all | status | update | install | save) ;;
     *) printf '%sapps: unknown command "%s"%s\n\n' "$RED" "$cmd" "$RESET" >&2; usage >&2; return 1 ;;
   esac
   if [ "$(uname -s)" != Darwin ]; then
@@ -402,6 +492,7 @@ main() {
     status) cmd_status ;;
     update) cmd_update ;;
     install) cmd_install ;;
+    save) cmd_save ;;
   esac
 }
 
