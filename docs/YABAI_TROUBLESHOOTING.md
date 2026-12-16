@@ -240,14 +240,12 @@ then `wm-doctor.sh after-upgrade`. That reloads the earlier 2.1.33 payload (sour
   or when the pattern fails), `dock-check`, and SA-first window moves limited to macOS 27.
   Live on 27.3 (26C62): Dock restart reloads it, `Spaces by class: 1 instance(s)`, no
   disagree; space focus 3/3 (31-40 ms); window move to Space 2 and back; tests 8/8.
-- Previous source: `~/src/yabai` on branch `macos-27-robust-sa`, also pushed to the user's
-  public fork (https://github.com/BipinBelbase/yabai/tree/macos-27-robust-sa). On top of
-  upstream `dd84572` and the community 27.0 beta commit `fdb6113`, three commits:
-  27.2 patterns (LCS-Dev-Ergos, #2832), 27.3 window moves (LCS-Dev-Ergos), and
-  `a7ee3f4` whole-__TEXT unique search, class-name `Spaces` search and `dock-check`.
-  It is the installed source; `docs/patches/yabai-macos-27.3.patch` is the same
-  change as a patch. The pre-commit working tree is kept as a git stash. The
-  existing install-local script/target was preserved.
+- Previous source (rollback only): `~/src/yabai`, local branch `macos-27-robust-sa`
+  (`a7ee3f4`), on upstream `dd84572` plus the community 27.0 beta commit `fdb6113`. It
+  built `yabai-2.1.33-installed`. Removed on 2026-12-16 as superseded: that branch on the
+  public fork, the local `macos-27-temporary-patch` branch and the old git stash.
+- Upstream: findings posted to asmvik/yabai#2832 on 2026-12-16
+  (https://github.com/asmvik/yabai/issues/2832#issuecomment-7770621195).
 - Backups: the original `~/dotfiles-backups/2026-10-27-space-fix/` backup (pre-patch
   binary, evidence JSONs) was deleted on 2026-12-16. The working patched setup on
   macOS 27.2.1 (26B131) is backed up in `~/dotfiles-backups/2026-12-16-before-macos-27.3/`:
