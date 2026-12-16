@@ -118,9 +118,12 @@ another update. Static matches alone do not establish runtime compatibility.
 - Installed Dock payload: **2.1.32**, live capability mask **0x4D**.
 - Patched source retained in `~/src/yabai`; its tracked changes are intentionally
   left reviewable. The existing install-local script/target was preserved.
-- Backups: `~/dotfiles-backups/2026-10-27-space-fix/yabai-before-patch/` contains
-  the original binary, payload bundle, scoped sudo rule and launch-agent plist.
-- Live evidence JSONs are in the parent `2026-10-27-space-fix` backup directory.
+- Backups: the original `~/dotfiles-backups/2026-10-27-space-fix/` backup (pre-patch
+  binary, evidence JSONs) was deleted on 2026-12-16. The working patched setup on
+  macOS 27.2.1 (26B131) is backed up in `~/dotfiles-backups/2026-12-16-before-macos-27.3/`:
+  yabai and skhd binaries, payload bundle, launch-agent plists, `symbolichotkeys.plist`
+  and a `state-27.2.1.txt` report with the binary and Dock hashes. The sudo rule is
+  not in it unless copied with `sudo cp /private/etc/sudoers.d/yabai`.
 
 Verified on this Mac after installation:
 
