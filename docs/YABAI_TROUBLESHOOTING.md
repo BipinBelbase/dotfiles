@@ -108,7 +108,25 @@ All four signatures matched once in each slice, within the payload scan windows:
 Offsets are evidence for **this Dock**, not constants to reuse blindly after
 another update. Static matches alone do not establish runtime compatibility.
 
-## Prepared: macOS 27.3 (2026-12-16, not yet installed)
+## Verified: macOS 27.3, build 26C62 (2026-12-16)
+
+Installed with payload 2.1.33 already in place (see the patch below). After the update:
+
+- `dock-check`: Dock SHA256 `76d984d20013f6270edf3bd354783b6be20cf17860d0220ae2bfd81b5bda744b`;
+  every pattern unique. arm64e: dock_spaces `0x2fcb8`, add_space `0x1969e8`,
+  remove_space `0x13458c`, animation `0x195274`. arm64e.x1: `0x2effc`, `0x18b8c8`,
+  `0x12ca20`, `0x18a19c`. These equal the 27.3 beta 2 values reported in #2832.
+- Payload log after `killall Dock` (the `dock_did_restart` hook reloaded it):
+  `Spaces by class name: 1 instance(s)`, `pattern and class-name search agree`,
+  dock.spaces global `0x33B080`. Doctor: payload 2.1.33, capabilities 0x4D.
+- `yabai -m space --focus 2` and back, three times: focused Space confirmed by
+  query each time, 66–76 ms including the query.
+- `yabai -m window <id> --space 2` and back on the focused Ghostty window: query
+  showed Space 2, then 3. No `Rejecting bridged window management operation` in
+  the log. Stock 7.1.25 fails this on 27.3 (#2853).
+- Read `/usr/bin/log`, not `log`: the user's shell defines a `log` function.
+
+## Prepared: macOS 27.3 (2026-12-16, before installing)
 
 Upstream (`asmvik/yabai`) has not released a macOS 27 scripting-addition fix:
 latest release is v7.1.25 and master only has Mission Control fixes. The work is
@@ -118,7 +136,7 @@ in open issues [#2832](https://github.com/asmvik/yabai/issues/2832) and
 
 - **Space focus (Cmd+number) should keep working.** All four Dock patterns still
   match inside this patch's scan starts (`0x20000`, `0x160000`, `0x120000`,
-  `0x160000`); payload attrib `0x4D`. Final 27.3 (`26C62`) is unconfirmed.
+  `0x160000`); payload attrib `0x4D`. Confirmed on final 27.3 (`26C62`) above.
 - **Moving windows (Cmd+Shift+number, Cmd+Ctrl+number) is expected to break.**
   `yabai -m window --space N` exits 0 but the window stays. The log shows
   `Rejecting bridged window management operation SLSBridgedMoveWindowsToManagedSpaceOperation`.
