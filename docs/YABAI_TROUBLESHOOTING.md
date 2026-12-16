@@ -125,31 +125,55 @@ in open issues [#2832](https://github.com/asmvik/yabai/issues/2832) and
   WindowManager rejects every bridged move from a client on 27.3; a move sent
   from the Dock's connection (the payload) still works.
 
-Fix: [patches/yabai-macos-27.3-window-move.patch](patches/yabai-macos-27.3-window-move.patch)
-makes `src/space_manager.c` try the scripting addition before the bridged call
-(from LCS-Dev-Ergos in #2832). It changes only the yabai binary; the Dock payload
-stays 2.1.32. It applies cleanly on top of the 27.2 patch in `~/src/yabai` and
-builds; it was not installed or live-tested on 27.2.1.
+Patch: [patches/yabai-macos-27.3.patch](patches/yabai-macos-27.3.patch), on top of
+the 27.2 work in `~/src/yabai`. It contains three changes:
 
-After updating to 27.3:
+1. **Window moves:** `src/space_manager.c` tries the scripting addition before the
+   bridged call (from LCS-Dev-Ergos in #2832).
+2. **Whole-__TEXT unique search:** `src/osax/payload.m` no longer scans
+   `0x1286a0` bytes from a per-version start offset (the reason functions that
+   moved below the start broke 27.2). It scans the Dock's whole `__TEXT` and uses a
+   pattern only if it matches exactly once; otherwise it logs
+   `pattern matched ... in __TEXT; not using it` and leaves that capability off.
+   Shared code is in `src/osax/pattern_search.h`. Payload version **2.1.33**.
+3. **`make dock-check`:** builds `bin/dock-check`, which runs the same search on
+   the Dock file on disk (read-only, no sudo) and saves the result to
+   `~/.local/state/yabai/dock-<sha256 prefix>.txt`. Exit 0 means every pattern for
+   this macOS matched exactly once.
 
-1. `~/.config/yabai/wm-doctor.sh diagnose`, then test Cmd+2 and Cmd+Ctrl+3.
-2. If Space focus fails: compare the Dock hash with the table above and #2832
-   before anything else. This patch does not address that.
-3. If only window moves fail, install the fix. `make install` only builds `bin/yabai`.
+Only the running macOS version's patterns are used. Trying other versions'
+patterns is unsafe: on the 27.2.1 Dock, the macOS 14.1 `fix_animation` pattern
+matched exactly once at the wrong address (`0x1a81b4`, correct `0x188fdc`).
+Aliasing to older tables also crashed the Dock in #2832.
+
+Verified on macOS 27.2.1 (26B131), not live: the patch applies to `~/src/yabai`,
+builds with no warnings, and `dock-check` found all 8 offsets recorded above in
+both slices. The 2.1.33 payload has not been loaded into the Dock yet.
+
+Install it while still on 27.2.1 so a failure can't be confused with the OS update.
+First check that `/private/etc/sudoers.d/yabai` is in the backup folder. Then:
 
 ```sh
 cd ~/src/yabai
-git apply ~/dotfiles/docs/patches/yabai-macos-27.3-window-move.patch
-make install
+git apply ~/dotfiles/docs/patches/yabai-macos-27.3.patch
+make install && make dock-check
+./bin/dock-check                 # must end with "Result: OK"
 codesign -fs yabai-cert bin/yabai
-codesign -d -r- bin/yabai   # must say identifier "com.asmvik.yabai"
+codesign -d -r- bin/yabai        # must say identifier "com.asmvik.yabai"
 cp bin/yabai /opt/homebrew/bin/yabai
 ~/.config/yabai/wm-doctor.sh after-upgrade   # new sudo hash, --load-sa, restart
+~/.config/yabai/wm-doctor.sh diagnose        # expect payload 2.1.33, capabilities 0x4D
 ```
 
+Then test Cmd+2, Cmd+Ctrl+3 and Option+[ / ]. After updating to 27.3, run
+`~/src/yabai/bin/dock-check` first, then `wm-doctor.sh diagnose` and the same
+shortcuts. If dock-check is NOT OK, the Dock needs new patterns; record its output
+in #2832 instead of trying other versions' patterns.
+
 Undo: `cp ~/dotfiles-backups/2026-12-16-before-macos-27.3/yabai /opt/homebrew/bin/yabai`,
-`git -C ~/src/yabai checkout src/space_manager.c`, then `wm-doctor.sh after-upgrade`.
+`git -C ~/src/yabai checkout makefile src/space_manager.c src/osax/payload.m src/osax/common.h`,
+`rm ~/src/yabai/src/osax/pattern_search.h ~/src/yabai/src/osax/dock_check.m`,
+then `wm-doctor.sh after-upgrade`. That reloads the backed-up 2.1.32 payload.
 
 ## Installed state and evidence
 
