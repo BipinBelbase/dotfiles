@@ -126,7 +126,7 @@ in open issues [#2832](https://github.com/asmvik/yabai/issues/2832) and
   from the Dock's connection (the payload) still works.
 
 Patch: [patches/yabai-macos-27.3.patch](patches/yabai-macos-27.3.patch), on top of
-the 27.2 work in `~/src/yabai`. It contains three changes:
+the 27.2 work in `~/src/yabai`. It contains four changes:
 
 1. **Window moves:** `src/space_manager.c` tries the scripting addition before the
    bridged call (from LCS-Dev-Ergos in #2832).
@@ -140,6 +140,19 @@ the 27.2 work in `~/src/yabai`. It contains three changes:
    the Dock file on disk (read-only, no sudo) and saves the result to
    `~/.local/state/yabai/dock-<sha256 prefix>.txt`. Exit 0 means every pattern for
    this macOS matched exactly once.
+
+4. **Space focus without patterns:** focus needs only the Dock's `Spaces`
+   object; everything else is SkyLight calls and named Objective-C methods. The
+   payload now also finds that object by class name: it walks the Dock's malloc
+   zones for the single live instance of `Spaces` (`src/osax/instance_search.h`,
+   the technique lldb's heap tools and FLEX use), requires `spacesForDisplay:` and
+   `_displaySpaces`, and logs `Spaces by class name: N instance(s)` and whether
+   it agrees with the pattern. It is preferred when found; the pattern is the
+   fallback. On 27.2.1 the Dock has `Spaces._displaySpaces` and
+   `DockCore.DisplaySpaces._currentSpace`; `dock-check` reports whether these names
+   are present. `make instance-search-test` (arm64e, needs `-arm64e_preview_abi`)
+   passed: one instance among 20,000 objects found, subclasses ignored, two
+   instances refused. Not yet run inside the Dock.
 
 Only the running macOS version's patterns are used. Trying other versions'
 patterns is unsafe: on the 27.2.1 Dock, the macOS 14.1 `fix_animation` pattern
@@ -163,6 +176,7 @@ codesign -d -r- bin/yabai        # must say identifier "com.asmvik.yabai"
 cp bin/yabai /opt/homebrew/bin/yabai
 ~/.config/yabai/wm-doctor.sh after-upgrade   # new sudo hash, --load-sa, restart
 ~/.config/yabai/wm-doctor.sh diagnose        # expect payload 2.1.33, capabilities 0x4D
+log show --last 5m --predicate 'process == "Dock"' | grep yabai-sa   # expect "Spaces by class name: 1 instance(s)" and "agree"
 ```
 
 Then test Cmd+2, Cmd+Ctrl+3 and Option+[ / ]. After updating to 27.3, run
