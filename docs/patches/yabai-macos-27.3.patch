@@ -1,8 +1,8 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 8b4d6fe..ce022e2 100644
+index 8b4d6fe..2640d58 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -12,6 +12,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
+@@ -12,6 +12,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
  - Fixed synthesized window focus event [#2816](https://github.com/asmvik/yabai/issues/2816) [#1355](https://github.com/asmvik/yabai/issues/1355)
  - Fixed mission control detection for macOS 27 Golden Gate [#2851](https://github.com/asmvik/yabai/issues/2851) [#2856](https://github.com/asmvik/yabai/issues/2856)
  - Apply macOS Tahoe compatibility fixes to macOS 27 Golden Gate
@@ -10,11 +10,13 @@ index 8b4d6fe..ce022e2 100644
 +- Scripting-addition falls back to a unique match over the whole Dock `__TEXT` when a pattern is not found from its version start offset [#2832](https://github.com/asmvik/yabai/issues/2832)
 +- Scripting-addition also locates the Dock Spaces object by class name, so space focus no longer depends on the *dock.spaces* pattern [#2832](https://github.com/asmvik/yabai/issues/2832)
 +- Add `make dock-check`: read-only check of the Dock binary against the scripting-addition patterns
++- Window moves on macOS before 27 ask the scripting-addition again when SkyLight has no bridged move, as before the macOS 27 change; the move order is in `src/space_move_plan.h` and covered by `tests/src/space_move.c`
++- Bump scripting-addition payload to 2.1.34 (2.1.32 and 2.1.33 were used by earlier local builds, so a rollback would not reinstall the payload); the payload now rebuilds when `src/osax/common.h` changes
  - Fixed scripting-addition *add_space* pattern for macOS 26.6 Apple Silicon arm64 [#2799](https://github.com/asmvik/yabai/issues/2799)
  - Fixed minor memory leak on space destruction, and added a few missing null checks to SkyLight API calls [#2791](https://github.com/asmvik/yabai/issues/2791)
  
 diff --git a/makefile b/makefile
-index ba47be3..ca712eb 100644
+index ba47be3..357881c 100644
 --- a/makefile
 +++ b/makefile
 @@ -14,7 +14,7 @@ OSAX_PATH      = ./src/osax
@@ -31,7 +33,7 @@ index ba47be3..ca712eb 100644
  install: clean-build $(BINS)
  
 -$(OSAX_SRC): $(OSAX_PATH)/loader.m $(OSAX_PATH)/payload.m
-+$(OSAX_SRC): $(OSAX_PATH)/loader.m $(OSAX_PATH)/payload.m $(OSAX_PATH)/pattern_search.h $(OSAX_PATH)/instance_search.h
++$(OSAX_SRC): $(OSAX_PATH)/loader.m $(OSAX_PATH)/payload.m $(OSAX_PATH)/common.h $(OSAX_PATH)/x64_payload.m $(OSAX_PATH)/arm64_payload.m $(OSAX_PATH)/pattern_search.h $(OSAX_PATH)/instance_search.h
  	xcrun clang $(OSAX_PATH)/payload.m -shared -fPIC -O3 -mmacosx-version-min=11.0 -arch x86_64 -arch arm64e -o $(OSAX_PATH)/payload $(FRAMEWORK_PATH) -framework SkyLight -framework Foundation -framework Carbon
  	xcrun clang $(OSAX_PATH)/loader.m -O3 -mmacosx-version-min=11.0 -arch x86_64 -arch arm64e -o $(OSAX_PATH)/loader -framework Cocoa
  	xxd -i -a $(OSAX_PATH)/payload $(OSAX_PATH)/payload_bin.c
@@ -39,13 +41,25 @@ index ba47be3..ca712eb 100644
  clean: clean-build
  	rm -f $(OSAX_SRC)
  
-+dock-check: $(OSAX_PATH)/dock_check.m $(OSAX_PATH)/pattern_search.h $(OSAX_PATH)/arm64_payload.m
++dock-check: $(OSAX_PATH)/dock_check.m $(OSAX_PATH)/common.h $(OSAX_PATH)/pattern_search.h $(OSAX_PATH)/arm64_payload.m
 +	mkdir -p $(BUILD_PATH)
 +	xcrun clang -Wall -Wextra -O2 -fobjc-arc $(OSAX_PATH)/dock_check.m -o $(BUILD_PATH)/dock-check -framework Foundation
 +
  $(BUILD_PATH)/yabai: $(YABAI_SRC)
  	mkdir -p $(BUILD_PATH)
  	xcrun clang $^ $(BUILD_FLAGS) $(CLI_FLAGS) $(FRAMEWORK_PATH) $(FRAMEWORK) -o $@
+diff --git a/src/manifest.m b/src/manifest.m
+index af3ea7b..4abd62d 100644
+--- a/src/manifest.m
++++ b/src/manifest.m
+@@ -73,6 +73,7 @@
+ #include "process_manager.h"
+ #include "application.h"
+ #include "display_manager.h"
++#include "space_move_plan.h"
+ #include "space_manager.h"
+ #include "window_manager.h"
+ #include "mouse_handler.h"
 diff --git a/src/osax/arm64_payload.m b/src/osax/arm64_payload.m
 index b0d19ac..7e636a6 100644
 --- a/src/osax/arm64_payload.m
@@ -207,7 +221,7 @@ index b0d19ac..7e636a6 100644
      } else if (os_version.majorVersion == 15) {
          return "7F 23 03 D5 FF ?? 02 D1 F6 57 ?? A9 F4 4F ?? A9 FD 7B ?? A9 FD ?? 02 91 ?? ?? 00 ?? 08 ?? ?? F9";
 diff --git a/src/osax/common.h b/src/osax/common.h
-index 2941071..39b0c4a 100644
+index 2941071..095111a 100644
 --- a/src/osax/common.h
 +++ b/src/osax/common.h
 @@ -4,7 +4,7 @@
@@ -215,7 +229,7 @@ index 2941071..39b0c4a 100644
  #define SA_SOCKET_BUFF_LEN 0x1000
  
 -#define OSAX_VERSION                "2.1.30"
-+#define OSAX_VERSION                "2.1.32"
++#define OSAX_VERSION                "2.1.34"
  
  #define OSAX_ATTRIB_DOCK_SPACES     0x01
  #define OSAX_ATTRIB_DPPM            0x02
@@ -840,38 +854,49 @@ index 45022b0..c007145 100644
              return 0;
          }
 diff --git a/src/space_manager.c b/src/space_manager.c
-index 9d5bef2..4428e14 100644
+index 9d5bef2..99a275f 100644
 --- a/src/space_manager.c
 +++ b/src/space_manager.c
-@@ -664,6 +664,13 @@ uint64_t space_manager_active_space(void)
+@@ -664,7 +664,19 @@ uint64_t space_manager_active_space(void)
  
  void space_manager_move_window_list_to_space(uint64_t sid, uint32_t *window_list, int window_count)
  {
+-    if (SLSPerformAsynchronousBridgedWindowManagementOperation) {
 +    // WindowManager in macOS 27.3 rejects every bridged operation from a client,
 +    // while SkyLight still exports the entry point. A move issued from the Dock's
-+    // connection still works, so try the scripting addition first.
++    // connection still works, so on macOS 27 the scripting addition goes first.
++    // The order for every macOS version is in space_move_plan.h.
 +
-+    bool workaround = workspace_use_macos_space_workaround();
-+    if (workspace_is_macos_goldengate() && workaround && scripting_addition_move_window_list_to_space(sid, window_list, window_count)) return;
++    struct space_move_plan plan = space_move_plan_make(workspace_is_macos_goldengate(),
++                                                       workspace_use_macos_space_workaround(),
++                                                       SLSPerformAsynchronousBridgedWindowManagementOperation != NULL);
 +
-     if (SLSPerformAsynchronousBridgedWindowManagementOperation) {
++    if (plan.try_sa && scripting_addition_move_window_list_to_space(sid, window_list, window_count)) return;
++
++    switch (plan.fallback) {
++    case SPACE_MOVE_BRIDGED: {
          CFArrayRef window_list_ref = cfarray_of_cfnumbers(window_list, sizeof(uint32_t), window_count, kCFNumberSInt32Type);
          Class cls = objc_getClass("SLSBridgedMoveWindowsToManagedSpaceOperation");
-@@ -672,11 +679,11 @@ void space_manager_move_window_list_to_space(uint64_t sid, uint32_t *window_list
+         SEL sel = sel_registerName("initWithWindows:spaceID:");
+@@ -672,36 +684,23 @@ void space_manager_move_window_list_to_space(uint64_t sid, uint32_t *window_list
          SLSPerformAsynchronousBridgedWindowManagementOperation(operation);
          [operation release];
          CFRelease(window_list_ref);
 -    } else if (!workspace_use_macos_space_workaround()) {
-+    } else if (!workaround) {
++    } break;
++    case SPACE_MOVE_NATIVE: {
          CFArrayRef window_list_ref = cfarray_of_cfnumbers(window_list, sizeof(uint32_t), window_count, kCFNumberSInt32Type);
          SLSMoveWindowsToManagedSpace(g_connection, window_list_ref, sid);
          CFRelease(window_list_ref);
 -    } else if (!scripting_addition_move_window_list_to_space(sid, window_list, window_count)) {
-+    } else {
++    } break;
++    case SPACE_MOVE_COMPAT: {
          SLSSpaceSetCompatID(g_connection, sid, 0x79616265);
          SLSSetWindowListWorkspace(g_connection, window_list, window_count, 0x79616265);
          SLSSpaceSetCompatID(g_connection, sid, 0x0);
-@@ -685,23 +692,7 @@ void space_manager_move_window_list_to_space(uint64_t sid, uint32_t *window_list
++    } break;
+     }
+ }
  
  void space_manager_move_window_to_space(uint64_t sid, struct window *window)
  {
@@ -896,6 +921,53 @@ index 9d5bef2..4428e14 100644
  }
  
  static inline uint64_t space_manager_find_first_user_space_for_display(uint32_t did)
+diff --git a/src/space_move_plan.h b/src/space_move_plan.h
+new file mode 100644
+index 0000000..a79dc7d
+--- /dev/null
++++ b/src/space_move_plan.h
+@@ -0,0 +1,41 @@
++#ifndef SPACE_MOVE_PLAN_H
++#define SPACE_MOVE_PLAN_H
++
++#include <stdbool.h>
++
++enum space_move_method
++{
++    SPACE_MOVE_BRIDGED,   // SLSPerformAsynchronousBridgedWindowManagementOperation
++    SPACE_MOVE_NATIVE,    // SLSMoveWindowsToManagedSpace
++    SPACE_MOVE_COMPAT     // SLSSpaceSetCompatID + SLSSetWindowListWorkspace
++};
++
++struct space_move_plan
++{
++    bool try_sa;                      // ask the scripting addition first
++    enum space_move_method fallback;  // used if try_sa is false or the scripting addition fails
++};
++
++//
++// Decides how space_manager_move_window_list_to_space moves windows.
++// Kept free of macOS calls so tests/src/space_move.c can check every case.
++//
++// macOS 27.3 rejects bridged moves from clients, so on macOS 27 the scripting
++// addition goes first and the bridged move is only the fallback. Before macOS 27
++// the bridged move is used whenever SkyLight exports it. Without it, releases
++// that need the space workaround ask the scripting addition before the compat-id
++// move, and older releases use the native move.
++//
++static inline struct space_move_plan space_move_plan_make(bool is_macos_goldengate, bool workaround, bool has_bridged_move)
++{
++    if (is_macos_goldengate && workaround) {
++        return (struct space_move_plan) { true, has_bridged_move ? SPACE_MOVE_BRIDGED : SPACE_MOVE_COMPAT };
++    }
++
++    if (has_bridged_move) return (struct space_move_plan) { false, SPACE_MOVE_BRIDGED };
++    if (!workaround)      return (struct space_move_plan) { false, SPACE_MOVE_NATIVE  };
++
++    return (struct space_move_plan) { true, SPACE_MOVE_COMPAT };
++}
++
++#endif
 diff --git a/tests/src/osax.m b/tests/src/osax.m
 new file mode 100644
 index 0000000..829e732
@@ -1003,15 +1075,94 @@ index 0000000..829e732
 +{
 +    TEST_CHECK(instance_search_isa_mask() != 0, 1);
 +})
+diff --git a/tests/src/space_move.c b/tests/src/space_move.c
+new file mode 100644
+index 0000000..7f61464
+--- /dev/null
++++ b/tests/src/space_move.c
+@@ -0,0 +1,72 @@
++//
++// Every input combination of space_move_plan_make, followed through to what
++// actually moves the window when the scripting addition succeeds or fails.
++//
++// MOVED_BY_SA stands for "the scripting addition moved it".
++// Rows with goldengate set and workaround clear cannot happen on a real Mac
++// (the workaround is on for macOS 15 and later); they are kept so the table
++// covers every input.
++//
++
++#define MOVED_BY_SA -1
++
++// The same two steps as space_manager_move_window_list_to_space.
++static inline int space_move_simulate(struct space_move_plan plan, bool sa_ok)
++{
++    if (plan.try_sa && sa_ok) return MOVED_BY_SA;
++    return plan.fallback;
++}
++
++// Kept outside TEST_FUNC: commas inside braces would split the macro argument.
++static const struct
++{
++    bool goldengate;
++    bool workaround;
++    bool has_bridged;
++    bool sa_ok;
++    bool try_sa;
++    int fallback;
++    int moved_by;
++} space_move_cases[] =
++{
++    // macOS 27, workaround: scripting addition first, then bridged if exported, else compat id
++    { true,  true,  true,  true,  true,  SPACE_MOVE_BRIDGED, MOVED_BY_SA        },
++    { true,  true,  true,  false, true,  SPACE_MOVE_BRIDGED, SPACE_MOVE_BRIDGED },
++    { true,  true,  false, true,  true,  SPACE_MOVE_COMPAT,  MOVED_BY_SA        },
++    { true,  true,  false, false, true,  SPACE_MOVE_COMPAT,  SPACE_MOVE_COMPAT  },
++
++    // macOS 27 without workaround (not reachable): same as older macOS
++    { true,  false, true,  true,  false, SPACE_MOVE_BRIDGED, SPACE_MOVE_BRIDGED },
++    { true,  false, true,  false, false, SPACE_MOVE_BRIDGED, SPACE_MOVE_BRIDGED },
++    { true,  false, false, true,  false, SPACE_MOVE_NATIVE,  SPACE_MOVE_NATIVE  },
++    { true,  false, false, false, false, SPACE_MOVE_NATIVE,  SPACE_MOVE_NATIVE  },
++
++    // older macOS, workaround (12.7+, 13.6+, 14.5+, 15, 26)
++    { false, true,  true,  true,  false, SPACE_MOVE_BRIDGED, SPACE_MOVE_BRIDGED },
++    { false, true,  true,  false, false, SPACE_MOVE_BRIDGED, SPACE_MOVE_BRIDGED },
++    { false, true,  false, true,  true,  SPACE_MOVE_COMPAT,  MOVED_BY_SA        },
++    { false, true,  false, false, true,  SPACE_MOVE_COMPAT,  SPACE_MOVE_COMPAT  },
++
++    // older macOS without workaround
++    { false, false, true,  true,  false, SPACE_MOVE_BRIDGED, SPACE_MOVE_BRIDGED },
++    { false, false, true,  false, false, SPACE_MOVE_BRIDGED, SPACE_MOVE_BRIDGED },
++    { false, false, false, true,  false, SPACE_MOVE_NATIVE,  SPACE_MOVE_NATIVE  },
++    { false, false, false, false, false, SPACE_MOVE_NATIVE,  SPACE_MOVE_NATIVE  },
++};
++
++TEST_FUNC(space_move_plan_all_inputs,
++{
++    for (int i = 0; i < (int)(sizeof(space_move_cases) / sizeof(space_move_cases[0])); ++i) {
++        struct space_move_plan plan = space_move_plan_make(space_move_cases[i].goldengate, space_move_cases[i].workaround, space_move_cases[i].has_bridged);
++
++        int moved_by = space_move_simulate(plan, space_move_cases[i].sa_ok);
++
++        if (plan.try_sa != space_move_cases[i].try_sa || (int)plan.fallback != space_move_cases[i].fallback || moved_by != space_move_cases[i].moved_by) {
++            printf("                   \e[1;33m%s\e[m\e[1;31m case %d (goldengate=%d workaround=%d bridged=%d sa_ok=%d): try_sa=%d fallback=%d moved_by=%d, expected try_sa=%d fallback=%d moved_by=%d\e[m\n",
++                   test_name, i, space_move_cases[i].goldengate, space_move_cases[i].workaround, space_move_cases[i].has_bridged, space_move_cases[i].sa_ok,
++                   plan.try_sa, plan.fallback, moved_by,
++                   space_move_cases[i].try_sa, space_move_cases[i].fallback, space_move_cases[i].moved_by);
++            result = false;
++        }
++    }
++})
 diff --git a/tests/src/tests.m b/tests/src/tests.m
-index 5a4c621..1db4dfa 100644
+index 5a4c621..708b918 100644
 --- a/tests/src/tests.m
 +++ b/tests/src/tests.m
-@@ -12,11 +12,18 @@ typedef TEST_SIG(function);
+@@ -12,11 +12,20 @@ typedef TEST_SIG(function);
  #define TEST_CHECK(r, e) if ((r) != (e)) { printf("                   \e[1;33m%s\e[m\e[1;31m#%d %s == %s\e[m \e[1;31m(%d == %d)\e[m\n", test_name, __LINE__, #r, #e, r, e); result = false; }
  
  #include "area.c"
 +#include "osax.m"
++#include "space_move.c"
  
  #define TEST_ENTRY(name) { #name, test_##name },
  #define TEST_LIST                                              \
@@ -1023,7 +1174,8 @@ index 5a4c621..1db4dfa 100644
 +    TEST_ENTRY(osax_instance_search_none)                      \
 +    TEST_ENTRY(osax_instance_search_one)                       \
 +    TEST_ENTRY(osax_instance_search_two)                       \
-+    TEST_ENTRY(osax_instance_isa_mask)
++    TEST_ENTRY(osax_instance_isa_mask)                         \
++    TEST_ENTRY(space_move_plan_all_inputs)
  
  static struct {
      char *name;

@@ -196,8 +196,14 @@ Two traps hit on 2026-12-16:
 Current source (since 2026-12-16 evening): `~/src/yabai-upstream`, branch
 `sa-robust-lookup`. The patch is now `git diff b96339d HEAD` (upstream master), so
 apply it to a clean upstream checkout, not to `~/src/yabai`'s older branch. The
-payload it builds is **2.1.32** and logs `Spaces by class: 1 instance(s)`; a
+payload it builds is **2.1.34** and logs `Spaces by class: 1 instance(s)`; a
 `disagree` line means the pattern and class lookups found different objects.
+
+2.1.34 (commits `9d9c4bb`, `dec25fa`, not installed yet) restores the
+scripting-addition fallback for window moves on macOS before 27, adds
+`tests/src/space_move.c` (run with `make -C tests`), and moves the payload off
+2.1.32 so that both rollback builds (2.1.32 and 2.1.33) reinstall their own
+payload. The installed state below stays 2.1.32 until it is installed.
 
 ```sh
 cd ~/src/yabai-upstream          # or: git checkout b96339d && git apply <patch>
@@ -208,7 +214,7 @@ codesign -d -r- bin/yabai        # must say identifier "com.asmvik.yabai"
 cp bin/yabai /opt/homebrew/bin/yabai.new && mv -f /opt/homebrew/bin/yabai.new /opt/homebrew/bin/yabai
 yabai --version                  # must print a version, not "Killed: 9"
 ~/.config/yabai/wm-doctor.sh after-upgrade   # new sudo hash, --load-sa, restart
-~/.config/yabai/wm-doctor.sh diagnose        # expect payload 2.1.32, capabilities 0x4D
+~/.config/yabai/wm-doctor.sh diagnose        # expect payload 2.1.34, capabilities 0x4D
 log show --last 5m --predicate 'process == "Dock"' | grep yabai-sa   # expect "Spaces by class: 1 instance(s)", no "disagree"
 ```
 
