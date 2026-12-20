@@ -283,6 +283,11 @@ if [[ -d "$HOME/.cargo/bin" ]]; then
   export PATH="$HOME/.cargo/bin:$PATH"
 fi
 
+# Homebrew rustup is keg-only: its cargo/rustc proxies live here.
+if [[ -d "$HOMEBREW_PREFIX/opt/rustup/bin" ]]; then
+  export PATH="$HOMEBREW_PREFIX/opt/rustup/bin:$PATH"
+fi
+
 # Define a function named "ff"
 ff() {
     if [ -n "$TMUX" ]; then
