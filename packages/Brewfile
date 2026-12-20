@@ -54,8 +54,6 @@ brew "powerlevel10k"
 brew "python@3.13"
 # Search tool like grep and The Silver Searcher
 brew "ripgrep"
-# Safe, concurrent, practical language
-brew "rust"
 # Rust toolchain installer
 brew "rustup"
 # Static analysis and lint tool, for (ba)sh scripts
@@ -108,18 +106,13 @@ cask "ollama-app"
 cask "visual-studio-code"
 # Gecko based web browser
 cask "zen"
-mas "DaVinci Resolve", id: 571213070
-mas "GarageBand", id: 682658836
 mas "Keynote", id: 409183694
-mas "Keynote", id: 361285480
 mas "Messenger", id: 1480068668
 mas "Microsoft Excel", id: 462058435
 mas "Microsoft PowerPoint", id: 462062816
 mas "Microsoft Word", id: 462054704
 mas "Numbers", id: 409203825
-mas "OneDrive", id: 823766827
 mas "Pages", id: 409201541
-mas "Pets Therapy", id: 1575542220
 mas "Xcode", id: 497799835
 vscode "asvetliakov.vscode-neovim"
 vscode "ms-vscode.cpptools"
