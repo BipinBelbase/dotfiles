@@ -1,5 +1,6 @@
 tap "anomalyco/tap"
 tap "asmvik/formulae", "https://github.com/asmvik/homebrew-formulae.git"
+tap "stuible/tap", trusted: true
 # Clone of cat(1) with syntax highlighting and Git integration
 brew "bat"
 # Bash Automated Testing System
@@ -89,11 +90,13 @@ cask "antigravity-cli"
 # OpenAI's official ChatGPT desktop app
 cask "chatgpt"
 # Terminal-based AI coding assistant
-cask "claude-code"
+cask "claude-code@latest"
 # Anthropic's AI agent desktop app
 cask "claude-duet"
 # OpenAI's coding agent that runs in your terminal
 cask "codex"
+# Hides the macOS Protection Override Live Activity and menu bar icon
+cask "stuible/tap/disbar", trusted: true
 # App to build and share containerised applications and microservices
 cask "docker-desktop"
 # JetBrains Mono patched with Nerd Fonts developer icons
