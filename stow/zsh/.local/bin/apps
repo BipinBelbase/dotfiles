@@ -285,7 +285,7 @@ step() {
   if [ "$TTY" = yes ]; then
     "$@" >"$out" 2>&1 </dev/null &
     local pid=$!
-    spin "$pid" "$label…"
+    spin "$pid" "${label}…"
     wait "$pid"; rc=$?
   else
     "$@" >"$out" 2>&1 </dev/null; rc=$?
