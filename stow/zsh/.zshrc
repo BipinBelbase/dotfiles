@@ -155,8 +155,9 @@ function cd() {
 	# Try a normal cd
 	builtin cd "$@" 2> /dev/null
 	if [ $? = 0 ]; then
-		# If we get here cd was successful so do a ls
-		ls
+		# If we get here cd was successful so do a ls,
+		# but only in a real terminal: eza can hang in scripts
+		if [[ -t 1 ]]; then ls; fi
 	else
 		# If we get here, cd was not successful
 		if [ -f "$1" ]; then
