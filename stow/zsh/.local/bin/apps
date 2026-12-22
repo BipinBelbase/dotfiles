@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# apps: see and update everything installed on this Mac, apt-style.
+# apps: see and update everything installed on this computer, apt-style.
 #
-#   apps list      every installed app, where it came from, current or not
+#   apps list      every installed app; browse, update, uninstall, go back a version
 #   apps status    what needs updating or installing (changes nothing)
 #   apps update    show that list, pick what to update (j/k, Enter), update it
-#   apps install   install what packages/Brewfile lists but this Mac lacks
+#   apps history   what was updated, when, and whether it worked
+#   apps skip      never offer an app again (apps unskip brings it back)
+#   apps install   macOS: install what packages/Brewfile lists but is missing
+#   apps save      macOS: save what is installed to packages/
 #
-# Sources: Homebrew formulae and casks, App Store (mas), npm globals,
-# VS Code extensions and uv tools. A source whose tool is not installed is
-# skipped. macOS updates are shown but never installed: they need a restart.
+# macOS: Homebrew formulae and casks, App Store (mas). Linux: apt, dnf, pacman
+# or zypper, plus Flatpak, Snap and Homebrew. Both: npm globals, VS Code
+# extensions and uv tools. A source whose tool is not installed is skipped.
+# macOS and AUR updates are shown but never installed: macOS needs a restart,
+# and AUR build scripts should be read first.
 # The tools' own output goes to a log file; the screen shows one line per step.
 # Written for macOS's bash 3.2.
 set -uo pipefail
@@ -17,7 +22,11 @@ DOTFILES=${DOTFILES:-$HOME/dotfiles}
 BREWFILE="$DOTFILES/packages/Brewfile"
 APPS_DIR=${APPS_DIR:-/Applications}
 LOG_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/apps
+SKIP_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/apps/skip
 TAB=$(printf '\t')
+OS=$(uname -s)
+SUDO=sudo
+[ "$(id -u)" -eq 0 ] && SUDO=''
 
 if [ -t 1 ]; then
   TTY=yes
@@ -29,19 +38,37 @@ fi
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# This Linux system's own package manager, or nothing (always so on macOS).
+SYSTEM=''
+if [ "$OS" = Linux ]; then
+  for tool in apt-get dnf pacman zypper; do
+    if have "$tool"; then SYSTEM=${tool%-get}; break; fi
+  done
+fi
+
+# Arch and openSUSE Tumbleweed only support updating the whole system at once.
+whole_system() {
+  [ "$SYSTEM" = pacman ] ||
+    { [ "$SYSTEM" = zypper ] && grep -qs '^ID=.*tumbleweed' /etc/os-release; }
+}
+
 usage() {
   cat <<EOF
 ${BOLD}Usage: apps <command>${RESET}
 
-  list      every installed app, where it came from, and whether it needs an update (also: all)
+  list      browse every installed app: update, uninstall, go back a version, install (also: all)
   status    what needs updating or installing; changes nothing
   update    pick what to update from a list (j/k to move, Enter to check), then update it
-  install   install what packages/Brewfile lists but this Mac lacks (use on a new Mac)
-  save      save everything installed to packages/Brewfile and packages/manual-apps.txt
+  history   what was updated, when, and whether it worked
+  skip      never offer an app again: apps skip NAME (no NAME: show skipped apps)
+  unskip    offer it again: apps unskip NAME
+  install   macOS: install what packages/Brewfile lists but this Mac lacks (use on a new Mac)
+  save      macOS: save everything installed to packages/Brewfile and packages/manual-apps.txt
   help      show this help
 
-${DIM}Covers Homebrew tools and apps, the App Store, npm, VS Code extensions and
-uv tools. macOS updates are shown but never installed. Logs: $LOG_DIR${RESET}
+${DIM}macOS: Homebrew and the App Store. Linux: apt, dnf, pacman or zypper, Flatpak,
+Snap and Homebrew. Both: npm, VS Code extensions and uv tools. macOS and AUR
+updates are shown but never installed. Logs: $LOG_DIR${RESET}
 EOF
 }
 
@@ -77,6 +104,7 @@ with_spinner() {
 # "curl (8.23.0) < 8.24.0" and "vscode (1.148.0) != 1.151.0" share a shape.
 outdated_brew() {
   local src=$1; shift
+  have brew || return 0
   brew outdated "$@" 2>/dev/null | awk -v s="$src" '
     NF >= 4 { cur = $(NF-2); gsub(/[(),]/, "", cur); print s "\t" $1 "\t" cur "\t" $NF }'
 }
@@ -97,6 +125,10 @@ outdated_appstore() {
 # "path:pkg@wanted:pkg@current:pkg@latest:global"; npm exits 1 when outdated.
 outdated_npm() {
   have npm || return 0
+  # A root-owned folder means the distro's own packages: leave those to it.
+  local root
+  root=$(npm root -g 2>/dev/null)
+  [ "$OS" = Linux ] && [ -n "$root" ] && [ ! -w "$root" ] && return 0
   npm outdated -g --parseable 2>/dev/null | awk -F: '
     NF >= 4 { name = $3; sub(/@[^@]*$/, "", name)
               cur = $3; sub(/^.*@/, "", cur); lat = $4; sub(/^.*@/, "", lat)
@@ -104,9 +136,102 @@ outdated_npm() {
   return 0
 }
 
+# Every outdated system package, one row each. LC_ALL=C keeps the text parseable.
+# A failed check leaves $WORK/system-stale, so it never passes for "up to date".
+outdated_system() {
+  case "$SYSTEM" in
+    apt)
+      # "curl/noble-updates 8.5.0-2ubuntu10.6 arm64 [upgradable from: 8.5.0-2ubuntu10.1]"
+      {
+        apt-mark showhold | sed 's/^/hold /'
+        LC_ALL=C apt list --upgradable
+      } 2>/dev/null | awk -v native="$(dpkg --print-architecture 2>/dev/null)" '
+        $1 == "hold" { held[$2] = 1; next }
+        / \[upgradable from: / {
+          name = $1; sub(/\/.*/, "", name); cur = $NF; sub(/\]$/, "", cur)
+          if ($3 != native && $3 != "all") name = name ":" $3
+          if (!(name in held)) print "apt\t" name "\t" cur "\t" $2 }' ;;
+    dnf)
+      dnf -q --refresh repoquery --upgrades --latest-limit 1 --qf 'new %{name}.%{arch} %{evr}\n' \
+        >"$WORK/system.raw" 2>/dev/null || : >"$WORK/system-stale"
+      {
+        rpm -qa --qf 'have %{name}.%{arch} %{evr}\n'
+        cat "$WORK/system.raw"
+      } 2>/dev/null | awk '
+        $1 == "have" { cur[$2] = $3 }
+        $1 == "new" { sub(/^0:/, "", $3); print "dnf\t" $2 "\t" ($2 in cur ? cur[$2] : "?") "\t" $3 }' ;;
+    pacman)
+      # "linux 6.17.1-1 -> 6.17.4-1"; packages in IgnorePkg end in [ignored].
+      # checkupdates exits 2 when there are none, 1 when it could not look.
+      if have checkupdates; then checkupdates; else pacman -Qu; fi >"$WORK/system.raw" 2>/dev/null
+      if [ "$?" -eq 1 ] && have checkupdates; then
+        : >"$WORK/system-stale"
+        pacman -Qu >"$WORK/system.raw" 2>/dev/null
+      fi
+      awk '$3 == "->" && !/\[ignored\]$/ { print "pacman\t" $1 "\t" $2 "\t" $4 }' "$WORK/system.raw" ;;
+    zypper)
+      # "v | repo-oss | bash | 5.1 | 5.2 | aarch64"
+      LC_ALL=C zypper -q --non-interactive list-updates 2>/dev/null |
+        awk -F' *[|] *' '$1 ~ /^v/ && NF >= 5 { print "zypper\t" $3 "\t" $4 "\t" $5 }' ;;
+  esac
+  return 0
+}
+
+# Turns the packages of a whole_system distro into one row.
+group_system() {
+  local count
+  count=$(wc -l <"$WORK/system" | tr -d ' ')
+  if ! whole_system; then
+    cat "$WORK/system"
+  elif [ "$count" -gt 0 ]; then
+    printf '%s\tSystem packages\t-\t%s to update, all together\n' "$SYSTEM" "$count"
+  elif [ "$SYSTEM" = pacman ] && ! have checkupdates; then
+    printf 'pacman\tSystem packages\t-\tcheck and update (install pacman-contrib to see the list)\n'
+  fi
+}
+
+aur_helper() { have paru && echo paru && return; have yay && echo yay; }
+outdated_aur() {
+  local helper
+  [ "$SYSTEM" = pacman ] && helper=$(aur_helper) || return 0
+  "$helper" -Qua 2>/dev/null | awk '$3 == "->" { print "AUR\t" $1 "\t" $2 "\t" $4 }'
+}
+
+outdated_flatpak() {
+  have flatpak || return 0
+  {
+    flatpak list --columns=application,version | sed "s/^/have$TAB/"
+    flatpak remote-ls --updates --columns=application,version | sed "s/^/new$TAB/"
+  } 2>/dev/null | awk -F'\t' '
+    $1 == "have" { cur[$2] = $3 }
+    $1 == "new" && $2 != "" && !seen[$2]++ {
+      print "flatpak\t" $2 "\t" (cur[$2] != "" ? cur[$2] : "?") "\t" ($3 != "" ? $3 : "new build") }'
+}
+
+outdated_snap() {
+  have snap || return 0
+  {
+    snap list | sed 's/^/have /'
+    snap refresh --list | sed 's/^/new /'
+  } 2>/dev/null | awk '
+    $2 == "Name" || NF < 4 { next }
+    $1 == "have" { cur[$2] = $3 }
+    $1 == "new" { print "snap\t" $2 "\t" ($2 in cur ? cur[$2] : "?") "\t" $3 }'
+}
+
+# apt and zypper need root to refresh their package lists. -n never prompts:
+# `apps update` has asked for the password by now, `apps status` must not.
+refresh_system() {
+  local sudo="$SUDO${SUDO:+ -n}"
+  case "$SYSTEM" in
+    apt) $sudo apt-get -qq update ;;
+    zypper) $sudo zypper -q --non-interactive refresh ;;
+  esac >/dev/null 2>&1 </dev/null || : >"$WORK/system-stale"
+}
+
 # "→ Formula wget needs to be installed or updated." (on stderr)
 missing_brewfile() {
-  [ -f "$BREWFILE" ] || return 0
+  [ "$OS" = Darwin ] && [ -f "$BREWFILE" ] || return 0
   brew bundle check --verbose --no-upgrade --file "$BREWFILE" 2>&1 | awk '
     /needs to be installed/ {
       line = $0; sub(/^[^ ]* /, "", line); sub(/ needs to be installed.*$/, "", line)
@@ -122,19 +247,77 @@ macos_updates() {
   softwareupdate -l 2>/dev/null | awk '/^\* Label: / { sub(/^\* Label: /, ""); print "macOS\t" $0 "\t-\t-" }'
 }
 
-# Refreshes brew's index and runs every check in parallel into $WORK.
-# softwareupdate alone can take ~30 seconds, so it runs alongside the rest.
-check_all() {
-  brew update --quiet >/dev/null 2>&1 || : >"$WORK/refresh-failed"
+# Runs every outdated check in parallel into $WORK.
+check_outdated() {
+  outdated_system >"$WORK/system" &
+  outdated_flatpak >"$WORK/flatpak" &
+  outdated_snap >"$WORK/snap" &
   outdated_formulae >"$WORK/formulae" &
   outdated_casks >"$WORK/casks" &
   outdated_appstore >"$WORK/appstore" &
   outdated_npm >"$WORK/npm" &
+}
+
+# Refreshes the package lists and runs every check, skipped apps left out.
+# softwareupdate alone can take ~30 seconds, so it runs alongside the rest.
+check_all() {
+  refresh_system &
+  if have brew; then brew update --quiet >/dev/null 2>&1 || : >"$WORK/refresh-failed"; fi
+  wait
+  check_outdated
   missing_brewfile >"$WORK/missing" &
   macos_updates >"$WORK/macos" &
+  outdated_aur >"$WORK/aur" &
   not_saved >"$WORK/unsaved" &
   wait
-  cat "$WORK/formulae" "$WORK/casks" "$WORK/appstore" "$WORK/npm" "$WORK/missing" >"$WORK/todo"
+  { group_system; cat "$WORK/flatpak" "$WORK/snap" "$WORK/formulae" "$WORK/casks" "$WORK/appstore" "$WORK/npm" "$WORK/missing"; } |
+    drop_skipped >"$WORK/todo"
+}
+
+# ---- skipped apps: one name per line in SKIP_FILE
+
+is_skipped() { grep -Fxqs -- "$1" "$SKIP_FILE"; }
+skip_app() {
+  is_skipped "$1" && return 0
+  mkdir -p "${SKIP_FILE%/*}" && printf '%s\n' "$1" >>"$SKIP_FILE"
+}
+unskip_app() {
+  is_skipped "$1" || return 1
+  grep -Fxv -- "$1" "$SKIP_FILE" >"$WORK/skip.new"
+  cat "$WORK/skip.new" >"$SKIP_FILE"
+}
+drop_skipped() {
+  local row name
+  while IFS= read -r row; do
+    name=${row#*"$TAB"}
+    is_skipped "${name%%"$TAB"*}" || printf '%s\n' "$row"
+  done
+}
+
+show_skipped() {
+  [ -s "$SKIP_FILE" ] || return 0
+  printf '\n  %sSkipped: %s (apps unskip NAME to bring one back)%s\n' \
+    "$DIM" "$(paste -sd, - <"$SKIP_FILE" | sed 's/,/, /g')" "$RESET"
+}
+
+cmd_skip() {
+  if [ -n "${1:-}" ]; then
+    skip_app "$1"
+    printf '  %s✓%s %s will not be offered again. Undo: apps unskip %s\n' "$GREEN" "$RESET" "$1" "$1"
+  elif [ -s "$SKIP_FILE" ]; then
+    show_skipped
+  else
+    echo "  No skipped apps."
+  fi
+}
+
+cmd_unskip() {
+  if unskip_app "${1:-}"; then
+    printf '  %s✓%s %s will be offered again.\n' "$GREEN" "$RESET" "$1"
+  else
+    printf '%sapps: "%s" is not skipped%s\n' "$RED" "${1:-}" "$RESET" >&2
+    return 1
+  fi
 }
 
 # Installed but not in the Brewfile: compares a fresh dump with it, by kind
@@ -149,7 +332,7 @@ not_saved() {
 # Brewfile lines for what is installed but not yet in the Brewfile, from a
 # fresh dump into $WORK/Brewfile.now.
 unsaved_lines() {
-  [ -f "$BREWFILE" ] || return 0
+  [ "$OS" = Darwin ] && [ -f "$BREWFILE" ] || return 0
   brew bundle dump --force --file "$WORK/Brewfile.now" >/dev/null 2>&1 || return 0
   [ -f "$WORK/Brewfile.now" ] || return 0
   awk '
@@ -169,6 +352,7 @@ unsaved_lines() {
 # manual-apps.txt. It never removes a line, so apps that are not (yet)
 # installed on this Mac stay in the backup. `apps save` rewrites both.
 auto_save() {
+  [ "$OS" = Darwin ] || return 0
   local added manual_added=0 name version listed
   unsaved_lines >"$WORK/new-lines"
   added=$(wc -l <"$WORK/new-lines" | tr -d ' ')
@@ -202,7 +386,7 @@ last_update() {
 # Human names for each source, shared by every table.
 AWK_LABEL='function label(s) {
   return s == "brew" ? "Homebrew" : s == "cask" ? "Homebrew app" : s == "appstore" ? "App Store" : \
-         s == "vscode" ? "VS Code" : s == "manual" ? "Installed by hand" : s == "cargo" ? "Cargo" : s }'
+         s == "vscode" ? "VS Code" : s == "manual" ? "Installed by hand" : s == "cargo" ? "Cargo" : s == "flatpak" ? "Flatpak" : s == "snap" ? "Snap" : s }'
 
 # Prints "source<TAB>name<TAB>from<TAB>to" rows as an aligned table.
 print_rows() {
@@ -217,6 +401,8 @@ print_rows() {
 show_refresh_warning() {
   [ -f "$WORK/refresh-failed" ] &&
     printf '\n  %s⚠ Could not reach Homebrew; showing what it knew last time.%s\n' "$YELLOW" "$RESET"
+  [ -f "$WORK/system-stale" ] &&
+    printf '\n  %s⚠ Could not refresh the %s package list, so it may be old.%s\n' "$YELLOW" "$SYSTEM" "$RESET"
   return 0
 }
 
@@ -227,11 +413,19 @@ show_macos() {
   printf '     %s→ System Settings › General › Software Update%s\n' "$DIM" "$RESET"
 }
 
+show_aur() {
+  [ -s "$WORK/aur" ] || return 0
+  heading "AUR updates ${DIM}(read the build scripts and install them with: $(aur_helper) -Sua)${RESET}"
+  print_rows "$WORK/aur"
+}
+
 show_todo() {
   grep -v "${TAB}not installed\$" "$WORK/todo" >"$WORK/updates"
   grep "${TAB}not installed\$" "$WORK/todo" >"$WORK/missing-only"
   show_refresh_warning
-  if [ ! -s "$WORK/todo" ]; then
+  if [ ! -s "$WORK/todo" ] && [ -f "$WORK/system-stale" ]; then
+    printf '\n  No updates in the list this computer already had.\n'
+  elif [ ! -s "$WORK/todo" ]; then
     printf '\n  %s✓ Everything is up to date.%s\n' "$GREEN" "$RESET"
   fi
   if [ -s "$WORK/updates" ]; then
@@ -245,6 +439,8 @@ show_todo() {
     hint "apps install"
   fi
   show_macos
+  show_aur
+  show_skipped
 }
 
 # Next-step lines, shown by `apps status` only.
@@ -266,21 +462,31 @@ cmd_status() {
   show_todo
   show_unsaved
   last=$(last_update)
+  [ -f /var/run/reboot-required ] && printf '\n  %s⚠ Restart this computer to finish earlier updates.%s\n' "$YELLOW" "$RESET"
   printf '\n  %sLast apps update: %s%s\n\n' "$DIM" "${last:-never}" "$RESET"
   return 0
 }
 
 # ---- picker: the checklist `apps update` shows in a terminal
 
-STTY_SAVED=''
+STTY_SAVED='' FULL_SCREEN=''
 restore_terminal() {
+  [ -n "$FULL_SCREEN" ] && printf '\033[?1049l'
+  FULL_SCREEN=''
   [ -n "$STTY_SAVED" ] || return 0
   stty "$STTY_SAVED" </dev/tty 2>/dev/null
   STTY_SAVED=''
   printf '\033[?7h\033[?25h'   # line wrap and cursor back on
 }
 
-# Reads one key into KEY: up, down, enter, esc, eof or the character itself.
+raw_terminal() {
+  STTY_SAVED=$(stty -g)
+  # -isig: bash 3.2 would hold back Ctrl-C until the next key, so read it as one.
+  stty -echo -icanon -isig
+  printf '\033[?25l\033[?7l'   # no cursor, and no wrapping so redraws stay aligned
+}
+
+# Reads one key into KEY: up, down, left, right, enter, esc, eof or the character itself.
 read_key() {
   local rest=''
   IFS= read -rsn1 KEY || { KEY=eof; return 0; }
@@ -294,6 +500,8 @@ read_key() {
       case "$rest" in
         '[A' | OA) KEY=up ;;
         '[B' | OB) KEY=down ;;
+        '[C' | OC) KEY=right ;;
+        '[D' | OD) KEY=left ;;
         '') KEY=esc ;;
         *) KEY=other ;;
       esac ;;
@@ -303,11 +511,14 @@ read_key() {
 # Uses pick_updates' variables (bash functions see their caller's locals).
 draw_picker() {
   local i mark pointer
-  [ "$drawn" -gt 0 ] && printf '\033[%dA' "$drawn"
-  printf '\r\033[J'
+  clear_drawn
   for ((i = top; i < top + view && i < count; i++)); do
-    pointer=' '; mark="${DIM}[ ]${RESET}"
-    [ "${checked[i]}" = 1 ] && mark="${GREEN}[✓]${RESET}"
+    pointer=' '
+    case "${checked[i]}" in
+      1) mark="${GREEN}[✓]${RESET}" ;;
+      skip) mark="${YELLOW}[skip]${RESET}" ;;
+      *) mark="${DIM}[ ]${RESET}" ;;
+    esac
     [ "$i" -eq "$cursor" ] && pointer="${CYAN}❯${RESET}"
     printf '  %s %s %s\n' "$pointer" "$mark" "${rows[i]}"
   done
@@ -315,26 +526,71 @@ draw_picker() {
   [ "$cursor" -eq "$count" ] && pointer="${CYAN}❯${RESET}"
   printf '\n  %s %s[ Update %s selected ]%s' "$pointer" "$BOLD" "$chosen" "$RESET"
   [ "$count" -gt "$view" ] && printf '  %s%s-%s of %s%s' "$DIM" "$((top + 1))" "$i" "$count" "$RESET"
-  printf '\n\n  %sj/k move · Enter check · a all/none · u update · q quit%s\n' "$DIM" "$RESET"
+  printf '\n\n  %sj/k move · Enter check · a all · i info · s skip · u update · q quit%s\n' "$DIM" "$RESET"
   drawn=$((i - top + 4))
 }
+
+clear_drawn() {
+  [ "$drawn" -gt 0 ] && printf '\033[%dA' "$drawn"
+  printf '\r\033[J'
+  drawn=0
+}
+
+# What the package manager says about one app.
+describe() {
+  local src=$1 name=$2 id=$3
+  case "$src" in
+    brew) brew info --formula "$name" ;;
+    cask) brew info --cask "$name" ;;
+    appstore) mas info "${id:-$name}" ;;
+    npm) npm view "$name" ;;
+    apt) apt-cache --no-all-versions show "$name" ;;
+    dnf) dnf -q info "$name" ;;
+    flatpak) flatpak info "$name" ;;
+    snap) snap info "$name" ;;
+    pacman | zypper)
+      if [ "$name" = "System packages" ]; then print_rows "$WORK/system"
+      elif [ "$src" = pacman ]; then pacman -Qi "$name"
+      else zypper -q info "$name"; fi ;;
+    *) echo "No details available from this source." ;;
+  esac
+}
+
+# Shows the current row's details in place of the list until a key is pressed.
+show_info() {
+  local src name id line
+  IFS="$TAB" read -r src name _ _ id <<<"${raw[cursor]}"
+  clear_drawn
+  printf '  %sLooking up %s…%s\n' "$DIM" "$name" "$RESET"
+  drawn=1
+  describe "$src" "$name" "$id" >"$WORK/info" 2>&1 </dev/null
+  clear_drawn
+  while IFS= read -r line; do
+    printf '  %s\n' "$line"
+    drawn=$((drawn + 1))
+  done < <(expand "$WORK/info" | head -n "$view")
+  printf '\n  %sany key to go back%s\n' "$DIM" "$RESET"
+  drawn=$((drawn + 2))
+  read_key
+}
+
+row_name() { cut -f2 <<<"${raw[cursor]}"; }
 
 # Shows the rows of FILE as a checklist and writes the checked ones to
 # $WORK/picked. Returns 1 when the user quits. Enter on the last line, or u,
 # starts the update.
 pick_updates() {
-  local file=$1 line rows checked count=0 cursor=0 top=0 view chosen=0 drawn=0 i KEY='' go=''
-  rows=() checked=()
+  local file=$1 line raw rows checked count=0 cursor=0 top=0 view chosen=0 drawn=0 i KEY='' go=''
+  raw=() rows=() checked=()
+  while IFS= read -r line; do raw[count]=$line; count=$((count + 1)); done <"$file"
+  count=0
   while IFS= read -r line; do
     rows[count]=${line#     }
     checked[count]=0
     count=$((count + 1))
   done < <(print_rows "$file")
 
-  STTY_SAVED=$(stty -g)
-  # -isig: bash 3.2 would hold back Ctrl-C until the next key, so read it as one.
-  stty -echo -icanon -isig
-  printf '\033[?25l\033[?7l'   # no cursor, and no wrapping so redraws stay aligned
+  raw_terminal
   while [ -z "$go" ]; do
     # Long lists scroll. Six lines are kept for the heading and the footer.
     view=$(stty size | cut -d' ' -f1)
@@ -349,20 +605,38 @@ pick_updates() {
     case "$KEY" in
       j | down) [ "$cursor" -lt "$count" ] && cursor=$((cursor + 1)) ;;
       k | up) [ "$cursor" -gt 0 ] && cursor=$((cursor - 1)) ;;
+      g) cursor=0 ;;
+      G) cursor=$count ;;
       enter | ' ')
         if [ "$cursor" -eq "$count" ]; then
           [ "$chosen" -gt 0 ] && go=yes
+        elif [ "${checked[cursor]}" = 1 ]; then
+          checked[cursor]=0
         else
-          checked[cursor]=$((1 - checked[cursor]))
-          chosen=$((chosen + 2 * checked[cursor] - 1))
+          [ "${checked[cursor]}" = skip ] && unskip_app "$(row_name)"
+          checked[cursor]=1
         fi ;;
       a)
-        if [ "$chosen" -eq "$count" ]; then chosen=0; else chosen=$count; fi
-        for ((i = 0; i < count; i++)); do checked[i]=$((chosen > 0)); done ;;
+        # Check everything not skipped, or clear it all when nothing is left.
+        line=0
+        for ((i = 0; i < count; i++)); do [ "${checked[i]}" = 0 ] && line=1; done
+        for ((i = 0; i < count; i++)); do [ "${checked[i]}" = skip ] || checked[i]=$line; done ;;
+      s)
+        if [ "$cursor" -eq "$count" ]; then
+          :
+        elif [ "${checked[cursor]}" = skip ]; then
+          unskip_app "$(row_name)"; checked[cursor]=0
+        else
+          skip_app "$(row_name)"; checked[cursor]=skip
+        fi ;;
+      i) [ "$cursor" -lt "$count" ] && show_info ;;
       u) [ "$chosen" -gt 0 ] && go=yes ;;
       q | esc | eof) go=no ;;
       ctrl-c) exit 130 ;;
     esac
+    [ "$KEY" = ctrl-c ] && exit 130   # pressed while reading an app's details
+    chosen=0
+    for ((i = 0; i < count; i++)); do [ "${checked[i]}" = 1 ] && chosen=$((chosen + 1)); done
   done
   # Keep the list on screen; replace the button and key help with the steps.
   printf '\033[3A\r\033[J'
@@ -387,23 +661,77 @@ brewfile_entry() {
       if (name == want || w[n] == want) print }' "$BREWFILE"
 }
 
-# One step per checked app, so each gets its own ✓ or ✗ line.
+# Appends one line per app to the history that `apps history` shows.
+record() {
+  local rc=$1 result=ok; shift
+  [ "$rc" -eq 0 ] || result=failed
+  printf '%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M')" "$result" "$(IFS="$TAB"; echo "$*")" >>"$HISTORY"
+}
+
+# The checked system packages in one transaction: much faster than one by one,
+# and the package manager can order them.
+update_system() {
+  local names rc src name from to autos
+  names=()
+  while IFS="$TAB" read -r src name _; do
+    [ "$src" = "$SYSTEM" ] && names[${#names[@]}]=$name
+  done <"$WORK/picked"
+  [ "${#names[@]}" -gt 0 ] || return 0
+
+  case "$SYSTEM" in
+    apt)
+      # Keep edited config files, and remember which packages apt installed by
+      # itself: naming one would mark it as wanted and autoremove would keep it.
+      autos=$(apt-mark showauto "${names[@]}" 2>/dev/null)
+      step "Updating system packages (${#names[@]})" $SUDO env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l \
+        apt-get install -y --only-upgrade -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "${names[@]}"
+      rc=$?
+      # shellcheck disable=SC2086 # one word per package name
+      [ -n "$autos" ] && $SUDO apt-mark auto $autos >>"$LOG" 2>&1 ;;
+    dnf) step "Updating system packages (${#names[@]})" $SUDO dnf upgrade -y "${names[@]}"; rc=$? ;;
+    pacman) step "Updating system packages" $SUDO pacman -Syu --noconfirm; rc=$? ;;
+    zypper)
+      if whole_system; then
+        step "Updating system packages" $SUDO zypper --non-interactive dup
+      else
+        step "Updating system packages (${#names[@]})" $SUDO zypper --non-interactive update "${names[@]}"
+      fi
+      rc=$?
+      # 102 and 103 mean it worked but a restart is due.
+      ;;
+  esac
+  if whole_system; then cat "$WORK/system"; else cat "$WORK/picked"; fi |
+    while IFS="$TAB" read -r src name from to _; do
+      [ "$src" = "$SYSTEM" ] && record "$rc" "$src" "$name" "$from" "$to"
+    done
+}
+
+# One step for the system packages, then one per app, so each gets its own
+# ✓ or ✗ line.
 update_picked() {
-  local src name to id
-  while IFS="$TAB" read -r src name _ to id; do
+  local src name from to id rc
+  update_system
+  while IFS="$TAB" read -r src name from to id; do
+    [ "$src" = "$SYSTEM" ] && continue
     if [ "$to" = "not installed" ]; then
       brewfile_entry "$name" >"$WORK/Brewfile.one"
       step "Installing $name" brew bundle install --quiet --no-upgrade --file "$WORK/Brewfile.one"
+      record "$?" "$src" "$name" "$from" installed
       continue
     fi
     case "$src" in
       brew) step "Updating $name" brew upgrade --formula --yes "$name" ;;
       cask) step "Updating $name" brew upgrade --cask --greedy --yes "$name" ;;
-      appstore) step "Updating $name" sudo env MAS_NO_AUTO_INDEX=1 mas upgrade "$id" ;;
+      # MAS_NO_AUTO_INDEX stops mas printing a Spotlight warning per app.
+      appstore) step "Updating $name" $SUDO env MAS_NO_AUTO_INDEX=1 mas upgrade "$id" ;;
+      flatpak) step "Updating $name" flatpak update -y --noninteractive "$name" ;;
+      snap) step "Updating $name" $SUDO snap refresh "$name" ;;
       npm) step "Updating $name" npm update -g --loglevel=error "$name" ;;
       vscode) step "Updating VS Code extensions" env NODE_NO_WARNINGS=1 code --update-extensions ;;
       uv) step "Updating uv tools" uv tool upgrade --all ;;
     esac
+    rc=$?
+    record "$rc" "$src" "$name" "$from" "$to"
   done <"$WORK/picked"
 }
 
@@ -417,8 +745,8 @@ extra_rows() {
 # ---- update steps
 
 FAILED=''
-STEP_COUNT=0
 LOG=''
+HISTORY=$LOG_DIR/history.tsv
 
 start_log() {
   mkdir -p "$LOG_DIR"
@@ -443,7 +771,6 @@ step() {
     "$@" >"$out" 2>&1 </dev/null; rc=$?
   fi
   cat "$out" >>"$LOG"
-  STEP_COUNT=$((STEP_COUNT + 1))
   if [ "$rc" -eq 0 ]; then
     printf '  %s✓%s %s %s(%ss)%s\n' "$GREEN" "$RESET" "$label" "$DIM" "$((SECONDS - started))" "$RESET"
   else
@@ -451,53 +778,73 @@ step() {
     grep -v '^[[:space:]]*$' "$out" | tail -n 5 | sed "s/^/      $DIM/; s/\$/$RESET/"
     FAILED="$FAILED${FAILED:+, }$label"
   fi
+  return "$rc"
 }
-# $WORK/updates is written by show_todo.
-has_source() { grep -q "^$1$TAB" "$WORK/updates"; }
-has_missing() { grep -q "${TAB}not installed\$" "$WORK/todo"; }
 
-# The checklist flow. FAILED holds any failures afterwards.
-update_from_picker() {
+# The checklist flow: writes $WORK/picked, or returns 1 when the user quits.
+choose_from_list() {
   show_refresh_warning
   show_macos
-  { cat "$WORK/todo"; extra_rows; } >"$WORK/choices"
+  show_aur
+  show_skipped
   heading "${YELLOW}↑${RESET}${BOLD} Choose what to update"
-  pick_updates "$WORK/choices" || return 1
-  if awk -F'\t' '($1 == "cask" || $1 == "appstore") && $4 != "not installed" { found = 1 } END { exit !found }' "$WORK/picked"; then
-    get_password
-  fi
-  start_log
-  echo
-  update_picked
+  pick_updates "$WORK/choices"
+}
+
+# Without a terminal for the checklist: one yes/no question about everything.
+choose_all() {
+  local answer=''
+  show_todo
+  printf '\n  %sUpdate all of these? [y/N]%s ' "$BOLD" "$RESET"
+  read -r answer || answer=''
+  case "$answer" in
+    y | Y | yes | YES | Yes) cp "$WORK/choices" "$WORK/picked" ;;
+    *) return 1 ;;
+  esac
+}
+
+needs_password() {
+  [ -n "$SUDO" ] && awk -F'\t' '
+    $1 ~ /^(cask|appstore|apt|dnf|pacman|zypper|snap)$/ && $4 != "not installed" { found = 1 }
+    END { exit !found }' "$WORK/picked"
 }
 
 # Asks for the password once and keeps sudo's timestamp fresh while the steps run.
 SUDO_KEEPALIVE=''
 get_password() {
-  printf '\n  %s🔑 Some apps need your Mac password to update.%s\n' "$BOLD" "$RESET"
-  sudo -v -p "     Password: " || return 0
+  [ -z "$SUDO_KEEPALIVE" ] || return 0
+  printf '\n  %s🔑 %s%s\n' "$BOLD" "$1" "$RESET"
+  # Without the password, steps that need it fail at once instead of asking
+  # again behind the spinner.
+  sudo -v -p "     Password: " || { SUDO='sudo -n'; return 0; }
   # Its output is detached so a leftover `sleep` never holds the terminal or a pipe open.
   while true; do sudo -n -v; sleep 50; done >/dev/null 2>&1 &
   SUDO_KEEPALIVE=$!
 }
 
 cmd_update() {
-  local started
+  local started choose=choose_all
+  [ "$TTY" = yes ] && [ -t 0 ] && choose=choose_from_list
+  if [ "$choose" = choose_from_list ] && [ -n "$SUDO" ]; then
+    case "$SYSTEM" in apt | zypper) get_password "Checking for system updates needs your password." ;; esac
+  fi
   with_spinner "Checking for updates…" check_all
   # The index was refreshed above; skip brew's own auto-update per command.
   export HOMEBREW_NO_AUTO_UPDATE=1
+  if [ ! -s "$WORK/todo" ]; then show_todo; echo; return 0; fi
+  { cat "$WORK/todo"; extra_rows | drop_skipped; } >"$WORK/choices"
+  "$choose" || { printf '\n  Nothing changed.\n\n'; return 0; }
+
   started=$SECONDS
-  if [ "$TTY" = yes ] && [ -t 0 ] && [ -s "$WORK/todo" ]; then
-    update_from_picker || { printf '\n  Nothing changed.\n\n'; return 0; }
-  else
-    show_todo
-    if [ ! -s "$WORK/todo" ]; then echo; return 0; fi
-    update_everything || { printf '\n  Nothing changed.\n\n'; return 0; }
-  fi
-  step "Cleaning up old versions" brew cleanup
+  if needs_password; then get_password "Some apps need your password to update."; fi
+  start_log
+  echo
+  update_picked
+  have brew && step "Cleaning up old versions" brew cleanup
   auto_save
 
   echo
+  [ -f /var/run/reboot-required ] && printf '  %s⚠ Restart this computer to finish the update.%s\n' "$YELLOW" "$RESET"
   if [ -n "$FAILED" ]; then
     printf '  %s✗ Something failed: %s%s\n' "$RED" "$FAILED" "$RESET"
     printf '  %sFull details: %s%s\n\n' "$DIM" "$LOG" "$RESET"
@@ -506,29 +853,15 @@ cmd_update() {
   printf '  %s✓ All done in %ss.%s\n\n' "$GREEN" "$((SECONDS - started))" "$RESET"
 }
 
-# Without a terminal for the checklist: one yes/no question, then every source.
-update_everything() {
-  local answer=''
-  printf '\n  %sUpdate all of these? [y/N]%s ' "$BOLD" "$RESET"
-  read -r answer || answer=''
-  case "$answer" in
-    y | Y | yes | YES | Yes) ;;
-    *) return 1 ;;
-  esac
-
-  if has_source cask || has_source appstore; then get_password; fi
-  start_log
+# The newest 40 updates, newest last.
+cmd_history() {
+  if [ ! -s "$HISTORY" ]; then echo "  No updates recorded yet."; return 0; fi
   echo
-  # Already asked once above, so --yes skips brew's own second prompt.
-  # MAS_NO_AUTO_INDEX stops mas printing a Spotlight warning per app.
-  has_source brew && step "Updating Homebrew tools" brew upgrade --formula --yes
-  has_source cask && step "Updating Homebrew apps" brew upgrade --cask --greedy --yes
-  has_source appstore && step "Updating App Store apps" sudo env MAS_NO_AUTO_INDEX=1 mas upgrade
-  has_source npm && step "Updating npm packages" npm update -g --loglevel=error
-  has_missing && step "Installing what your Brewfile lists" brew bundle install --quiet --no-upgrade --file "$BREWFILE"
-  have code && step "Updating VS Code extensions" env NODE_NO_WARNINGS=1 code --update-extensions
-  if have uv && [ -n "$(uv tool list 2>/dev/null)" ]; then step "Updating uv tools" uv tool upgrade --all; fi
-  return 0
+  tail -n 40 "$HISTORY" | awk -F'\t' -v dim="$DIM" -v green="$GREEN" -v red="$RED" -v reset="$RESET" "$AWK_LABEL"'
+    { mark = $2 == "ok" ? green "✓" reset : red "✗" reset
+      change = $5 == "-" ? $6 : $5 " → " $6
+      printf "  %s%s%s %s %s  %s%s%s  %s\n", dim, $1, reset, mark, $4, dim, label($3), reset, change }'
+  echo
 }
 
 MANUAL_FILE="$DOTFILES/packages/manual-apps.txt"
@@ -584,17 +917,18 @@ cmd_save() {
 
 installed_formulae() {
   local leaves
+  have brew || return 0
   leaves=$(brew leaves 2>/dev/null | sed 's#.*/##' | tr '\n' ' ')
   [ -n "${leaves// /}" ] || return 0
   # shellcheck disable=SC2086 # one word per formula name
   brew list --versions $leaves 2>/dev/null | awk '{ print "brew\t" $1 "\t" $NF }'
 }
-installed_casks() { brew list --cask --versions 2>/dev/null | awk '{ print "cask\t" $1 "\t" $NF }'; }
+installed_casks() { have brew || return 0; brew list --cask --versions 2>/dev/null | awk '{ print "cask\t" $1 "\t" $NF }'; }
 installed_appstore() {
   have mas || return 0
   mas list 2>/dev/null | awk '{ line = $0; sub(/^ *[0-9]+ +/, "", line)
     name = line; sub(/ +\(.*$/, "", name); v = line; sub(/^.*\(/, "", v); sub(/\).*$/, "", v)
-    print "appstore\t" name "\t" v }'
+    print "appstore\t" name "\t" v "\t" $1 }'
 }
 installed_npm() {
   have npm || return 0
@@ -611,9 +945,36 @@ installed_uv() {
   have uv || return 0
   uv tool list 2>/dev/null | awk '!/^-/ && NF >= 2 { v = $2; sub(/^v/, "", v); print "uv\t" $1 "\t" v }'
 }
+# System packages someone asked for, without the dependencies they pulled in.
+installed_system() {
+  case "$SYSTEM" in
+    apt)
+      {
+        apt-mark showmanual | sed 's/^/want /'
+        dpkg-query -W -f 'have ${Package} ${Version}\n'
+      } 2>/dev/null | awk '
+        $1 == "want" { want[$2] = 1; next }
+        $2 in want { print "apt\t" $2 "\t" $3 }' ;;
+    dnf) dnf -q repoquery --userinstalled --qf '%{name}.%{arch} %{evr}\n' 2>/dev/null |
+      awk 'NF == 2 { print "dnf\t" $1 "\t" $2 }' ;;
+    pacman) pacman -Qe 2>/dev/null | awk '{ print "pacman\t" $1 "\t" $2 }' ;;
+    zypper) LC_ALL=C zypper -q --non-interactive packages --userinstalled 2>/dev/null |
+      awk -F' *[|] *' '$1 ~ /^i/ && NF >= 5 { print "zypper\t" $3 "\t" $4 }' ;;
+  esac
+}
+installed_flatpak() {
+  have flatpak || return 0
+  flatpak list --app --columns=application,version 2>/dev/null |
+    awk -F'\t' '$1 != "" { print "flatpak\t" $1 "\t" ($2 != "" ? $2 : "?") }'
+}
+installed_snap() {
+  have snap || return 0
+  snap list 2>/dev/null | awk 'NR > 1 { print "snap\t" $1 "\t" $2 }'
+}
 # Apps in APPS_DIR that came from neither a cask nor the App Store.
 installed_manual() {
   local casks app name version
+  [ "$OS" = Darwin ] || return 0
   # The JSON puts each app name on the line after `"app": [`.
   casks=$(brew info --cask --installed --json=v2 2>/dev/null |
     awk '/"app": *\[/ { getline; gsub(/^[ \t]*"|",?[ \t]*$/, ""); print }')
@@ -631,19 +992,321 @@ installed_manual() {
 
 list_all() {
   {
+    installed_system; installed_flatpak; installed_snap
     installed_formulae; installed_casks; installed_appstore
     installed_npm; installed_vscode; installed_uv; installed_manual
   } >"$WORK/installed" &
-  outdated_formulae >"$WORK/formulae" &
-  outdated_casks >"$WORK/casks" &
-  outdated_appstore >"$WORK/appstore" &
-  outdated_npm >"$WORK/npm" &
+  check_outdated
   wait
-  cat "$WORK/formulae" "$WORK/casks" "$WORK/appstore" "$WORK/npm" >"$WORK/todo"
+  cat "$WORK/system" "$WORK/flatpak" "$WORK/snap" "$WORK/formulae" "$WORK/casks" "$WORK/appstore" "$WORK/npm" >"$WORK/todo"
+}
+
+# ---- grid: `apps list` in a terminal
+
+# Joins installed and outdated into "source name version latest id" rows,
+# keeping those that contain FILTER.
+load_grid() {
+  local name version new
+  awk -F'\t' -v want="$filter" '
+    BEGIN { want = tolower(want) }
+    FILENAME == ARGV[1] { latest[$1 FS $2] = $4; next }
+    want == "" || index(tolower($2), want) {
+      key = $1 FS $2
+      print $1 "\t" $2 "\t" ($3 != "" ? $3 : "?") "\t" (key in latest ? latest[key] : "-") "\t" $4 }' \
+    "$WORK/todo" "$WORK/installed" >"$WORK/grid"
+  names=() versions=() latest=() count=0
+  while IFS="$TAB" read -r _ name version new _; do
+    names[count]=$name versions[count]=$version latest[count]=$new
+    count=$((count + 1))
+  done <"$WORK/grid"
+  total=$(wc -l <"$WORK/installed" | tr -d ' ')
+  outdated=$(wc -l <"$WORK/todo" | tr -d ' ')
+  [ "$cursor" -lt "$count" ] || cursor=$((count > 0 ? count - 1 : 0))
+}
+
+# Sets src, name, version, new and id to the app under the cursor.
+current_app() {
+  IFS="$TAB" read -r src name version new id < <(sed -n "$((cursor + 1))p" "$WORK/grid")
+}
+
+draw_grid() {
+  local row col i size height width cell mark color pointer
+  size=$(stty size); height=${size% *}; width=${size#* }
+  view=$((height - 5)); [ "$view" -lt 1 ] && view=1
+  columns=$((width / 40)); [ "$columns" -lt 1 ] && columns=1; [ "$columns" -gt 3 ] && columns=3
+  cell=$((width / columns))
+  row=$((cursor / columns))
+  [ "$row" -lt "$top" ] && top=$row
+  [ "$row" -ge $((top + view)) ] && top=$((row - view + 1))
+
+  printf '\033[H  %s%s apps installed%s' "$BOLD" "$total" "$RESET"
+  [ "$outdated" -gt 0 ] && printf ' · %s%s need an update%s' "$YELLOW" "$outdated" "$RESET"
+  [ -n "$filter" ] && printf ' · %s match "%s"' "$count" "$filter"
+  printf '\033[K\n\033[K\n'
+  for ((row = top; row < top + view; row++)); do
+    printf '\033[K'
+    for ((col = 0; col < columns; col++)); do
+      i=$((row * columns + col))
+      [ "$i" -lt "$count" ] || break
+      mark=' '; [ "${latest[i]}" != - ] && mark="${YELLOW}↑${RESET}"
+      color='' pointer=' '
+      [ "$i" -eq "$cursor" ] && color=$CYAN$BOLD pointer='❯'
+      # Cells start at fixed columns, so wide letters cannot shift the next one.
+      printf '\033[%dG%s%s%s %s%s%s\033[%dG %s%s%s' $((col * cell + 1)) \
+        "$color" "$pointer" "$RESET$mark" "$color" "${names[i]:0:cell - 17}" "$RESET" \
+        $((col * cell + cell - 13)) "$DIM" "${versions[i]:0:11}" "$RESET"
+    done
+    printf '\n'
+  done
+  printf '\033[K\n\033[K  '
+  if [ "$count" -gt 0 ]; then
+    local src name version new id
+    current_app
+    printf '%s%s%s  %s  %s%s%s' "$BOLD" "$name" "$RESET" "$version" "$DIM" "$(source_label "$src")" "$RESET"
+    [ "$new" != - ] && printf '  %s↑ %s available%s' "$YELLOW" "$new" "$RESET"
+  else
+    printf 'Nothing found.'
+  fi
+  printf '\n\033[K  %shjkl · ⏎ update · x uninstall · b go back · n install · i info · / find · q quit%s' "$DIM" "$RESET"
+}
+
+source_label() { awk -v s="$1" "$AWK_LABEL"' BEGIN { print label(s) }'; }
+
+full_screen() { raw_terminal; printf '\033[?1049h\033[2J'; FULL_SCREEN=yes; }
+
+# Asks QUESTION below the normal screen's output; only y or yes counts.
+confirm() {
+  local answer=''
+  printf '\n  %s%s [y/N]%s ' "$BOLD" "$1" "$RESET"
+  read -r answer || answer=''
+  case "$answer" in y | Y | yes | YES | Yes) return 0 ;; *) printf '  Nothing changed.\n'; return 1 ;; esac
+}
+
+# Gets ready to change the app in $WORK/picked.
+prepare() {
+  if needs_password; then get_password "This needs your password."; fi
+  [ -n "$LOG" ] || start_log
+  export HOMEBREW_NO_AUTO_UPDATE=1
+}
+
+update_app() {
+  if [ "$new" = - ]; then
+    printf '\n  %s has no update available.\n' "$name"
+    return 1
+  fi
+  if [ "$src" = "$SYSTEM" ] && whole_system; then
+    printf '\n  This system updates all its packages together. Use: apps update\n'
+    return 1
+  fi
+  confirm "Update $name from $version to $new?" || return 1
+  prepare
+  echo
+  update_picked
+}
+
+# Installed packages that need NAME, which uninstalling it would break.
+needed_by_others() {
+  case "$src" in
+    apt) [ "$(LC_ALL=C apt-get -s remove "$name" 2>/dev/null | grep -c '^Remv ')" -gt 1 ] ;;
+    dnf | zypper) ! rpm -e --test "$name" >/dev/null 2>&1 ;;
+    pacman) ! pacman -Rp "$name" >/dev/null 2>&1 ;;
+    brew) [ -n "$(brew uses --installed "$name" 2>/dev/null)" ] ;;
+    *) return 1 ;;
+  esac
+}
+
+uninstall_app() {
+  local rc
+  if needed_by_others; then
+    printf '\n  %s✗ Other installed packages need %s, so it stays.%s\n' "$RED" "$name" "$RESET"
+    return 1
+  fi
+  confirm "Uninstall $name ($(source_label "$src"))?" || return 1
+  prepare
+  echo
+  case "$src" in
+    brew) step "Uninstalling $name" brew uninstall --formula "$name" ;;
+    cask) step "Uninstalling $name" brew uninstall --cask "$name" ;;
+    appstore) step "Uninstalling $name" $SUDO mas uninstall "$id" ;;
+    npm) step "Uninstalling $name" npm uninstall -g "$name" ;;
+    vscode) step "Uninstalling $name" env NODE_NO_WARNINGS=1 code --uninstall-extension "$name" ;;
+    uv) step "Uninstalling $name" uv tool uninstall "$name" ;;
+    flatpak) step "Uninstalling $name" flatpak uninstall -y --noninteractive "$name" ;;
+    snap) step "Uninstalling $name" $SUDO snap remove "$name" ;;
+    apt) step "Uninstalling $name" $SUDO env DEBIAN_FRONTEND=noninteractive apt-get remove -y "$name" ;;
+    dnf) step "Uninstalling $name" $SUDO dnf remove -y "$name" ;;
+    pacman) step "Uninstalling $name" $SUDO pacman -R --noconfirm "$name" ;;
+    zypper) step "Uninstalling $name" $SUDO zypper --non-interactive remove "$name" ;;
+    manual) step "Moving $name to the Trash" mv -n "$APPS_DIR/$name.app" "$HOME/.Trash/" ;;
+  esac
+  rc=$?
+  record "$rc" "$src" "$name" "$version" removed
+  [ "$rc" -eq 0 ] && forget_app
+  return "$rc"
+}
+
+# Takes an uninstalled app out of the saved lists, or `apps update` would
+# offer to install it again.
+forget_app() {
+  [ "$OS" = Darwin ] || return 0
+  if [ -f "$BREWFILE" ]; then
+    # A comment right above the entry is its description, so it goes too.
+    awk -v kind="$([ "$src" = appstore ] && echo mas || echo "$src")" -v want="$name" '
+      function flush() { if (held != "") print held; held = "" }
+      /^#/ { flush(); held = $0; next }
+      $1 == kind && match($0, /"[^"]*"/) {
+        n = substr($0, RSTART + 1, RLENGTH - 2); if (kind == "brew" || kind == "cask") sub(/^.*\//, "", n)
+        if (n == want) { held = ""; next } }
+      { flush(); print }
+      END { flush() }' "$BREWFILE" >"$WORK/Brewfile.new" && cat "$WORK/Brewfile.new" >"$BREWFILE"
+  fi
+  if [ "$src" = manual ] && [ -f "$MANUAL_FILE" ]; then
+    awk -F'\t' -v want="$name" '$1 != want' "$MANUAL_FILE" >"$WORK/manual.new" && cat "$WORK/manual.new" >"$MANUAL_FILE"
+  fi
+  printf '  %s✓%s Removed it from your saved app list\n' "$GREEN" "$RESET"
+}
+
+# The version before the installed one, or nothing when the source has none.
+previous_version() {
+  case "$src" in
+    # Oldest first; pre-releases such as 1.0.0-beta are passed over.
+    npm) npm view "$name" versions --json 2>/dev/null | tr -d '", ' |
+      awk -v cur="$version" '$0 == cur { print last; exit } /^[0-9.]+$/ { last = $0 }' ;;
+    # "curl | 8.5.0-2ubuntu10.6 | http://... Packages", newest first.
+    apt) apt-cache madison "$name" 2>/dev/null |
+      awk -F' *[|] *' -v cur="$version" 'found && $2 != cur { print $2; exit } $2 == cur { found = 1 }' ;;
+    dnf) dnf -q repoquery --qf '%{evr}\n' "$name" 2>/dev/null | sed 's/^0://' | grep . | sort -uV |
+      awk -v cur="$version" '$0 == cur { print last; exit } { last = $0 }' ;;
+    snap) snap list --all "$name" 2>/dev/null | awk '/disabled/ { v = $2 } END { print v }' ;;
+  esac
+}
+
+go_back() {
+  local old rc
+  printf '\n  %sLooking for an older version…%s\n' "$DIM" "$RESET"
+  old=$(previous_version)
+  if [ -z "$old" ]; then
+    printf '  %s has no older version of %s to go back to.\n' "$(source_label "$src")" "$name"
+    return 1
+  fi
+  confirm "Go back from $name $version to $old?" || return 1
+  prepare
+  echo
+  case "$src" in
+    npm) step "Going back to $name $old" npm install -g --loglevel=error "$name@$old" ;;
+    apt) step "Going back to $name $old" $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades "$name=$old" ;;
+    dnf) step "Going back to $name $old" $SUDO dnf downgrade -y "${name%.*}-$old" ;;
+    snap) step "Going back to $name $old" $SUDO snap revert "$name" ;;
+  esac
+  rc=$?
+  record "$rc" "$src" "$name" "$version" "$old"
+  [ "$rc" -eq 0 ] && printf '  To stay on it, run: apps skip %s\n' "$name"
+  return "$rc"
+}
+
+# Installs from Homebrew on macOS and the system's packages on Linux;
+# "npm:NAME" (or flatpak:, snap:, brew:) picks another source.
+install_app() {
+  local answer='' src name rc
+  src=${SYSTEM:-brew}
+  printf '\n  %sInstall which app?%s %s(from %s; npm:NAME for npm)%s ' "$BOLD" "$RESET" "$DIM" "$(source_label "$src")" "$RESET"
+  read -r answer || answer=''
+  name=$answer
+  case "$answer" in
+    npm:* | flatpak:* | snap:* | brew:*) src=${answer%%:*}; name=${answer#*:} ;;
+  esac
+  case "$name" in
+    '' | -* | *[[:space:]]*) printf '  Nothing changed.\n'; return 1 ;;
+  esac
+  printf '%s\t%s\t-\tinstalled\n' "$src" "$name" >"$WORK/picked"
+  prepare
+  echo
+  case "$src" in
+    brew) step "Installing $name" brew install "$name" ;;
+    npm) step "Installing $name" npm install -g --loglevel=error "$name" ;;
+    flatpak) step "Installing $name" flatpak install -y --noninteractive "$name" ;;
+    snap) step "Installing $name" $SUDO snap install "$name" ;;
+    apt) step "Installing $name" $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y "$name" ;;
+    dnf) step "Installing $name" $SUDO dnf install -y "$name" ;;
+    # -Syu: Arch does not support installing against an outdated system.
+    pacman) step "Installing $name" $SUDO pacman -Syu --noconfirm "$name" ;;
+    zypper) step "Installing $name" $SUDO zypper --non-interactive install "$name" ;;
+  esac
+  rc=$?
+  record "$rc" "$src" "$name" - installed
+  [ "$rc" -eq 0 ] && auto_save
+  return "$rc"
+}
+
+# Leaves the grid, runs ACTION on the current app on the normal screen, and
+# comes back with a fresh list when it changed something.
+act() {
+  local src='' name='' version='' new='' id=''
+  if [ "$count" -gt 0 ]; then
+    current_app
+    printf '%s\t%s\t%s\t%s\t%s\n' "$src" "$name" "$version" "$new" "$id" >"$WORK/picked"
+  elif [ "$1" != install_app ]; then
+    return 0
+  fi
+  restore_terminal
+  if "$1"; then with_spinner "Refreshing the list…" list_all; fi
+  printf '\n  %spress any key to go back to the list%s\n' "$DIM" "$RESET"
+  full_screen_after_key
+  load_grid
+}
+full_screen_after_key() { raw_terminal; read_key; restore_terminal; full_screen; }
+
+grid_info() {
+  local src name version new id
+  current_app
+  printf '\033[H\033[J  %sLooking up %s…%s' "$DIM" "$name" "$RESET"
+  describe "$src" "$name" "$id" >"$WORK/info" 2>&1 </dev/null
+  printf '\033[H\033[J'
+  expand "$WORK/info" | head -n "$view" | sed 's/^/  /'
+  printf '\n  %sany key to go back%s' "$DIM" "$RESET"
+  read_key
+}
+
+browse() {
+  local filter='' cursor=0 top=0 view=1 columns=1 count=0 total=0 outdated=0 KEY='' next names versions latest
+  load_grid
+  full_screen
+  while true; do
+    draw_grid
+    read_key
+    next=$cursor
+    case "$KEY" in
+      h | left) next=$((cursor - 1)) ;;
+      l | right) next=$((cursor + 1)) ;;
+      j | down) next=$((cursor + columns)) ;;
+      k | up) next=$((cursor - columns)) ;;
+      g) next=0 ;;
+      G) next=$((count - 1)) ;;
+      enter | u) act update_app; continue ;;
+      x) act uninstall_app; continue ;;
+      b) act go_back; continue ;;
+      n) act install_app; continue ;;
+      i) [ "$count" -gt 0 ] && grid_info ;;
+      /)
+        printf '\r\033[K  Find: \033[?25h'
+        stty "$STTY_SAVED"
+        read -r filter || filter=''
+        stty -echo -icanon -isig
+        printf '\033[?25l\033[2J'
+        cursor=0 top=0
+        load_grid
+        continue ;;
+      q | esc | eof) break ;;
+    esac
+    [ "$KEY" = ctrl-c ] && exit 130
+    [ "$next" -ge 0 ] && [ "$next" -lt "$count" ] && cursor=$next
+  done
+  restore_terminal
 }
 
 cmd_list() {
   with_spinner "Looking at everything installed…" list_all
+  if [ "$TTY" = yes ] && [ -t 0 ]; then browse; return 0; fi
 
   # One section per source, in install order, names and versions aligned.
   awk -F'\t' -v bold="$BOLD" -v dim="$DIM" -v green="$GREEN" -v yellow="$YELLOW" -v reset="$RESET" "$AWK_LABEL"'
@@ -657,13 +1320,14 @@ cmd_list() {
         s = order[g]
         note = s == "manual" ? dim " — these update themselves" reset : s == "vscode" || s == "uv" ? dim " — updated by apps update" reset : ""
         title = s == "brew" ? "Homebrew tools" : s == "cask" ? "Homebrew apps" : s == "appstore" ? "App Store apps" : \
-                s == "npm" ? "npm packages" : s == "vscode" ? "VS Code extensions" : s == "uv" ? "uv tools" : label(s)
+                s == "npm" ? "npm packages" : s == "vscode" ? "VS Code extensions" : s == "uv" ? "uv tools" : \
+                s ~ /^(apt|dnf|pacman|zypper)$/ ? "System packages (" s ")" : label(s)
         printf "\n  %s%s (%d)%s%s\n", bold, title, count[s], reset, note
         for (i = 1; i <= rows; i++) {
           if (src[i] != s) continue
           key = s FS name[i]
           if (key in latest) state = yellow "↑ " latest[key] " available" reset
-          else if (s == "brew" || s == "cask" || s == "appstore" || s == "npm") state = green "✓" reset
+          else if (s != "vscode" && s != "uv" && s != "manual") state = green "✓" reset
           else state = ""
           printf "     %-" w "s  %s%-" v "s%s  %s\n", name[i], dim, ver[i], reset, state
         }
@@ -685,14 +1349,19 @@ main() {
   local cmd=${1:-help}
   case "$cmd" in
     help | -h | --help) usage; return 0 ;;
-    list | all | status | update | install | save) ;;
+    list | all | status | update | history | skip | unskip) ;;
+    install | save)
+      if [ "$OS" != Darwin ]; then
+        echo "apps: $cmd is for macOS. On Linux run ~/dotfiles/install_linux.sh to install your packages." >&2
+        return 1
+      fi ;;
     *) printf '%sapps: unknown command "%s"%s\n\n' "$RED" "$cmd" "$RESET" >&2; usage >&2; return 1 ;;
   esac
-  if [ "$(uname -s)" != Darwin ]; then
-    echo "apps: macOS only for now" >&2
-    return 1
-  fi
-  if ! have brew; then
+  case "$OS" in
+    Darwin | Linux) ;;
+    *) echo "apps: works on macOS and Linux only" >&2; return 1 ;;
+  esac
+  if [ "$OS" = Darwin ] && ! have brew; then
     echo "apps: Homebrew is not installed (https://brew.sh)" >&2
     return 1
   fi
@@ -704,6 +1373,9 @@ main() {
     list | all) cmd_list ;;
     status) cmd_status ;;
     update) cmd_update ;;
+    history) cmd_history ;;
+    skip) cmd_skip "${2:-}" ;;
+    unskip) cmd_unskip "${2:-}" ;;
     install) cmd_install ;;
     save) cmd_save ;;
   esac

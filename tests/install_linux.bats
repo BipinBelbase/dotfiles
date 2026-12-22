@@ -41,6 +41,7 @@ linux_links() {
 .zshrc|stow/linux-zsh/.zshrc
 .p10k.zsh|stow/zsh/.p10k.zsh
 .tmux.conf|stow/linux-tmux/.tmux.conf
+.local/bin/apps|stow/zsh/.local/bin/apps
 .local/bin/tmux-sessionizer|stow/linux-tmux/.local/bin/tmux-sessionizer
 .local/bin/dotfiles-copy|stow/linux-tmux/.local/bin/dotfiles-copy
 .local/bin/dotfiles-open|stow/linux-tmux/.local/bin/dotfiles-open

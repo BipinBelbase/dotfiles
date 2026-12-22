@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
-# The `apps` command: list, status, update and install across Homebrew,
-# the App Store, npm and VS Code, with every tool stubbed.
+# The `apps` command on macOS and Linux, with every tool stubbed.
 
 setup() {
   load helpers/common
@@ -23,7 +22,7 @@ stub_outdated() {
   stub brew 'case "$*" in
     "outdated --formula --verbose") echo "curl (8.23.0) < 8.24.0" ;;
     "outdated --cask --greedy --verbose") echo "visual-studio-code (1.148.0) != 1.151.0" ;;
-    "upgrade --cask --greedy --yes") if [ "${CASK_FAIL:-0}" = 1 ]; then echo "Error: password refused"; exit 1; fi ;;
+    "upgrade --cask --greedy --yes visual-studio-code") if [ "${CASK_FAIL:-0}" = 1 ]; then echo "Error: password refused"; exit 1; fi ;;
   esac'
   stub mas 'case "$1" in outdated) echo "1575542220  Pets Therapy  (4.4.0 -> 4.5.0)" ;; esac'
   stub npm 'case "$*" in
@@ -59,11 +58,15 @@ stub_current() {
   assert_output_contains "Usage: apps"
 }
 
-@test "on Linux it says macOS only and exits 1" {
-  stub_uname Linux x86_64
+@test "other systems are refused, and install and save are macOS only" {
+  stub_uname FreeBSD amd64
   run_apps status
   assert_status 1
-  assert_output_contains "macOS only for now"
+  assert_output_contains "macOS and Linux only"
+  stub_uname Linux x86_64
+  run_apps install
+  assert_status 1
+  assert_output_contains "install_linux.sh"
 }
 
 @test "status shows every outdated source and changes nothing" {
@@ -123,10 +126,10 @@ stub_current() {
   run_apps update <<<"y"
   assert_status 0
   grep -Fx "brew update --quiet" "$CALLS"
-  grep -Fx "brew upgrade --formula --yes" "$CALLS"
-  grep -Fx "brew upgrade --cask --greedy --yes" "$CALLS"
-  grep -Fx "sudo env MAS_NO_AUTO_INDEX=1 mas upgrade" "$CALLS"
-  grep -Fx "npm update -g --loglevel=error" "$CALLS"
+  grep -Fx "brew upgrade --formula --yes curl" "$CALLS"
+  grep -Fx "brew upgrade --cask --greedy --yes visual-studio-code" "$CALLS"
+  grep -Fx "sudo env MAS_NO_AUTO_INDEX=1 mas upgrade 1575542220" "$CALLS"
+  grep -Fx "npm update -g --loglevel=error typescript" "$CALLS"
   grep -Fx "code --update-extensions" "$CALLS"
   grep -Fx "brew cleanup" "$CALLS"
 }
@@ -136,19 +139,20 @@ stub_current() {
   stub brew 'case "$1" in bundle) if [ "$2" = check ]; then echo "→ Formula wget needs to be installed or updated."; exit 1; fi ;; esac'
   run_apps update <<<"yes"
   assert_status 0
-  grep -Fx "brew bundle install --quiet --no-upgrade --file $HOME/dotfiles/packages/Brewfile" "$CALLS"
+  assert_output_contains "Installing wget"
+  grep -E "^brew bundle install --quiet --no-upgrade --file .*/Brewfile.one$" "$CALLS"
 }
 
 @test "a failed step still runs the rest and the exit code reports it" {
   CASK_FAIL=1 stub_outdated
   run env -i HOME="$HOME" CALLS="$CALLS" CASK_FAIL=1 PATH="$STUB_BIN:$BASE_PATH" "$APPS" update <<<"y"
   assert_status 1
-  assert_output_contains "Updating Homebrew apps failed"
+  assert_output_contains "Updating visual-studio-code failed"
   # The tool's own error and where the full log is.
   assert_output_contains "Error: password refused"
   assert_output_contains "$HOME/.local/state/apps/update-"
   grep -q "Error: password refused" "$HOME"/.local/state/apps/update-*.log
-  grep -Fx "npm update -g --loglevel=error" "$CALLS"
+  grep -Fx "npm update -g --loglevel=error typescript" "$CALLS"
   grep -Fx "brew cleanup" "$CALLS"
 }
 
@@ -280,16 +284,26 @@ stub_current() {
 }
 
 # Runs `apps update` in a real terminal and types KEYS once the list shows.
-# Each argument is sent on its own, in expect's notation (\r is Enter).
-run_picker() {
+# Each argument is sent on its own, in expect's notation (\r is Enter);
+# "wait:TEXT" waits until TEXT shows instead.
+run_picker() { run_terminal update "q quit" "$@"; }
+
+# run_terminal COMMAND WAIT-FOR KEYS...
+run_terminal() {
+  local cmd=$1 ready=$2; shift 2
   command -v expect >/dev/null || skip "expect is not installed"
   local key script='set timeout 20; set stty_init "rows 24 columns 80"
-    spawn -noecho env -i HOME=$env(HOME) CALLS=$env(CALLS) TERM=xterm LANG=en_US.UTF-8 PATH=$env(PICKER_PATH) $env(APPS) update
-    expect "q quit"'
-  for key in "$@"; do script="$script; send \"$key\"; after 150"; done
+    spawn -noecho env -i HOME=$env(HOME) CALLS=$env(CALLS) APPS_DIR=$env(HOME)/Applications TERM=xterm LANG=en_US.UTF-8 PATH=$env(PICKER_PATH) $env(APPS) $env(APPS_CMD)
+    expect $env(READY)'
+  for key in "$@"; do
+    case "$key" in
+      wait:*) script="$script; expect \"${key#wait:}\"" ;;
+      *) script="$script; send \"$key\"; after 150" ;;
+    esac
+  done
   # A picker that never exits fails the test instead of hanging the suite.
   script="$script; expect eof {} timeout { exec kill -9 [exp_pid]; exit 124 }; exit [lindex [wait] 3]"
-  export APPS PICKER_PATH="$STUB_BIN:$BASE_PATH"
+  export APPS APPS_CMD=$cmd READY=$ready PICKER_PATH="$STUB_BIN:$BASE_PATH"
   run expect -c "$script"
 }
 
@@ -351,4 +365,175 @@ run_picker() {
   grep -Fx 'entry: brew "wget"' "$CALLS"
   run grep -F 'entry: brew "curl"' "$CALLS"
   [ "$status" -ne 0 ]
+}
+
+@test "picker s skips an app for good and unskip brings it back" {
+  stub_outdated
+  run_picker s q
+  assert_status 0
+  run_apps update <<<"y"
+  assert_output_contains "Skipped: curl"
+  run grep -E '^brew upgrade --formula' "$CALLS"
+  [ "$status" -ne 0 ]
+  run_apps unskip curl
+  assert_status 0
+  run_apps update <<<"y"
+  grep -Fx "brew upgrade --formula --yes curl" "$CALLS"
+  run_apps unskip curl
+  assert_status 1
+}
+
+@test "picker a leaves skipped apps alone, and i shows details" {
+  stub_outdated
+  run_picker s a i x u
+  assert_status 0
+  grep -Fx "brew info --formula curl" "$CALLS"
+  grep -Fx "npm update -g --loglevel=error typescript" "$CALLS"
+  run grep -E '^brew upgrade --formula' "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "history shows what worked and what failed" {
+  stub_outdated
+  run_apps history
+  assert_output_contains "No updates recorded yet"
+  run env -i HOME="$HOME" CALLS="$CALLS" CASK_FAIL=1 PATH="$STUB_BIN:$BASE_PATH" "$APPS" update <<<"y"
+  run_apps history
+  assert_status 0
+  assert_output_contains "✓ curl  Homebrew  8.23.0 → 8.24.0"
+  assert_output_contains "✗ visual-studio-code"
+}
+
+# ---- apps list in a terminal
+
+stub_installed() {
+  stub brew 'case "$*" in
+    leaves) printf "%s\n" curl wget ;;
+    "list --versions curl wget") printf "%s\n" "curl 8.23.0" "wget 1.25" ;;
+    "outdated --formula --verbose") echo "curl (8.23.0) < 8.24.0" ;;
+  esac'
+  stub mas 'case "$1" in list) echo " 409183694  Keynote  (14.5)" ;; esac'
+  stub npm 'case "$*" in
+    "ls -g --depth=0 --parseable --long") echo "/x/typescript:typescript@7.1.2:undefined" ;;
+    "view typescript versions --json") printf "%s\n" "[" "\"7.0.2\"," "\"7.1.0-beta\"," "\"7.1.2\"," "\"7.2.0\"" "]" ;;
+  esac'
+}
+
+@test "list grid updates the app under the cursor after a yes" {
+  stub_installed
+  run_terminal list "q quit" '\r' 'y\r' 'wait:any key' x 'wait:q quit' q
+  assert_status 0
+  assert_output_contains "Update curl from 8.23.0 to 8.24.0?"
+  grep -Fx "brew upgrade --formula --yes curl" "$CALLS"
+}
+
+@test "list grid uninstalls with x, and forgets the app in the Brewfile" {
+  stub_installed
+  printf '%s\n' '# Transfer tool' 'brew "curl"' '# Downloader' 'brew "wget"' >"$HOME/dotfiles/packages/Brewfile"
+  run_terminal list "q quit" l x 'y\r' 'wait:any key' x 'wait:q quit' q
+  assert_status 0
+  grep -Fx "brew uninstall --formula wget" "$CALLS"
+  run cat "$HOME/dotfiles/packages/Brewfile"
+  [ "$output" = '# Transfer tool
+brew "curl"' ]
+}
+
+@test "list grid uninstalls nothing on no, or when others need it" {
+  stub_installed
+  run_terminal list "q quit" x 'n\r' x q
+  assert_status 0
+  stub brew 'case "$*" in
+    leaves) echo curl ;; "list --versions curl") echo "curl 8.23.0" ;;
+    "uses --installed curl") echo git ;;
+  esac'
+  run_terminal list "q quit" x x q
+  assert_output_contains "Other installed packages need curl"
+  run grep -E 'uninstall' "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "list grid finds with / and goes back a version with b" {
+  stub_installed
+  run_terminal list "q quit" / 'types\r' b 'y\r' 'wait:any key' x 'wait:q quit' q
+  assert_status 0
+  grep -Fx "npm install -g --loglevel=error typescript@7.0.2" "$CALLS"
+}
+
+@test "list grid says so when a source keeps no older version" {
+  stub_installed
+  run_terminal list "q quit" b x q
+  assert_status 0
+  assert_output_contains "Homebrew has no older version of curl"
+}
+
+@test "list grid installs with n" {
+  stub_installed
+  run_terminal list "q quit" n 'jq\r' 'wait:any key' x 'wait:q quit' \
+    n 'npm:prettier\r' 'wait:any key' x 'wait:q quit' n '--force\r' 'wait:any key' x 'wait:q quit' q
+  assert_status 0
+  grep -Fx "brew install jq" "$CALLS"
+  grep -Fx "npm install -g --loglevel=error prettier" "$CALLS"
+  run grep -Fx "brew install --force" "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+# ---- Linux
+
+stub_apt() {
+  stub_uname Linux x86_64
+  stub apt-get
+  stub apt 'printf "%s\n" "Listing..." \
+    "curl/noble-updates 8.5.0-2 amd64 [upgradable from: 8.5.0-1]" \
+    "libc6/noble-updates 2.40 i386 [upgradable from: 2.39]" \
+    "held/noble-updates 2 amd64 [upgradable from: 1]"'
+  stub apt-mark 'case "$1" in showhold) echo held ;; showauto) echo libc6:i386 ;; esac'
+  stub dpkg 'echo amd64'
+}
+
+@test "Linux with apt updates the system packages in one step, holds left out" {
+  stub_apt
+  run_apps update <<<"y"
+  assert_status 0
+  assert_output_contains "8.5.0-1 → 8.5.0-2"
+  assert_output_contains "Updating system packages (2)"
+  refute_output_contains "held"
+  grep -E '^apt-get install -y --only-upgrade .* curl libc6:i386$' "$CALLS"
+  grep -Fx "apt-mark auto libc6:i386" "$CALLS"
+}
+
+@test "Linux status never prompts for a password" {
+  stub_apt
+  stub sudo 'case "$1" in -n) exit 1 ;; *) echo PROMPTED ;; esac'
+  run_apps status
+  assert_status 0
+  refute_output_contains "PROMPTED"
+  assert_output_contains "Could not refresh the apt package list"
+  assert_output_contains "curl"
+}
+
+@test "Arch updates the whole system, and AUR updates are only shown" {
+  stub_uname Linux x86_64
+  # Hide this machine's own package managers, if it is Linux.
+  BASE_PATH=$SANDBOX/tools
+  mkdir "$BASE_PATH"
+  for tool in $(command ls /bin /usr/bin | grep -vE '^(apt|dnf|zypper|brew|snap|flatpak|npm)' ); do
+    [ -e "$BASE_PATH/$tool" ] || ln -s "$(PATH=/bin:/usr/bin command -v "$tool" || echo /bin/true)" "$BASE_PATH/$tool" 2>/dev/null || true
+  done
+  stub pacman
+  stub checkupdates 'printf "%s\n" "linux 6.1-1 -> 6.2-1" "bash 5.1-1 -> 5.2-1" "kept 1-1 -> 2-1 [ignored]"'
+  stub paru 'echo "tool-bin 1-1 -> 2-1"'
+  run_apps update <<<"y"
+  assert_status 0
+  assert_output_contains "2 to update, all together"
+  assert_output_contains "tool-bin"
+  grep -Fx "pacman -Syu --noconfirm" "$CALLS"
+  run grep -E '^paru -S' "$CALLS"
+  [ "$status" -ne 0 ]
+  run_apps history
+  assert_output_contains "linux"
+  # A check that fails must not pass for "up to date".
+  stub checkupdates 'exit 1'
+  run_apps status
+  assert_output_contains "Could not refresh the pacman package list"
+  refute_output_contains "Everything is up to date"
 }

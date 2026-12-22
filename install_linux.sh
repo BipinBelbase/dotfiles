@@ -340,7 +340,8 @@ managed_links() {
     "$repo_root/stow/fedora-bash/.bashrc" "$HOME/.bashrc" \
     "$repo_root/stow/linux-zsh/.zshrc" "$HOME/.zshrc" \
     "$repo_root/stow/zsh/.p10k.zsh" "$HOME/.p10k.zsh" \
-    "$repo_root/stow/linux-tmux/.tmux.conf" "$HOME/.tmux.conf"
+    "$repo_root/stow/linux-tmux/.tmux.conf" "$HOME/.tmux.conf" \
+    "$repo_root/stow/zsh/.local/bin/apps" "$HOME/.local/bin/apps"
   for name in tmux-sessionizer dotfiles-copy dotfiles-open open; do
     printf '%s|%s\n' "$repo_root/stow/linux-tmux/.local/bin/$name" "$HOME/.local/bin/$name"
   done

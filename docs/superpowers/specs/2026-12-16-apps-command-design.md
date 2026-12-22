@@ -36,10 +36,31 @@ A source whose tool isn't installed is skipped.
 ## Goals, non-goals and anti-goals
 
 - **Goals:** one command, one prompt, nothing missed, readable output.
-- **Non-goals for now:** Linux, which prints "macOS only for now" and exits 1.
-  Also no `--yes` flag.
+- **Non-goals for now:** a `--yes` flag.
 - **Anti-goals:** never upgrade without the yes, never install macOS updates,
   and never touch the Brewfile's contents during an update.
+
+## Added 2026-12-22: Linux, browsing, skip and history
+
+- **Linux:** apt, dnf, pacman or zypper, plus Flatpak, Snap and Homebrew.
+  Chosen system packages update in one transaction. Arch and openSUSE
+  Tumbleweed do not support partial updates, so there they are one row. AUR
+  updates are only shown, because their build scripts should be read first.
+  `install` and `save` stay macOS only; Linux uses `install_linux.sh`.
+- **`apps list`** in a terminal is a grid: `hjkl` or arrows move, `/` finds,
+  Enter updates, `x` uninstalls, `b` goes back a version, `n` installs, `i`
+  shows details. Every change asks first. Piped, it prints the plain list.
+- **Uninstall** refuses when other installed packages need the app, and also
+  removes the app from `packages/`, or `apps update` would reinstall it.
+- **Go back** works for npm, apt, dnf and Snap. Homebrew and the App Store
+  keep no older versions.
+- **`apps skip` / `unskip`** hide an app from updates
+  (`~/.config/apps/skip`); `s` does the same in the checklist.
+- **`apps history`** reads `~/.local/state/apps/history.tsv`.
+- A failed check is reported, never shown as "up to date".
+
+Ideas came from Topgrade (many sources, one command), UniGetUI (skipped
+updates, details beside the list) and Nala (history, a clear summary).
 
 ## Approaches
 
