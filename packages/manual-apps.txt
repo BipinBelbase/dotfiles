@@ -15,3 +15,4 @@ Raycast	2.17.1.0
 Spaceman	1.24.3
 Spotify	1.3.13.2972
 VMware Fusion	25.0.0
+Claude Duet	1.261220
