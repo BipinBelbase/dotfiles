@@ -278,3 +278,77 @@ stub_current() {
   assert_output_contains "8.24.0"
   assert_output_contains "Everything is up to date."
 }
+
+# Runs `apps update` in a real terminal and types KEYS once the list shows.
+# Each argument is sent on its own, in expect's notation (\r is Enter).
+run_picker() {
+  command -v expect >/dev/null || skip "expect is not installed"
+  local key script='set timeout 20; set stty_init "rows 24 columns 80"
+    spawn -noecho env -i HOME=$env(HOME) CALLS=$env(CALLS) TERM=xterm LANG=en_US.UTF-8 PATH=$env(PICKER_PATH) $env(APPS) update
+    expect "q quit"'
+  for key in "$@"; do script="$script; send \"$key\"; after 150"; done
+  # A picker that never exits fails the test instead of hanging the suite.
+  script="$script; expect eof {} timeout { exec kill -9 [exp_pid]; exit 124 }; exit [lindex [wait] 3]"
+  export APPS PICKER_PATH="$STUB_BIN:$BASE_PATH"
+  run expect -c "$script"
+}
+
+@test "picker updates only the checked app" {
+  stub_outdated
+  run_picker '\r' u
+  assert_status 0
+  assert_output_contains "Updating curl"
+  assert_output_contains "All done"
+  grep -Fx "brew upgrade --formula --yes curl" "$CALLS"
+  run grep -E '^(brew upgrade --cask|sudo|npm update|code --update)' "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "picker moves with j, k and the arrows, and Enter on the button updates" {
+  stub_outdated
+  # Down to typescript, one too far, back up; check it; down to the button.
+  run_picker j '\033\[B' j j k '\r' j j '\r'
+  assert_status 0
+  grep -Fx "npm update -g --loglevel=error typescript" "$CALLS"
+  run grep -E '^(brew upgrade|sudo|code --update)' "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "picker a selects everything, one step per app" {
+  stub_outdated
+  run_picker a u
+  assert_status 0
+  grep -Fx "brew upgrade --formula --yes curl" "$CALLS"
+  grep -Fx "brew upgrade --cask --greedy --yes visual-studio-code" "$CALLS"
+  grep -Fx "sudo env MAS_NO_AUTO_INDEX=1 mas upgrade 1575542220" "$CALLS"
+  grep -Fx "npm update -g --loglevel=error typescript" "$CALLS"
+  grep -Fx "code --update-extensions" "$CALLS"
+}
+
+@test "picker changes nothing on q, Ctrl-C, or update with nothing checked" {
+  stub_outdated
+  run_picker u q
+  assert_status 0
+  assert_output_contains "Nothing changed."
+  run_picker '\r' '\003'
+  assert_status 130
+  # The cursor is switched back on.
+  assert_output_contains $'\033[?25h'
+  run grep -E '^(brew upgrade|brew cleanup|sudo|npm update|code --update)' "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "picker installs one missing Brewfile entry" {
+  stub_current
+  printf '%s\n' 'tap "a/tap"' 'brew "curl"' 'brew "wget"' >"$HOME/dotfiles/packages/Brewfile"
+  stub brew 'case "$1 $2" in
+    "bundle check") echo "→ Formula wget needs to be installed."; exit 1 ;;
+    "bundle install") sed "s/^/entry: /" "$6" >>"$CALLS" ;;
+  esac'
+  run_picker '\r' u
+  assert_status 0
+  grep -Fx 'entry: tap "a/tap"' "$CALLS"
+  grep -Fx 'entry: brew "wget"' "$CALLS"
+  run grep -F 'entry: brew "curl"' "$CALLS"
+  [ "$status" -ne 0 ]
+}

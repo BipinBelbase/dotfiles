@@ -15,7 +15,7 @@ updates everything after one yes/no question.
 | `apps` / `apps help` | Short help. |
 | `apps list` (`apps all`) | Every installed app grouped by source, with version and `current` / `update -> X`. |
 | `apps status` | Refresh the brew index, then per-source counts, what needs updating, what in `packages/Brewfile` is missing, and macOS updates. Changes nothing. |
-| `apps update` | Refresh, show everything that needs updating or installing, ask `Update all of these? [y/N]`, then upgrade every source, install what's missing from the Brewfile, and clean up. |
+| `apps update` | Refresh, show everything that needs updating or installing, let the user check items in a list (`j`/`k` or arrows, Enter to check, `a` all, `u` update, `q` quit), then update or install each checked item and clean up. Without a terminal it asks `Update all of these? [y/N]` instead. |
 | `apps install` | Install only what `packages/Brewfile` lists but the Mac lacks. (`npm-global.txt` is left out: it still lists `@anthropic-ai/claude-code`, which is now a cask.) |
 
 ## Sources
@@ -37,7 +37,7 @@ A source whose tool isn't installed is skipped.
 
 - **Goals:** one command, one prompt, nothing missed, readable output.
 - **Non-goals for now:** Linux, which prints "macOS only for now" and exits 1.
-  Also no per-package pick list and no `--yes` flag.
+  Also no `--yes` flag.
 - **Anti-goals:** never upgrade without the yes, never install macOS updates,
   and never touch the Brewfile's contents during an update.
 

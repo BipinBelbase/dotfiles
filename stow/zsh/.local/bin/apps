@@ -3,7 +3,7 @@
 #
 #   apps list      every installed app, where it came from, current or not
 #   apps status    what needs updating or installing (changes nothing)
-#   apps update    show that list, ask once, then update everything
+#   apps update    show that list, pick what to update (j/k, Enter), update it
 #   apps install   install what packages/Brewfile lists but this Mac lacks
 #
 # Sources: Homebrew formulae and casks, App Store (mas), npm globals,
@@ -35,7 +35,7 @@ ${BOLD}Usage: apps <command>${RESET}
 
   list      every installed app, where it came from, and whether it needs an update (also: all)
   status    what needs updating or installing; changes nothing
-  update    show what needs updating, ask once, then update everything
+  update    pick what to update from a list (j/k to move, Enter to check), then update it
   install   install what packages/Brewfile lists but this Mac lacks (use on a new Mac)
   save      save everything installed to packages/Brewfile and packages/manual-apps.txt
   help      show this help
@@ -83,15 +83,15 @@ outdated_brew() {
 outdated_formulae() { outdated_brew brew --formula --verbose; }
 outdated_casks() { outdated_brew cask --cask --greedy --verbose; }
 
-# "1575542220  Pets Therapy  (4.4.0 -> 4.5.0)"
+# "1575542220  Pets Therapy  (4.4.0 -> 4.5.0)"; the id goes in a fifth column.
 outdated_appstore() {
   have mas || return 0
   mas outdated 2>/dev/null | awk '
     / -> / {
-      line = $0; sub(/^ *[0-9]+ +/, "", line)
+      id = $1; line = $0; sub(/^ *[0-9]+ +/, "", line)
       name = line; sub(/ +\(.*$/, "", name)
       v = line; sub(/^.*\(/, "", v); sub(/\).*$/, "", v); split(v, a, " -> ")
-      print "appstore\t" name "\t" a[1] "\t" a[2] }'
+      print "appstore\t" name "\t" a[1] "\t" a[2] "\t" id }'
 }
 
 # "path:pkg@wanted:pkg@current:pkg@latest:global"; npm exits 1 when outdated.
@@ -214,11 +214,23 @@ print_rows() {
             printf "     %-" w "s  %s%-" v "s%s  %s\n", n[i], dim, s[i], reset, change } }' "$1"
 }
 
+show_refresh_warning() {
+  [ -f "$WORK/refresh-failed" ] &&
+    printf '\n  %s⚠ Could not reach Homebrew; showing what it knew last time.%s\n' "$YELLOW" "$RESET"
+  return 0
+}
+
+show_macos() {
+  [ -s "$WORK/macos" ] || return 0
+  heading "macOS updates ${DIM}(apps does not install these: they need a restart)${RESET}"
+  awk -F'\t' '{ print "     " $2 }' "$WORK/macos"
+  printf '     %s→ System Settings › General › Software Update%s\n' "$DIM" "$RESET"
+}
+
 show_todo() {
   grep -v "${TAB}not installed\$" "$WORK/todo" >"$WORK/updates"
   grep "${TAB}not installed\$" "$WORK/todo" >"$WORK/missing-only"
-  [ -f "$WORK/refresh-failed" ] &&
-    printf '\n  %s⚠ Could not reach Homebrew; showing what it knew last time.%s\n' "$YELLOW" "$RESET"
+  show_refresh_warning
   if [ ! -s "$WORK/todo" ]; then
     printf '\n  %s✓ Everything is up to date.%s\n' "$GREEN" "$RESET"
   fi
@@ -232,11 +244,7 @@ show_todo() {
     print_rows "$WORK/missing-only"
     hint "apps install"
   fi
-  if [ -s "$WORK/macos" ]; then
-    heading "macOS updates ${DIM}(apps does not install these: they need a restart)${RESET}"
-    awk -F'\t' '{ print "     " $2 }' "$WORK/macos"
-    printf '     %s→ System Settings › General › Software Update%s\n' "$DIM" "$RESET"
-  fi
+  show_macos
 }
 
 # Next-step lines, shown by `apps status` only.
@@ -259,6 +267,150 @@ cmd_status() {
   show_unsaved
   last=$(last_update)
   printf '\n  %sLast apps update: %s%s\n\n' "$DIM" "${last:-never}" "$RESET"
+  return 0
+}
+
+# ---- picker: the checklist `apps update` shows in a terminal
+
+STTY_SAVED=''
+restore_terminal() {
+  [ -n "$STTY_SAVED" ] || return 0
+  stty "$STTY_SAVED" </dev/tty 2>/dev/null
+  STTY_SAVED=''
+  printf '\033[?7h\033[?25h'   # line wrap and cursor back on
+}
+
+# Reads one key into KEY: up, down, enter, esc, eof or the character itself.
+read_key() {
+  local rest=''
+  IFS= read -rsn1 KEY || { KEY=eof; return 0; }
+  case "$KEY" in
+    '') KEY=enter ;;
+    $'\003') KEY=ctrl-c ;;
+    $'\033')
+      # Arrow keys send ESC [ A; a lone Esc sends nothing more. bash 3.2 has
+      # no fractional timeout, so a lone Esc takes a second.
+      IFS= read -rsn2 -t 1 rest
+      case "$rest" in
+        '[A' | OA) KEY=up ;;
+        '[B' | OB) KEY=down ;;
+        '') KEY=esc ;;
+        *) KEY=other ;;
+      esac ;;
+  esac
+}
+
+# Uses pick_updates' variables (bash functions see their caller's locals).
+draw_picker() {
+  local i mark pointer
+  [ "$drawn" -gt 0 ] && printf '\033[%dA' "$drawn"
+  printf '\r\033[J'
+  for ((i = top; i < top + view && i < count; i++)); do
+    pointer=' '; mark="${DIM}[ ]${RESET}"
+    [ "${checked[i]}" = 1 ] && mark="${GREEN}[✓]${RESET}"
+    [ "$i" -eq "$cursor" ] && pointer="${CYAN}❯${RESET}"
+    printf '  %s %s %s\n' "$pointer" "$mark" "${rows[i]}"
+  done
+  pointer=' '
+  [ "$cursor" -eq "$count" ] && pointer="${CYAN}❯${RESET}"
+  printf '\n  %s %s[ Update %s selected ]%s' "$pointer" "$BOLD" "$chosen" "$RESET"
+  [ "$count" -gt "$view" ] && printf '  %s%s-%s of %s%s' "$DIM" "$((top + 1))" "$i" "$count" "$RESET"
+  printf '\n\n  %sj/k move · Enter check · a all/none · u update · q quit%s\n' "$DIM" "$RESET"
+  drawn=$((i - top + 4))
+}
+
+# Shows the rows of FILE as a checklist and writes the checked ones to
+# $WORK/picked. Returns 1 when the user quits. Enter on the last line, or u,
+# starts the update.
+pick_updates() {
+  local file=$1 line rows checked count=0 cursor=0 top=0 view chosen=0 drawn=0 i KEY='' go=''
+  rows=() checked=()
+  while IFS= read -r line; do
+    rows[count]=${line#     }
+    checked[count]=0
+    count=$((count + 1))
+  done < <(print_rows "$file")
+
+  STTY_SAVED=$(stty -g)
+  # -isig: bash 3.2 would hold back Ctrl-C until the next key, so read it as one.
+  stty -echo -icanon -isig
+  printf '\033[?25l\033[?7l'   # no cursor, and no wrapping so redraws stay aligned
+  while [ -z "$go" ]; do
+    # Long lists scroll. Six lines are kept for the heading and the footer.
+    view=$(stty size | cut -d' ' -f1)
+    view=$((${view:-24} - 6))
+    [ "$view" -lt 3 ] && view=3
+    if [ "$cursor" -lt "$count" ]; then
+      [ "$cursor" -lt "$top" ] && top=$cursor
+      [ "$cursor" -ge $((top + view)) ] && top=$((cursor - view + 1))
+    fi
+    draw_picker
+    read_key
+    case "$KEY" in
+      j | down) [ "$cursor" -lt "$count" ] && cursor=$((cursor + 1)) ;;
+      k | up) [ "$cursor" -gt 0 ] && cursor=$((cursor - 1)) ;;
+      enter | ' ')
+        if [ "$cursor" -eq "$count" ]; then
+          [ "$chosen" -gt 0 ] && go=yes
+        else
+          checked[cursor]=$((1 - checked[cursor]))
+          chosen=$((chosen + 2 * checked[cursor] - 1))
+        fi ;;
+      a)
+        if [ "$chosen" -eq "$count" ]; then chosen=0; else chosen=$count; fi
+        for ((i = 0; i < count; i++)); do checked[i]=$((chosen > 0)); done ;;
+      u) [ "$chosen" -gt 0 ] && go=yes ;;
+      q | esc | eof) go=no ;;
+      ctrl-c) exit 130 ;;
+    esac
+  done
+  # Keep the list on screen; replace the button and key help with the steps.
+  printf '\033[3A\r\033[J'
+  restore_terminal
+  [ "$go" = yes ] || return 1
+
+  i=0
+  while IFS= read -r line; do
+    [ "${checked[i]}" = 1 ] && printf '%s\n' "$line"
+    i=$((i + 1))
+  done <"$file" >"$WORK/picked"
+}
+
+# The Brewfile's taps plus its line for NAME, to install that one entry.
+# App Store names can have several words; brew's check gives us the last.
+brewfile_entry() {
+  awk -v want="$1" '
+    /^tap / { print; next }
+    /^[a-z]+ "/ {
+      match($0, /"[^"]*"/); name = substr($0, RSTART + 1, RLENGTH - 2)
+      n = split(name, w, " ")
+      if (name == want || w[n] == want) print }' "$BREWFILE"
+}
+
+# One step per checked app, so each gets its own ✓ or ✗ line.
+update_picked() {
+  local src name to id
+  while IFS="$TAB" read -r src name _ to id; do
+    if [ "$to" = "not installed" ]; then
+      brewfile_entry "$name" >"$WORK/Brewfile.one"
+      step "Installing $name" brew bundle install --quiet --no-upgrade --file "$WORK/Brewfile.one"
+      continue
+    fi
+    case "$src" in
+      brew) step "Updating $name" brew upgrade --formula --yes "$name" ;;
+      cask) step "Updating $name" brew upgrade --cask --greedy --yes "$name" ;;
+      appstore) step "Updating $name" sudo env MAS_NO_AUTO_INDEX=1 mas upgrade "$id" ;;
+      npm) step "Updating $name" npm update -g --loglevel=error "$name" ;;
+      vscode) step "Updating VS Code extensions" env NODE_NO_WARNINGS=1 code --update-extensions ;;
+      uv) step "Updating uv tools" uv tool upgrade --all ;;
+    esac
+  done <"$WORK/picked"
+}
+
+# VS Code and uv cannot say what is outdated, so each is one "update all" row.
+extra_rows() {
+  have code && printf 'vscode\tAll extensions\t-\tcheck and update\n'
+  have uv && [ -n "$(uv tool list 2>/dev/null)" ] && printf 'uv\tAll uv tools\t-\tcheck and update\n'
   return 0
 }
 
@@ -304,6 +456,21 @@ step() {
 has_source() { grep -q "^$1$TAB" "$WORK/updates"; }
 has_missing() { grep -q "${TAB}not installed\$" "$WORK/todo"; }
 
+# The checklist flow. FAILED holds any failures afterwards.
+update_from_picker() {
+  show_refresh_warning
+  show_macos
+  { cat "$WORK/todo"; extra_rows; } >"$WORK/choices"
+  heading "${YELLOW}↑${RESET}${BOLD} Choose what to update"
+  pick_updates "$WORK/choices" || return 1
+  if awk -F'\t' '($1 == "cask" || $1 == "appstore") && $4 != "not installed" { found = 1 } END { exit !found }' "$WORK/picked"; then
+    get_password
+  fi
+  start_log
+  echo
+  update_picked
+}
+
 # Asks for the password once and keeps sudo's timestamp fresh while the steps run.
 SUDO_KEEPALIVE=''
 get_password() {
@@ -315,32 +482,18 @@ get_password() {
 }
 
 cmd_update() {
-  local answer='' started=$SECONDS
+  local started
   with_spinner "Checking for updates…" check_all
-  show_todo
-  if [ ! -s "$WORK/todo" ]; then echo; return 0; fi
-
-  printf '\n  %sUpdate all of these? [y/N]%s ' "$BOLD" "$RESET"
-  read -r answer || answer=''
-  case "$answer" in
-    y | Y | yes | YES | Yes) ;;
-    *) printf '\n  Nothing changed.\n\n'; return 0 ;;
-  esac
-
-  if has_source cask || has_source appstore; then get_password; fi
-  start_log
-  echo
   # The index was refreshed above; skip brew's own auto-update per command.
-  # Already asked once above, so --yes skips brew's own second prompt.
-  # MAS_NO_AUTO_INDEX stops mas printing a Spotlight warning per app.
   export HOMEBREW_NO_AUTO_UPDATE=1
-  has_source brew && step "Updating Homebrew tools" brew upgrade --formula --yes
-  has_source cask && step "Updating Homebrew apps" brew upgrade --cask --greedy --yes
-  has_source appstore && step "Updating App Store apps" sudo env MAS_NO_AUTO_INDEX=1 mas upgrade
-  has_source npm && step "Updating npm packages" npm update -g --loglevel=error
-  has_missing && step "Installing what your Brewfile lists" brew bundle install --quiet --no-upgrade --file "$BREWFILE"
-  have code && step "Updating VS Code extensions" env NODE_NO_WARNINGS=1 code --update-extensions
-  if have uv && [ -n "$(uv tool list 2>/dev/null)" ]; then step "Updating uv tools" uv tool upgrade --all; fi
+  started=$SECONDS
+  if [ "$TTY" = yes ] && [ -t 0 ] && [ -s "$WORK/todo" ]; then
+    update_from_picker || { printf '\n  Nothing changed.\n\n'; return 0; }
+  else
+    show_todo
+    if [ ! -s "$WORK/todo" ]; then echo; return 0; fi
+    update_everything || { printf '\n  Nothing changed.\n\n'; return 0; }
+  fi
   step "Cleaning up old versions" brew cleanup
   auto_save
 
@@ -351,6 +504,31 @@ cmd_update() {
     return 1
   fi
   printf '  %s✓ All done in %ss.%s\n\n' "$GREEN" "$((SECONDS - started))" "$RESET"
+}
+
+# Without a terminal for the checklist: one yes/no question, then every source.
+update_everything() {
+  local answer=''
+  printf '\n  %sUpdate all of these? [y/N]%s ' "$BOLD" "$RESET"
+  read -r answer || answer=''
+  case "$answer" in
+    y | Y | yes | YES | Yes) ;;
+    *) return 1 ;;
+  esac
+
+  if has_source cask || has_source appstore; then get_password; fi
+  start_log
+  echo
+  # Already asked once above, so --yes skips brew's own second prompt.
+  # MAS_NO_AUTO_INDEX stops mas printing a Spotlight warning per app.
+  has_source brew && step "Updating Homebrew tools" brew upgrade --formula --yes
+  has_source cask && step "Updating Homebrew apps" brew upgrade --cask --greedy --yes
+  has_source appstore && step "Updating App Store apps" sudo env MAS_NO_AUTO_INDEX=1 mas upgrade
+  has_source npm && step "Updating npm packages" npm update -g --loglevel=error
+  has_missing && step "Installing what your Brewfile lists" brew bundle install --quiet --no-upgrade --file "$BREWFILE"
+  have code && step "Updating VS Code extensions" env NODE_NO_WARNINGS=1 code --update-extensions
+  if have uv && [ -n "$(uv tool list 2>/dev/null)" ]; then step "Updating uv tools" uv tool upgrade --all; fi
+  return 0
 }
 
 MANUAL_FILE="$DOTFILES/packages/manual-apps.txt"
@@ -520,7 +698,7 @@ main() {
   fi
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/apps.XXXXXX") || return 1
   # Stops the sudo keep-alive loop and its `sleep`, which would otherwise linger.
-  trap 'rm -rf "$WORK"; if [ -n "$SUDO_KEEPALIVE" ]; then pkill -P "$SUDO_KEEPALIVE" 2>/dev/null; kill "$SUDO_KEEPALIVE" 2>/dev/null; fi' EXIT
+  trap 'restore_terminal; rm -rf "$WORK"; if [ -n "$SUDO_KEEPALIVE" ]; then pkill -P "$SUDO_KEEPALIVE" 2>/dev/null; kill "$SUDO_KEEPALIVE" 2>/dev/null; fi' EXIT
   trap 'exit 130' INT
   case "$cmd" in
     list | all) cmd_list ;;
