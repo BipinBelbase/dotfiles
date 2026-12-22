@@ -1,18 +1,10 @@
 # Apps installed by hand (not from Homebrew or the App Store), saved by `apps save`.
 # They cannot be installed automatically: `apps install` lists the missing ones.
-Blender	5.3.0
-Claude	7.37095.0
-Google Chrome	158.0.8127.108
-Google Docs	113.0
-Google Drive	113.0
-Google Sheets	113.0
-Google Slides	113.0
-Linear	1.32.9
-logioptionsplus	3.0.1033036
-Notion	7.37.0
-PyCharm	2026.1
-Raycast	2.17.1.0
-Spaceman	1.24.3
-Spotify	1.3.13.2972
-VMware Fusion	25.0.0
 Claude Duet	1.261220
+Google Docs	135.0
+Google Drive	135.0
+Google Sheets	135.0
+Google Slides	135.0
+logioptionsplus	3.10.1050079
+Spaceman	1.30.6
+VMware Fusion	25.0.0

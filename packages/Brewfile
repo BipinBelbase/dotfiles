@@ -87,8 +87,12 @@ brew "asmvik/formulae/skhd", args: ["HEAD"], pin: true, trusted: true
 brew "asmvik/formulae/yabai", args: ["HEAD"], pin: true, trusted: true
 # Terminal interface for Antigravity agents
 cask "antigravity-cli"
+# 3D creation suite
+cask "blender"
 # OpenAI's official ChatGPT desktop app
 cask "chatgpt"
+# Anthropic's official Claude AI desktop app
+cask "claude"
 # Terminal-based AI coding assistant
 cask "claude-code@latest"
 # Anthropic's AI agent desktop app
@@ -105,8 +109,24 @@ cask "font-jetbrains-mono-nerd-font"
 cask "ghostty"
 # Free and open-source image editor
 cask "gimp"
+# Web browser
+cask "google-chrome"
+# Client for the Google Drive storage service
+cask "google-drive"
+# App to manage software development and track bugs
+cask "linear"
+# Software for Logitech devices
+cask "logi-options+"
+# App to write, plan, collaborate, and get organised
+cask "notion"
 # Get up and running with large language models locally
 cask "ollama-app"
+# IDE for professional Python development
+cask "pycharm"
+# Control your tools with a few keystrokes
+cask "raycast"
+# Music streaming service
+cask "spotify"
 # Open-source code editor
 cask "visual-studio-code"
 # Gecko based web browser
