@@ -14,7 +14,6 @@ import tempfile
 
 HOME = Path.home()
 YABAI = '/opt/homebrew/bin/yabai'
-SKHD = '/opt/homebrew/bin/skhd'
 BACKUPS = HOME / 'Library/Application Support/TenSpaces'
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = 'bipin-desk-'
@@ -69,8 +68,7 @@ def inventory():
     for rule in rules():
         i = int(rule['space'])
         name = rule['label'][len(PREFIX):]
-        names = rule['app'][2:-2]
-        found = sorted(apps.intersection(names.split('|')))
+        found = sorted(app for app in apps if re.fullmatch(rule['app'], app))
         print(f'{i:2}  {name:10} {", ".join(found) or "no exact bundle match"}')
     return apps
 
@@ -185,8 +183,9 @@ def desktop_check():
         key = (w['app'], w['space'])
         observed[key] = observed.get(key, 0) + 1
     print('Current standard windows (app @ desktop):', ', '.join(f'{a} @ {n}' for a,n in sorted(observed)))
+    routes = rules()
     for app,n in sorted(observed):
-        for rule in rules():
+        for rule in routes:
             i = int(rule['space'])
             if re.fullmatch(rule['app'], app) and n != i:
                 print(f'  {app} on {n} ({observed[app,n]}): send to {i} manually if desired. Existing windows stay put.')
@@ -197,7 +196,15 @@ def live_rules():
 
 
 def agrees(rule, actual):
-    return all(str(actual.get(k)) == v for k,v in rule.items()) and not actual.get('follow_space')
+    # yabai's rule.h stores exclusions separately from the regex strings.
+    # Only positive app, role and subrole filters are expected (1 | 4 | 8).
+    expected = {
+        **rule, 'space': int(rule['space']), 'flags': '0x0000000d',
+        'title': '', 'display': 0, 'follow_space': False, 'one-shot': False,
+        'opacity': 0, 'manage': None, 'sticky': None, 'mouse_follows_focus': None,
+        'sub-layer': '', 'native-fullscreen': None, 'grid': '0:0:0:0:0:0', 'scratchpad': '',
+    }
+    return all(k in actual and actual[k] == v for k, v in expected.items())
 
 
 def replace(path, expected, new):
@@ -223,6 +230,11 @@ def alternate(data):
     return changed
 
 
+def reload_skhd():
+    # skhd --reload depends on a temporary PID file that can vanish at runtime.
+    run('/bin/launchctl', 'kill', 'SIGUSR1', f'gui/{os.getuid()}/com.asmvik.skhd')
+
+
 def reload_config(path, before, after):
     present = live_rules()
     pending = []
@@ -245,14 +257,14 @@ def reload_config(path, before, after):
             added.append(rule['label'])
         found = live_rules()
         require(all(agrees(r, found.get(r['label'], {})) for r in rules()), 'Route verification failed.')
-        run(SKHD, '--reload')
+        reload_skhd()
     except (Exception, KeyboardInterrupt):
         if before != after:
             replace(path, after, before)
         for name in added:
             run(YABAI, '-m', 'rule', '--remove', name)
         if before != after:
-            run(SKHD, '--reload')
+            reload_skhd()
         raise
     print('Ten routes verified. skhd reload requested. Test the keys in a normal window.')
 
@@ -261,6 +273,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--apply', action='store_true')
+    group.add_argument('--apply-alternate', action='store_true',
+                       help='Apply routes and accept the proposed send-key change on conflict')
     group.add_argument('--undo', action='store_true', help='Restore the previous send bindings only')
     options = parser.parse_args()
     require(sys.platform == 'darwin' and os.geteuid() != 0, 'Run as your regular Mac user.')
@@ -271,7 +285,11 @@ def main():
             original = backup.read_bytes()
             if alternate(original) == before:
                 replace(path, before, original)
-                run(SKHD, '--reload')
+                try:
+                    reload_skhd()
+                except (Exception, KeyboardInterrupt):
+                    replace(path, original, before)
+                    raise
                 print('Send keys restored. Routing unchanged.')
                 return
         raise RuntimeError('No exact matching backup. No changes made.')
@@ -289,10 +307,14 @@ def main():
     if before != after:
         print(''.join(difflib.unified_diff(before.decode().splitlines(True), after.decode().splitlines(True),
                                            str(path), str(path)+' (proposed)', n=1)))
-    if options.apply:
+    if options.apply or options.apply_alternate:
+        require(before == after or options.apply_alternate,
+                'No changes made. Use --apply-alternate to accept the proposed send keys.')
         reload_config(path, before, after)
+    elif before != after:
+        print('Read-only preview. Use --apply-alternate to accept the proposed send keys and load routes.')
     else:
-        print('Read-only preview. Use --apply to load routes and activate the proposed keys.')
+        print('Read-only preview. Use --apply to load routes and reload skhd.')
 
 
 if __name__ == '__main__':

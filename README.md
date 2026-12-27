@@ -59,3 +59,7 @@ The suite needs Bats and Python 3; some tests also need Zsh, ShellCheck, tmux
 or Lua. GitHub Actions runs it on Ubuntu and macOS. The installer tests use
 throwaway home directories and fake download and package commands. A pass
 doesn't prove that every app opens or every shortcut works on your desktop.
+
+On the live Mac, the [optional Space test](docs/config-reference/yabai/REFERENCE.md#repeat-the-live-space-test)
+checks all 30 numbered shortcuts with a disposable Finder window. It visibly
+switches desktops. Leave the keyboard and mouse idle while it runs.

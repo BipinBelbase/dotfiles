@@ -17,7 +17,12 @@ Yabai is the window manager and Space controller. It uses BSP tiling, similar to
 | 9 | inbox | Mail, Messages, Messenger, Slack, Discord, Microsoft Teams, Linear |
 | 10 | music | Spotify, Music, TV |
 
-The rules match new standard windows. Dialogs, existing windows and manual moves
+With the login agents enabled, yabai loads the routes from `yabairc` and skhd
+loads the shortcuts at login. The routes do not launch apps. Login Items and
+macOS session restore can open windows before the routes load.
+
+Clicking an app in the Dock routes a newly created standard window to the Space
+listed above. Activating an existing window leaves it where it is. Dialogs and manual moves
 are left alone. The rules do not request a focus change. Cmd + Return goes to
 Ghostty on 3 and Cmd + Shift + Return goes to Zen on 2. Both reuse a running app.
 An existing window you moved elsewhere can still be activated there by macOS.
@@ -37,16 +42,29 @@ python3 tools/ten_spaces.py --apply
 ```
 
 The helper checks local bundles, symlinks, desktop order, and macOS symbolic
-shortcuts. It loads the ten named routes and requests a skhd reload without
-restarting services. If screenshot keys overlap, it backs up skhdrc and changes
-only the ten send shortcuts locally. Review the resulting Git diff. To restore
+shortcuts. `--apply` loads the ten named routes and asks launchd to send SIGUSR1
+to the running `com.asmvik.skhd` service. This reload needs no restart or PID file.
+If screenshot keys overlap, `--apply` stops before changing anything. Review the
+preview. To accept the alternative send keys, run
+`python3 tools/ten_spaces.py --apply-alternate`. It backs up skhdrc and changes
+only the ten send shortcuts locally before loading routes. Review the Git diff. To restore
 the default bindings use `python3 tools/ten_spaces.py --undo` before editing
 skhdrc further. This leaves the tracked routing rules active.
 
-Test Cmd + 2 and Cmd + 3. Open a new Safari window from 3 and confirm it lands
-on 6. With a disposable standard window, test send, then move-and-follow back.
-Run the check again to see observed app locations. These checks cannot detect
-every third-party hotkey or confirm keyboard event delivery.
+## Repeat the live Space test
+
+Run `python3 tests/live_spaces.py --live` from the linked checkout with a normal
+window focused. Leave the mouse and keyboard idle. This optional check visibly
+switches desktops and sends real skhd key events. It runs separately from
+`tests/run.sh` so the normal test suite never takes over the desktop.
+
+The test checks the ten loaded rules, both Option + bracket keys and a new
+Finder window routed from Space 3 to 1. It uses that disposable window to check
+jump, send and move-and-follow for every digit. It queries window and Space IDs
+after each shortcut and attempts to close the test window and restore focus
+even on failure. It does not log out or launch every listed app.
+
+## Rollback
 
 If you used the standalone TenSpaces.py on main, inspect your local diff before
 switching branches. Keep a backup or use its own --undo first. To roll back

@@ -1,19 +1,17 @@
 """Run with python3 tests/test_window_manager.py; no live macOS changes."""
-from pathlib import Path
-import os
-import re
-import subprocess
-import tempfile
-import unittest
-
-ROOT = Path(__file__).resolve().parents[1]
-
-
 import contextlib
 import io
+import os
+from pathlib import Path
+import re
+import subprocess
 import sys
+import tempfile
+import unittest
 from unittest.mock import patch
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'tools'))
 import ten_spaces as desks
 
@@ -138,6 +136,64 @@ class Desktops(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 desks.choose_move({**used, (0x1c0000, '5'): 'custom'})
 
+    def live_rule(self, rule):
+        return {
+            **rule, 'index': 15, 'space': int(rule['space']), 'title': '', 'display': 0,
+            'follow_space': False, 'opacity': 0.0, 'manage': None, 'sticky': None,
+            'mouse_follows_focus': None, 'sub-layer': '', 'native-fullscreen': None,
+            'grid': '0:0:0:0:0:0', 'scratchpad': '', 'one-shot': False, 'flags': '0x0000000d',
+        }
+
+    def test_rejects_different_live_rule_with_same_label(self):
+        rule = desks.rules()[5]
+        live = self.live_rule(rule)
+        self.assertTrue(desks.agrees(rule, live))
+        for key, value in [('flags', '0x0000001d'), ('title', '^OnlyThis$'), ('one-shot', True),
+                           ('manage', False), ('follow_space', True), ('space', 7)]:
+            with self.subTest(key=key):
+                self.assertFalse(desks.agrees(rule, {**live, key: value}))
+
+    def test_conflict_requires_opt_in_and_undo_restores_exact_file(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as stack:
+            path = Path(tmp) / 'skhdrc'
+            original = self.s.replace(b'cmd + ctrl + alt - ', b'cmd + shift - ')
+            path.write_bytes(original)
+            routes = {r['label']: self.live_rule(r) for r in desks.rules()}
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            stack.enter_context(patch.object(sys, 'platform', 'darwin'))
+            stack.enter_context(patch.object(os, 'geteuid', return_value=501))
+            stack.enter_context(patch.object(desks, 'BACKUPS', Path(tmp)))
+            stack.enter_context(patch.object(desks, 'sources', return_value=(
+                ROOT / 'stow/yabai/.config/yabai/yabairc', path)))
+            stack.enter_context(patch.object(desks, 'inventory'))
+            stack.enter_context(patch.object(desks, 'desktop_check'))
+            stack.enter_context(patch.object(desks, 'system_keys', return_value={(0x120000, '3'): '28'}))
+            stack.enter_context(patch.object(desks, 'live_rules', return_value=routes))
+            run = stack.enter_context(patch.object(desks, 'run'))
+            with patch.object(sys, 'argv', ['ten_spaces.py', '--apply']):
+                with self.assertRaisesRegex(RuntimeError, '--apply-alternate'):
+                    desks.main()
+            run.assert_not_called()
+            self.assertEqual(path.read_bytes(), original)
+            with patch.object(sys, 'argv', ['ten_spaces.py', '--apply-alternate']):
+                desks.main()
+            self.assertEqual(path.read_bytes(), desks.alternate(original))
+            run.assert_called_once_with('/bin/launchctl', 'kill', 'SIGUSR1', f'gui/{os.getuid()}/com.asmvik.skhd')
+            with patch.object(sys, 'argv', ['ten_spaces.py', '--undo']):
+                desks.main()
+            self.assertEqual(path.read_bytes(), original)
+
+    def test_failed_reload_removes_new_routes(self):
+        routes = desks.rules()
+        loaded = {r['label']: self.live_rule(r) for r in routes}
+        with patch.object(desks, 'live_rules', side_effect=[{}, loaded]), \
+                patch.object(desks, 'run') as run, \
+                patch.object(desks, 'reload_skhd', side_effect=RuntimeError('reload failed')):
+            with self.assertRaisesRegex(RuntimeError, 'reload failed'):
+                desks.reload_config(None, self.s, self.s)
+        self.assertEqual([args[0][-1] for args in run.call_args_list if '--remove' in args[0]],
+                         list(loaded))
+
     def test_failed_rule_load_rolls_back_only_added_rules(self):
         routes = desks.rules()
         calls = []
@@ -148,7 +204,7 @@ class Desktops(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'skhdrc'
             path.write_bytes(self.s)
-            existing = {routes[0]['label']: routes[0]}
+            existing = {routes[0]['label']: self.live_rule(routes[0])}
             with patch.object(desks, 'live_rules', return_value=existing), patch.object(desks, 'run', fake), \
                     patch.object(desks, 'BACKUPS', Path(tmp)), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaisesRegex(RuntimeError, 'failed route'):
