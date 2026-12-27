@@ -5,7 +5,7 @@ sudo -n /opt/homebrew/bin/yabai --load-sa ||
 yabai -m signal --add event=dock_did_restart action="sudo -n /opt/homebrew/bin/yabai --load-sa"
 
 # TROUBLESHOOTING (if apps stop auto-tiling/fullscreen)
-# Symptom: cmd+f mappings fail, windows open at app default size.
+# Symptom: Option+Shift+F fails, windows open at app default size.
 # Usual cause: macOS reset Accessibility/Input Monitoring permissions.
 # Fix checklist:
 # 1) System Settings -> Privacy & Security -> Accessibility:
@@ -33,18 +33,16 @@ yabai -m config top_padding          0
 yabai -m config bottom_padding       0
 yabai -m config left_padding         0
 yabai -m config right_padding        0
-yabai -m config window_gap           0
+yabai -m config window_gap           1
 
 # ─── APPEARANCE ──────────────────────────────────────────────────────────────
 
 yabai -m config window_shadow        off
 yabai -m config window_animation_duration  0.0
-# Enable window opacity (optional, i3-like aesthetics)
+# Keep the focused window solid and make other windows slightly translucent.
 yabai -m config window_opacity              on
 yabai -m config active_window_opacity      1.0
-yabai -m config normal_window_opacity      1.0
-#this is for the transparent screen other than current window(not active window)
-# yabai -m config normal_window_opacity      0.95
+yabai -m config normal_window_opacity      0.95
 
 # ─── MOUSE BEHAVIOR ───────────────────────────────────────────────────────────
 
@@ -86,6 +84,9 @@ yabai -m rule --add label=bipin-desk-chrome 'app=^(Google Chrome)$' 'role=^AXWin
 yabai -m rule --add label=bipin-desk-study 'app=^(Preview|Notion|Books|Pages|Numbers|Keynote|Microsoft Word|Microsoft Excel|Microsoft PowerPoint)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=8
 yabai -m rule --add label=bipin-desk-inbox 'app=^(Mail|Messages|Messenger|Slack|Discord|Microsoft Teams|Linear)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=9
 yabai -m rule --add label=bipin-desk-music 'app=^(Spotify|Music|TV)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=10
+
+# Recover focus only when macOS leaves the destination without a focused window.
+yabai -m signal --add label=bipin-space-focus event=space_changed action='/opt/homebrew/bin/python3 "$HOME/.config/yabai/focus_space.py"'
 
 # ─── AUTO REFLOW ON DISPLAY CHANGE ───────────────────────────────────────────
 

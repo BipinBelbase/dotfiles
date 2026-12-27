@@ -27,6 +27,15 @@ are left alone. The rules do not request a focus change. Cmd + Return goes to
 Ghostty on 3 and Cmd + Shift + Return goes to Zen on 2. Both reuse a running app.
 An existing window you moved elsewhere can still be activated there by macOS.
 
+## Focus after switching
+
+The `bipin-space-focus` signal runs [focus_space.py](../../../stow/yabai/.config/yabai/focus_space.py)
+when the desktop changes. If the destination already has a focused window,
+the script leaves it alone. Otherwise it tries the first tiled window, then
+a visible standard window if needed. It skips empty and native fullscreen
+Spaces. It never opens an app or moves a window. `Cmd + Space` still focuses
+the first tiled window manually.
+
 ## Activate and check
 
 Use ten ordinary desktops in positions 1–10. Check that automatic Space
@@ -58,7 +67,8 @@ window focused. Leave the mouse and keyboard idle. This optional check visibly
 switches desktops and sends real skhd key events. It runs separately from
 `tests/run.sh` so the normal test suite never takes over the desktop.
 
-The test checks the ten loaded rules, both Option + bracket keys and a new
+The test checks the ten loaded rules, Ctrl + Tab in both directions,
+both Option + bracket keys and a new
 Finder window routed from Space 3 to 1. It uses that disposable window to check
 jump, send and move-and-follow for every digit. It queries window and Space IDs
 after each shortcut and attempts to close the test window and restore focus
@@ -87,12 +97,15 @@ See [yabai window commands](https://github.com/asmvik/yabai/wiki/Commands) for t
 - Layout: BSP.
 - New-window placement: second child.
 - Padding: zero on every side.
-- Window gap: zero.
+- Window gap: 1 px between tiled windows on all Spaces.
 - Window animation: disabled.
 - Window shadow: disabled.
-- Opacity: enabled, but both active and normal opacity are `1.0`, so windows are fully opaque.
+- Focused windows are fully opaque. Other eligible windows use 95% opacity.
+  To remove the focus effect, set `normal_window_opacity` to `1.0` in
+  [yabairc](../../../stow/yabai/.config/yabai/yabairc) and run
+  `yabai -m config normal_window_opacity 1.0` for the current session.
 - Mouse follows focus: off.
-- macOS 27.2 patch: installed in the signed local yabai binary; Dock payload 2.1.32, required capabilities 0x4D.
+- Signed local [yabai fork](../../YABAI_TROUBLESHOOTING.md#installed-state-and-evidence), Dock payload 2.1.32, required capabilities 0x4D.
 - Space switching: direct yabai through skhd, with the original Cmd+number shortcuts.
 - Dock restart recovery: configured through a yabai signal.
 

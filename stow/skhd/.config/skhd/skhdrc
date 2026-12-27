@@ -63,6 +63,9 @@ cmd - 8 : /opt/homebrew/bin/yabai -m space --focus 8
 cmd - 9 : /opt/homebrew/bin/yabai -m space --focus 9
 cmd - 0 : /opt/homebrew/bin/yabai -m space --focus 10
 
+# Toggle between the last two Spaces, even when they are not adjacent.
+ctrl - tab : /opt/homebrew/bin/yabai -m space --focus recent
+
 # Adjacent Spaces: Option+[ / Option+] (ANSI bracket keycodes).
 alt - 0x21 : /opt/homebrew/bin/yabai -m space --focus prev
 alt - 0x1E : /opt/homebrew/bin/yabai -m space --focus next

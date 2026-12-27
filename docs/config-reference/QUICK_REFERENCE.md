@@ -1,30 +1,51 @@
-# My macOS Productivity Quick Reference
+# Mac shortcuts and desktop map
 
-This is the short map. Use the detailed references for every setting and shortcut.
+**Open an app** with `Cmd + D` for Raycast, `Cmd + Return` for Ghostty on 3
+or `Cmd + Shift + Return` for Zen on 2. Raycast and Spaceman are configured
+locally. Spaceman shows the desktop numbers in the menu bar.
 
-## Detailed references
+## Where does my app open?
 
-- [Neovim reference](../../stow/nvim/.config/nvim/REFERENCE.md) — your custom keys first, inherited defaults, coding workflows, settings and complete keymap lookup.
-- [Yabai reference](yabai/REFERENCE.md) — layout, window rules, macOS 27 patch, health checks, and recovery.
-- [skhd reference](skhd/REFERENCE.md) — every global shortcut and the i3-style Space workflow.
-- [tmux reference](tmux/REFERENCE.md) — panes, windows, sessions, project picker, and terminal workflow.
+| Space | New windows | Space | New windows |
+|---|---|---|---|
+| 1 | Finder | 6 | Safari |
+| 2 | Zen | 7 | Google Chrome |
+| 3 | Ghostty | 8 | Preview, Notion, Books, Office |
+| 4 | ChatGPT, Claude, Codex, Ollama | 9 | Mail, Messages, Slack, Teams, Discord |
+| 5 | Code, PyCharm, Cursor, Zed, Xcode | 10 (key `0`) | Spotify, Music, TV |
 
-## The simple mental model
+[Full app list and login behavior](yabai/REFERENCE.md#ten-desktops) ·
+[All global shortcuts](skhd/REFERENCE.md) · [Recovery](#recovery-when-something-stops-working)
 
-- yabai arranges windows and controls Spaces.
-- skhd listens for global keyboard shortcuts and tells yabai what to do.
-- tmux manages terminal panes, windows, and sessions inside Ghostty.
-- Ghostty must not show the Secure Keyboard Entry lock when I want global Cmd shortcuts to work.
+At login, yabai loads placement rules and skhd listens for keys. The rules
+do not open apps. A new standard window may briefly appear here before it
+moves. You stay on the current Space unless the app or a launcher changes focus.
+An existing window stays where you put it.
 
-## The three Space shortcuts
+## Switch desktops or move a window
 
-- `Cmd + number`: go to a Space.
-- `Cmd + Shift + number`: move the current window there and stay here.
-- `Cmd + Ctrl + number`: move the current window there and follow it.
+Use the number row. `0` means desktop 10. Hold all keys in a chord together.
 
-For adjacent Spaces, use `Option + [` for previous and `Option + ]` for next.
-From Space 3, these go to Space 2 and Space 4 respectively. They do not wrap
-at the first or last Space. Existing Command shortcuts are unchanged.
+| I want to… | Keys | Example |
+|---|---|---|
+| Go to a desktop | `Cmd + number` | `Cmd + 3` goes to the terminal desktop |
+| Send a window and stay here | `Cmd + Shift + number` | Focus Spotify and press `Cmd + Shift + 0` to send it to 10 |
+| Move a window and go with it | `Cmd + Ctrl + number` | `Cmd + Ctrl + 7` moves the window and follows it to 7 |
+| Toggle the last two desktops | `Ctrl + Tab` | Go from 3 to 5, then toggle 3 ↔ 5 |
+| Move one desktop left or right | `Option + [` or `Option + ]` | From 3, go to 2 or 4 |
+
+With Control and Option swapped in macOS, press the physical **Option** key
+with Tab for `Ctrl + Tab`. This global shortcut takes priority over browser tab
+cycling. `Cmd + Tab` still switches apps. `Ctrl + [` still enters tmux copy mode.
+
+When you switch Spaces, an already focused window keeps focus. If focus is
+missing, yabai tries the first visible standard window on that desktop.
+An empty Space has no app window to focus. `Cmd + Space` manually focuses
+the first tiled window on the current Space.
+
+If a window seems lost, check the table above. To see actual locations and
+suggested moves, run `cd ~/dotfiles && python3 tools/ten_spaces.py`. This
+preview leaves your windows and shortcuts alone.
 
 ## The core window shortcuts
 
@@ -40,7 +61,9 @@ These are the main i3-style controls. The letters follow the Vim/i3 direction pa
 
 `Option + Shift + F` toggles yabai zoom. Use the green window button for native Full Screen (a separate Space). Details: [Yabai reference](yabai/REFERENCE.md#maximize-fullscreen-and-minimize).
 
-The default layout is BSP, similar to i3. New windows are placed as the second child. Padding and gaps are currently zero.
+Tiles have a 1 px gap and no outer padding. The focused window is fully
+opaque. Other eligible windows are 95% opaque. Hold Option and drag with
+the left mouse button to move a window or the right button to resize it.
 
 ## tmux essentials
 
@@ -57,18 +80,28 @@ Use one session per project; window 1 for code/Neovim, 2 for AI/Codex,
 and 3 for run/tests/server (create these as needed). Panes keep processes
 visible simultaneously. `n`/`p` navigate sessions, not windows.
 
+## Find a setting or shortcut
+
+Search this page with `Cmd + F` in a browser. For a full list, follow the
+guide links. The files in the last column are the maintained sources.
+
+| Area | Guide or quick example | Configuration |
+|---|---|---|
+| Global keys | [skhd shortcuts](skhd/REFERENCE.md) | [skhdrc](../../stow/skhd/.config/skhd/skhdrc) |
+| Window placement | [yabai rules and layout](yabai/REFERENCE.md) | [yabairc](../../stow/yabai/.config/yabai/yabairc) |
+| Terminal sessions | [tmux keys](tmux/REFERENCE.md) | [.tmux.conf](../../stow/tmux/.tmux.conf) |
+| Neovim | [Shortcuts and settings](../../stow/nvim/.config/nvim/REFERENCE.md) | [Lua configuration](../../stow/nvim/.config/nvim/lua/) |
+| PyCharm with IdeaVim | `Shift + H/L` changes editor tabs | [.ideavimrc](../../stow/ideavim/.ideavimrc) |
+| Shell | `lg` opens lazygit, `back` returns to the last folder | [.zshrc](../../stow/zsh/.zshrc) |
+| Terminal appearance | Font, theme and padding | [Ghostty config](../../stow/ghostty/.config/ghostty/config) |
+
 ## Recovery when something stops working
 
-1. If the Ghostty lock icon is visible, disable **Ghostty → Secure Keyboard Entry**.
-2. Check the services:
-
-   `~/.config/yabai/wm-doctor.sh diagnose`
-
-3. If the services are stopped, restart them:
-
-   `~/.config/yabai/wm-doctor.sh restart`
-
-4. Test a direct Space switch with `Cmd + 2`.
-5. If only Ghostty fails, check Secure Keyboard Entry before changing yabai.
-
-The important current result is `yabai socket: responsive`. The detailed references contain the full recovery notes and current design details.
+1. Run `yabaireload` in Zsh and choose **1** for status. If only Ghostty fails,
+   check its Secure Keyboard Entry lock.
+2. Test `Cmd + 2`, then `Cmd + 3`. A responsive socket alone cannot confirm switching.
+3. If you intend to restart **both** services, use `Cmd + Shift + R` or
+   `yabaireload` option **2**. The global key can override browser hard refresh.
+4. For a failed switch, duplicate login agent or macOS upgrade, use the
+   [troubleshooting runbook](../YABAI_TROUBLESHOOTING.md). For a repeatable
+   check, see the [live desktop test](yabai/REFERENCE.md#repeat-the-live-space-test).

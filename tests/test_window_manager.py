@@ -14,9 +14,51 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'tools'))
 import ten_spaces as desks
+sys.path.insert(0, str(ROOT / 'stow/yabai/.config/yabai'))
+import focus_space
+
+
+class SpaceFocus(unittest.TestCase):
+    def setUp(self):
+        self.window = {'id': 12, 'space': 9, 'role': 'AXWindow', 'subrole': 'AXStandardWindow',
+                       'has-focus': False, 'is-visible': True, 'is-hidden': False,
+                       'is-minimized': False, 'is-sticky': False}
+        self.space = {'id': 80, 'index': 9, 'is-native-fullscreen': False,
+                      'first-window': 12, 'windows': [13, 12]}
+
+    def run_event(self, snapshot, **changes):
+        with patch.object(focus_space, 'query', side_effect=[snapshot, {**self.space, **changes}]), \
+                patch.object(focus_space.subprocess, 'run') as run:
+            focus_space.focus_missing(80, 9)
+            return run
+
+    def test_focus_first_only_when_missing(self):
+        other = {**self.window, 'id': 13}
+        self.run_event([other, self.window]).assert_called_once_with(
+            [focus_space.YABAI, '-m', 'window', '--focus', '12'], check=True, timeout=2)
+        self.run_event([{**other, 'has-focus': True}, self.window]).assert_not_called()
+        self.run_event([other], **{'first-window': 0}).assert_called_once_with(
+            [focus_space.YABAI, '-m', 'window', '--focus', '13'], check=True, timeout=2)
+
+    def test_no_focus_on_empty_or_ineligible_windows(self):
+        self.run_event([]).assert_not_called()
+        for key, value in [('is-minimized', True), ('is-hidden', True), ('is-visible', False),
+                           ('is-sticky', True), ('subrole', 'AXDialog'), ('space', 3)]:
+            with self.subTest(key=key):
+                self.run_event([{**self.window, key: value}]).assert_not_called()
+
+    def test_ignore_late_events_and_fullscreen(self):
+        for change in [{'id': 81}, {'index': 8}, {'windows': []}, {'is-native-fullscreen': True}]:
+            self.run_event([self.window], **change).assert_not_called()
 
 
 class Shortcuts(unittest.TestCase):
+    def test_ctrl_tab_toggles_recent_space(self):
+        config = (ROOT / 'stow/skhd/.config/skhd/skhdrc').read_text()
+        bindings = [line for line in config.splitlines() if line.startswith('ctrl - tab :')]
+        self.assertEqual(bindings, ['ctrl - tab : /opt/homebrew/bin/yabai -m space --focus recent'])
+        self.assertNotRegex(config, r'(?m)^alt - tab\s*:')
+
     def test_number_keys_use_only_yabai(self):
         config = (ROOT / 'stow/skhd/.config/skhd/skhdrc').read_text()
         for digit, space in [(str(i), i) for i in range(1, 10)] + [('0', 10)]:

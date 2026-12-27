@@ -6,6 +6,8 @@ skhd listens for global keyboard shortcuts and sends commands to yabai or opens 
 
 | Shortcut | Meaning |
 |---|---|
+| `Ctrl + Tab` | Toggle between the two most recently visited Spaces |
+| `Option + [` / `Option + ]` | Go left / right one Space |
 | `Cmd + 1–9`, `Cmd + 0` | Go to Space 1–10 |
 | `Cmd + Shift + 1–9`, `Cmd + Shift + 0` | Move the current window to a Space and stay here |
 | `Cmd + Ctrl + 1–9`, `Cmd + Ctrl + 0` | Move the current window to a Space and follow it |
@@ -14,7 +16,9 @@ Zero means desktop 10. The default send chord overlaps macOS screenshots on many
 [Check the local shortcuts](../yabai/REFERENCE.md#activate-and-check) before relying on it.
 If the helper detects a conflict, it offers Cmd + Ctrl + Option + digit for all ten sends.
 The jump and follow keys stay the same. Global Cmd + digits take priority over browser tab selection.
-Option + [ and Option + ] step through adjacent Spaces.
+`Ctrl + Tab` takes precedence over browser tab cycling. With Control and Option
+swapped, use the physical Option key. `Cmd + Tab` switches apps as usual.
+See the [desktop map](../QUICK_REFERENCE.md#where-does-my-app-open) for app destinations.
 
 ## Window focus
 

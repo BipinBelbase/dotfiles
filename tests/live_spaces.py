@@ -43,6 +43,12 @@ def jump(target, chord=None):
     chord = chord or f'cmd - {target % 10}'
     key(chord)
     wait_for(lambda: space() == target, f'{chord} reaches Space {target}')
+    windows = desks.yabai('query', '--windows', 'space,subrole,is-visible,is-sticky', '--space')
+    if any(w['space'] == target and w['subrole'] == 'AXStandardWindow' and w['is-visible']
+           and not w['is-sticky'] for w in windows):
+        wait_for(lambda: any(w['has-focus'] and w['space'] == target
+                             for w in desks.yabai('query', '--windows', 'space,has-focus')),
+                 f'window focused on Space {target}')
 
 
 def finder_window(folder, original):
@@ -104,6 +110,10 @@ def main():
         jump(3)
         jump(2, 'alt - 0x21')
         jump(3, 'alt - 0x1E')
+        jump(5)
+        jump(3, 'ctrl - tab')
+        jump(5, 'ctrl - tab')
+        jump(3)
         with tempfile.TemporaryDirectory(prefix='TenSpacesCheck-') as tmp:
             folder = Path(tmp)
             try:

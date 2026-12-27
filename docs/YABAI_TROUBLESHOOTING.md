@@ -37,6 +37,33 @@ Both current labels are `com.asmvik.yabai` and `com.asmvik.skhd`. The doctor als
 recognizes legacy `com.koekeishiya.*` labels; investigate duplicate labels rather
 than installing another service.
 
+## Login agent cleanup on 2026-12-27
+
+On macOS 27.3.1 (26C91), the current and legacy yabai login plists both
+pointed to the same signed fork binary with RunAtLoad enabled. Only
+`com.asmvik.yabai` was running. The inactive legacy plist was backed up
+under `~/dotfiles-backups/legacy-yabai-20261227-Xz3LeH/` with its prior state.
+The original plist remains in place. Only its launchd label was disabled.
+Neither service was restarted. No binary, payload or sudo rule was replaced.
+
+Check again after a normal login. Expect the current labels enabled, the old
+yabai label disabled and only the two current labels loaded.
+
+```sh
+launchctl print-disabled "gui/$(id -u)" | grep -E 'yabai|skhd'
+~/.config/yabai/wm-doctor.sh report
+```
+
+To reverse the disable if deliberately returning to the legacy agent, use
+`launchctl enable "gui/$(id -u)/com.koekeishiya.yabai"`. Avoid enabling both
+at login. An enabled label by itself does not mean a service is loaded.
+
+The installed binary still matched the signed hash below, with live payload
+2.1.32 and capabilities 0x4D. The newer 2.1.34 source was not installed.
+The [live test](config-reference/yabai/REFERENCE.md#repeat-the-live-space-test)
+verified all 30 numbered shortcuts, Ctrl + Tab in both directions, both
+brackets and Finder routing. A fresh login has yet to be tested.
+
 ## Separate the failing layers
 
 - **Direct yabai focus fails:** inspect the Dock payload, local patch, current
