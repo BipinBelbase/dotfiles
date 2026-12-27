@@ -9,6 +9,15 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+import contextlib
+import io
+import sys
+from unittest.mock import patch
+
+sys.path.insert(0, str(ROOT / 'tools'))
+import ten_spaces as desks
+
+
 class Shortcuts(unittest.TestCase):
     def test_number_keys_use_only_yabai(self):
         config = (ROOT / 'stow/skhd/.config/skhd/skhdrc').read_text()
@@ -95,6 +104,58 @@ class Report(unittest.TestCase):
 
     def test_missing_logs(self):
         self.assertIn('No log file.', self.run_report('none'))
+
+
+class Desktops(unittest.TestCase):
+    def setUp(self):
+        self.y = (ROOT/'stow/yabai/.config/yabai/yabairc').read_bytes()
+        self.s = (ROOT/'stow/skhd/.config/skhd/skhdrc').read_bytes()
+
+    def test_standard_windows_only(self):
+        routes = desks.rules()
+        for rule in routes:
+            self.assertEqual(rule['role'], '^AXWindow$')
+            self.assertEqual(rule['subrole'], '^AXStandardWindow$')
+        for i, app in enumerate(['Finder', 'Zen', 'Ghostty', 'ChatGPT', 'Code', 'Safari',
+                                 'Google Chrome', 'Preview', 'Mail', 'Spotify'], 1):
+            matches = [r['space'] for r in routes if re.search(r['app'], app)]
+            self.assertEqual(matches, [str(i)])
+        self.assertFalse(any(re.search(r['app'], 'Google Chrome Helper') for r in routes))
+
+    def test_launchers(self):
+        for mods, app, index in [('cmd', 'Ghostty', 3), ('cmd + shift', 'Zen', 2)]:
+            self.assertIn(f'{mods} - return : {desks.YABAI} -m space --focus {index}; /usr/bin/open -a {app}',
+                          self.s.decode().splitlines())
+
+    def test_number_keys(self):
+        original = self.s.replace(b'cmd + ctrl + alt - ', b'cmd + shift - ')
+        with contextlib.redirect_stdout(io.StringIO()):
+            desks.validate([self.y, original], desks.SHIFT)
+            desks.validate([self.y, desks.alternate(original)], desks.TRIPLE)
+            self.assertEqual(desks.choose_move({}), desks.SHIFT)
+            used = {(0x120000, '3'): '28'}
+            self.assertEqual(desks.choose_move(used), desks.TRIPLE)
+            with self.assertRaises(RuntimeError):
+                desks.choose_move({**used, (0x1c0000, '5'): 'custom'})
+
+    def test_failed_rule_load_rolls_back_only_added_rules(self):
+        routes = desks.rules()
+        calls = []
+        def fake(*args):
+            calls.append(args)
+            if 'space=4' in args:
+                raise RuntimeError('failed route')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'skhdrc'
+            path.write_bytes(self.s)
+            existing = {routes[0]['label']: routes[0]}
+            with patch.object(desks, 'live_rules', return_value=existing), patch.object(desks, 'run', fake), \
+                    patch.object(desks, 'BACKUPS', Path(tmp)), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(RuntimeError, 'failed route'):
+                    desks.reload_config(path, self.s, self.s + b'# changed\n')
+            self.assertEqual(path.read_bytes(), self.s)
+            self.assertEqual([c[-1] for c in calls if '--remove' in c],
+                             [r['label'] for r in routes[1:3]])
 
 
 if __name__ == '__main__':

@@ -10,7 +10,11 @@ skhd listens for global keyboard shortcuts and sends commands to yabai or opens 
 | `Cmd + Shift + 1–9`, `Cmd + Shift + 0` | Move the current window to a Space and stay here |
 | `Cmd + Ctrl + 1–9`, `Cmd + Ctrl + 0` | Move the current window to a Space and follow it |
 
-This is the main i3-style workflow.
+Zero means desktop 10. The default send chord overlaps macOS screenshots on many Macs.
+[Check the local shortcuts](../yabai/REFERENCE.md#activate-and-check) before relying on it.
+If the helper detects a conflict, it offers Cmd + Ctrl + Option + digit for all ten sends.
+The jump and follow keys stay the same. Global Cmd + digits take priority over browser tab selection.
+Option + [ and Option + ] step through adjacent Spaces.
 
 ## Window focus
 
@@ -30,7 +34,7 @@ This is the main i3-style workflow.
 |---|---|
 | `Cmd + Shift + H/J/K/L` | Swap the current window in that direction; fall back to moving across displays |
 | `Cmd + Shift + Space` | Toggle floating and place the window in a 4×4 grid |
-| `Cmd + F` | Toggle yabai zoom-fullscreen |
+| `Option + Shift + F` | Toggle yabai zoom-fullscreen |
 | `Cmd + M` | Minimize the front window to the Dock (macOS default; not a skhd binding) |
 | `Cmd + Shift + Left/Right` | Resize horizontally |
 | `Cmd + Shift + Up/Down` | Resize vertically |
@@ -39,12 +43,12 @@ This is the main i3-style workflow.
 
 ## Applications
 
-For the difference between yabai zoom-fullscreen, native macOS Full Screen, and minimizing, see [Yabai Reference](../yabai/REFERENCE.md#maximize-fullscreen-and-minimize). In short: `Cmd + F` fills this Space and toggles back; use the green window button for macOS Full Screen; `Cmd + M` minimizes.
+For the difference between yabai zoom-fullscreen, native macOS Full Screen, and minimizing, see [Yabai Reference](../yabai/REFERENCE.md#maximize-fullscreen-and-minimize). In short: `Option + Shift + F` fills this Space and toggles back; use the green window button for macOS Full Screen; `Cmd + M` minimizes.
 
 | Shortcut | Action |
 |---|---|
-| `Cmd + Return` | Open or activate Ghostty |
-| `Cmd + Shift + Return` | Open or activate Zen Browser |
+| `Cmd + Return` | Focus Space 3 and open or activate Ghostty |
+| `Cmd + Shift + Return` | Focus Space 2 and open or activate Zen Browser |
 | `Cmd + Shift + R` | Run the yabai/skhd doctor restart and show a notification |
 
 ## skhd behavior
@@ -72,7 +76,6 @@ If the service is stopped:
 
 These are commented out and do not run:
 
-- Alternative native-fullscreen binding.
 - Alternative window insertion bindings.
 - Old window-to-space-and-focus duplicates.
 - Warp and recent-window experiments.

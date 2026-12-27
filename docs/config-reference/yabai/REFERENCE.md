@@ -2,13 +2,65 @@
 
 Yabai is the window manager and Space controller. It uses BSP tiling, similar to i3.
 
+## Ten desktops
+
+| Space | Purpose | Matched application names |
+|---|---|---|
+| 1 | files | Finder |
+| 2 | zen | Zen, Zen Browser, zen |
+| 3 | terminal | Ghostty, ghostty |
+| 4 | ai | ChatGPT, Claude, Codex, Ollama |
+| 5 | editors | Code, Visual Studio Code, PyCharm, PyCharm CE, Cursor, Zed, Xcode |
+| 6 | safari | Safari |
+| 7 | chrome | Google Chrome |
+| 8 | study | Preview, Notion, Books, Pages, Numbers, Keynote, Microsoft Word, Microsoft Excel, Microsoft PowerPoint |
+| 9 | inbox | Mail, Messages, Messenger, Slack, Discord, Microsoft Teams, Linear |
+| 10 | music | Spotify, Music, TV |
+
+The rules match new standard windows. Dialogs, existing windows and manual moves
+are left alone. The rules do not request a focus change. Cmd + Return goes to
+Ghostty on 3 and Cmd + Shift + Return goes to Zen on 2. Both reuse a running app.
+An existing window you moved elsewhere can still be activated there by macOS.
+
+## Activate and check
+
+Use ten ordinary desktops in positions 1–10. Check that automatic Space
+reordering is off in Desktop & Dock → Mission Control. A native fullscreen Space
+among the first ten or a conflicting Dock assignment can disrupt routing.
+The config does not create desktops or change system preferences.
+
+From the checkout linked to ~/.config, run the read-only check first.
+
+```sh
+python3 tools/ten_spaces.py
+python3 tools/ten_spaces.py --apply
+```
+
+The helper checks local bundles, symlinks, desktop order, and macOS symbolic
+shortcuts. It loads the ten named routes and requests a skhd reload without
+restarting services. If screenshot keys overlap, it backs up skhdrc and changes
+only the ten send shortcuts locally. Review the resulting Git diff. To restore
+the default bindings use `python3 tools/ten_spaces.py --undo` before editing
+skhdrc further. This leaves the tracked routing rules active.
+
+Test Cmd + 2 and Cmd + 3. Open a new Safari window from 3 and confirm it lands
+on 6. With a disposable standard window, test send, then move-and-follow back.
+Run the check again to see observed app locations. These checks cannot detect
+every third-party hotkey or confirm keyboard event delivery.
+
+If you used the standalone TenSpaces.py on main, inspect your local diff before
+switching branches. Keep a backup or use its own --undo first. To roll back
+the entire feature, switch to the original clean checkout and reload the
+previous configuration using the existing wm-doctor.sh restart command.
+That restart affects both services.
+
 ## Maximize, fullscreen, and minimize
 
-When two windows share a Space, yabai arranges them side by side (or in your current tiling layout). Focus the one you want with `Cmd + H/J/K/L`, then press `Cmd + F` to make it fill the current Space. Press `Cmd + F` again to restore the tiled layout. This is yabai's reversible `zoom-fullscreen`; it does not create a new macOS Space.
+When two windows share a Space, yabai arranges them side by side (or in your current tiling layout). Focus the one you want with `Cmd + H/J/K/L`, then press `Option + Shift + F` to make it fill the current Space. Press `Option + Shift + F` again to restore the tiled layout. This is yabai's reversible `zoom-fullscreen`; it does not create a new macOS Space.
 
-macOS Full Screen is different: use the window's green button to enter or leave native Full Screen. That moves the app into its own macOS Space. The `Alt + Shift + F` native-fullscreen binding shown commented out in `skhdrc` is disabled, so it is not a working shortcut right now.
+macOS Full Screen is different: use the window's green button to enter or leave native Full Screen. That moves the app into its own macOS Space. Use the yabai zoom shortcut to keep the desktop numbering stable.
 
-To minimize the focused window to the Dock, use macOS's `Cmd + M`. This is the standard macOS shortcut, not a custom yabai/skhd binding. `Cmd + F` is the useful maximize/restore shortcut for keeping the app in the same Space. `Cmd + Shift + Space` is not maximize: it toggles floating and applies your configured grid placement.
+To minimize the focused window to the Dock, use macOS's `Cmd + M`. This is the standard macOS shortcut, not a custom yabai/skhd binding. `Option + Shift + F` is the useful maximize/restore shortcut for keeping the app in the same Space. `Cmd + Shift + Space` is not maximize: it toggles floating and applies your configured grid placement.
 
 See [yabai window commands](https://github.com/asmvik/yabai/wiki/Commands) for the zoom and native-fullscreen command distinction, and [Apple's Full Screen guide](https://support.apple.com/en-bw/guide/mac-help/mchl9c21d2be/mac) for the green button behavior.
 
@@ -35,6 +87,7 @@ See [yabai window commands](https://github.com/asmvik/yabai/wiki/Commands) for t
 
 These windows are left floating or managed by macOS:
 
+- Finder and Preview
 - Music
 - TV
 - System Settings and System Preferences

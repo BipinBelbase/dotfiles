@@ -73,6 +73,20 @@ yabai -m rule --add app="^GIMP$" manage=off
 yabai -m rule --add app="^VMware Fusion$" manage=off
 yabai -m rule --add app="^VMware Fusion Tech Preview$" manage=off
 yabai -m rule --add app="^vmware-vmx$" manage=off
+
+# Ten numbered desktops. Standard new windows only. Keep existing float rules.
+# No focus flag here. The two launch shortcuts explicitly select their desktop.
+yabai -m rule --add label=bipin-desk-files 'app=^(Finder)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=1
+yabai -m rule --add label=bipin-desk-zen 'app=^(Zen|Zen Browser|zen)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=2
+yabai -m rule --add label=bipin-desk-terminal 'app=^(Ghostty|ghostty)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=3
+yabai -m rule --add label=bipin-desk-ai 'app=^(ChatGPT|Claude|Codex|Ollama)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=4
+yabai -m rule --add label=bipin-desk-editors 'app=^(Code|Visual Studio Code|PyCharm|PyCharm CE|Cursor|Zed|Xcode)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=5
+yabai -m rule --add label=bipin-desk-safari 'app=^(Safari)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=6
+yabai -m rule --add label=bipin-desk-chrome 'app=^(Google Chrome)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=7
+yabai -m rule --add label=bipin-desk-study 'app=^(Preview|Notion|Books|Pages|Numbers|Keynote|Microsoft Word|Microsoft Excel|Microsoft PowerPoint)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=8
+yabai -m rule --add label=bipin-desk-inbox 'app=^(Mail|Messages|Messenger|Slack|Discord|Microsoft Teams|Linear)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=9
+yabai -m rule --add label=bipin-desk-music 'app=^(Spotify|Music|TV)$' 'role=^AXWindow$' 'subrole=^AXStandardWindow$' space=10
+
 # ─── AUTO REFLOW ON DISPLAY CHANGE ───────────────────────────────────────────
 
 yabai -m signal --add event=display_added   action="yabai -m space --balance"
