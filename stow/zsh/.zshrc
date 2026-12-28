@@ -63,16 +63,13 @@ function brew() {
 # ——————————————————————————————
 
 
-function nvim() {
-  :
-  echo "Please vim command"
-}
-
-# Detect OS and alias vim accordingly
-if [[ "$OSTYPE" == "linux-gnu"* ]]; then
-  alias vim='/usr/bin/nvim'       # Linux typical path
-elif [[ "$OSTYPE" == "darwin"* ]]; then
-  alias vim="$HOMEBREW_PREFIX/bin/nvim"  # macOS Homebrew path
+# Use PATH so both Homebrew and version managers work. Keep system vim
+# available when Neovim is missing.
+if (( $+commands[nvim] )); then
+  alias vim='nvim'
+  alias v='nvim'
+  export EDITOR="${EDITOR:-nvim}"
+  export VISUAL="${VISUAL:-$EDITOR}"
 fi
 alias ..='cd ..'
 alias python='python3'

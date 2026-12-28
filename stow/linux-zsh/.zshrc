@@ -73,6 +73,7 @@ fi
 
 if command -v nvim >/dev/null 2>&1; then
   alias vim='nvim'
+  alias v='nvim'
 fi
 if command -v tmux >/dev/null 2>&1; then
   alias reloadtm='tmux source-file ~/.tmux.conf'
