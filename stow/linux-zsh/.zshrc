@@ -98,6 +98,11 @@ if command -v zoxide >/dev/null 2>&1; then
   eval "$(zoxide init zsh)"
 fi
 
+# Shift+J and Shift+K move down and up in every fuzzy list. Lower case still types,
+# and a lower-case search also finds capitals.
+[[ ${FZF_DEFAULT_OPTS:-} == *J:down* ]] ||
+  export FZF_DEFAULT_OPTS="--bind=J:down,K:up${FZF_DEFAULT_OPTS:+ $FZF_DEFAULT_OPTS}"
+
 if command -v fzf >/dev/null 2>&1; then
   for fzf_init in /usr/share/fzf/key-bindings.zsh /usr/share/fzf/shell/key-bindings.zsh /usr/share/doc/fzf/examples/key-bindings.zsh; do
     [[ -r "$fzf_init" ]] && source "$fzf_init" && break

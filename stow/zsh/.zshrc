@@ -294,6 +294,11 @@ if [[ -d "$HOMEBREW_PREFIX/opt/rustup/bin" ]]; then
   export PATH="$HOMEBREW_PREFIX/opt/rustup/bin:$PATH"
 fi
 
+# Shift+J and Shift+K move down and up in every fuzzy list. Lower case still types,
+# and a lower-case search also finds capitals.
+[[ ${FZF_DEFAULT_OPTS:-} == *J:down* ]] ||
+  export FZF_DEFAULT_OPTS="--bind=J:down,K:up${FZF_DEFAULT_OPTS:+ $FZF_DEFAULT_OPTS}"
+
 # Bind Ctrl+F to your tmux‑sessionizer script via a ZLE widget
 # ───────────────────────────────────────────────────────
 # Submit through zsh so tmux can attach using the interactive terminal.
@@ -307,6 +312,9 @@ zle -N tmux_sessionizer_widget
 #    resets key bindings at the first prompt, so bindings made directly here
 #    were lost (Ctrl+F moved the cursor and Ctrl+Y yanked instead).
 zvm_after_init() {
+  # Ctrl+R searches old commands, Ctrl+T files and Alt+C folders. Tab stays as it was.
+  local fzf_keys="$HOMEBREW_PREFIX/opt/fzf/shell/key-bindings.zsh"
+  [[ -r $fzf_keys ]] && source "$fzf_keys"
   bindkey '^F' tmux_sessionizer_widget
   bindkey '^Y' autosuggest-accept
 }
