@@ -1,110 +1,126 @@
-# tmux Reference
+# Terminal field guide
 
-tmux manages terminal sessions, windows, and panes inside Ghostty.
+**NOT TESTED ON MAC** applies throughout to macOS, Ghostty, skhd and yabai.
+These are the repository settings. Check the running configuration before relying on them.
 
-The active configuration is:
+**Prefix** means press Ctrl+Space together, release both, then type the next key.
+Capital letters use Shift. Keep this prefix unless input switching intercepts it.
 
-`stow/tmux/.tmux.conf`
+## Start here
 
-The tmux prefix is:
-
-`Ctrl + Space`
-
-Press the prefix, release it, then press the next key.
-
-## General settings
-
-- Windows and panes start at number 1.
-- Windows are renumbered after one is closed.
-- Extended keyboard keys and focus events are enabled.
-- Repeated pane movement is supported.
-- Mouse support is enabled.
-- Scrollback history is set to 20,000 lines.
-- Terminal color support is configured for Ghostty.
-- The status bar is enabled and shows the session, window name/number, and date/time.
-- The active pane has a bright border; inactive panes use a dark border.
-
-## Panes
-
-| Shortcut | Action |
+| What you need | Keys |
 |---|---|
-| `Prefix`, then `\` | Split left/right |
-| `Prefix`, then `-` | Split top/bottom |
-| `Prefix`, then `h/j/k/l` | Move to the left/down/up/right pane |
-| `Prefix`, then `e` | Kill all other panes, keeping the current pane |
-| `Ctrl + [` | Enter vi copy mode |
-| `v` in copy mode | Start a selection |
-| `y` in copy mode | Copy the selection to the macOS clipboard and exit copy mode |
+| Open a project | Ctrl+F, Prefix f, or `ff personal alex` then Enter |
+| Change directory in this shell | `j personal alex` or `fzd alex` |
+| Search for a forgotten shortcut | Prefix K or `ff --keys` |
+| Pick an existing session | Prefix s, arrows, Enter |
+| Go back to the previous session | Prefix Tab |
+| Save and leave the session running | Neovim `:wa`, check for errors, then Prefix d |
+| End the current project session | Prefix X, check the name, then y |
+| Switch desktops on the configured Mac | Cmd+2 for the browser, Cmd+3 for the terminal |
 
-tmux uses vi-style keys in copy mode.
+## Open a project without a chain of cd commands
 
-## Windows
+Imagine the path is `~/Projects/Personal/alexandria-the-real-alex`.
 
-| Shortcut | Action |
+- To work there regularly, type `ff personal alex`. The search opens with those
+  words filled in. Check the whole path, move with the arrows and press Enter.
+  Escape cancels. The same picker opens empty with Ctrl+F or Prefix f.
+- To stay in this pane, type `j personal alex`. If zoxide knows a match it jumps
+  directly. Otherwise the directory picker opens. `fzd alex` always shows the picker.
+  Check `pwd` before acting on an automatic match. Cancelling leaves the directory alone.
+- Inside tmux, `ff` opens a temporary window so the existing shell and its working
+  directory survive. Outside tmux it attaches directly. `j` and `fzd` never attach.
+- The scan starts at HOME. It skips .git, .cache, .local, .oh-my-zsh, .tmux,
+  .npm, node_modules, .venv and __pycache__. The Mac picker also skips Library,
+  raycast and .DS_Store directories. Hidden folders outside these exclusions can appear.
+  Paths with spaces work. The line-based picker does not handle embedded newlines.
+- A new session starts in the selected folder. Reopening an existing session keeps
+  its current windows, running jobs and directories. The final folder name becomes
+  the session name. Periods and colons become underscores. Linux also normalizes
+  characters outside letters, digits, underscores and hyphens.
+- **Same folder name, different path?** Two folders called `backend` can share a
+  session name. Check `pwd`. For the second one use an explicit name, for example
+  `tmux new-session -ds uni-backend -c "$HOME/University/backend"` then Prefix s.
+  Renaming a picker-created session can cause the next visit to create a new session.
+
+## Search the controls
+
+Prefix K opens a read-only list. Search for `rename`, `delete`, `other`, `detach`,
+`split` or `directory`. Enter and Escape dismiss the list. Nothing in it runs.
+`ff --keys` opens the same guide from zsh. This is a curated guide.
+
+Prefix ? shows tmux's actual key bindings, including plugin changes. In vi copy
+mode use `/`, a command such as `switch-client`, Enter, then `n` for the next hit
+and `q` to leave. From the shell, `tmux list-keys | fzf` searches the live list.
+
+## Sessions, windows and panes
+
+A session holds a project. Windows hold activities. Panes show activities side by side.
+For Alexandria, use window 1 for Neovim, 2 for Codex and 3 for tests. Create them
+as you need them. The picker creates only the initial window.
+
+| Keys after Prefix | What happens |
 |---|---|
-| `Prefix`, then `1–9` | Jump to tmux window 1–9 |
+| s or m | Choose a session. In the tree, x targets the highlighted item, which can also be a pane or window. Check the row carefully. |
+| Tab | Toggle to this client's last session if it still exists |
+| n / p | Next / previous session in name order |
+| $ | Rename session. Edit the prefilled name and press Enter. |
+| d | Detach this client. Processes keep running under normal settings. |
+| X | Confirm deletion of this session. n cancels. |
+| Q | Confirm deletion of **every other session** on this server. n cancels. |
+| c / , | Create a window / rename the current window |
+| 1 through 9 | Select a window by number |
+| `\` / `-` | Split left and right / top and bottom in the pane directory |
+| h j k l | Move left, down, up or right, with repeat support |
+| e | Confirm deletion of all other panes in the current window |
+| f / K | Open project picker / search shortcut guide |
+| o | Open current pane directory using Finder or the Linux helper |
+| r | Reload ~/.tmux.conf |
+| Ctrl+Space | Forward the prefix to nested tmux |
 
-Window and pane numbering starts at 1. Windows are renumbered when one is closed.
+**Without Prefix**, Ctrl+[ enters vi copy mode where supported. Use v to select
+and y to copy and leave. The Mac profile uses pbcopy. Linux uses dotfiles-copy
+and skips the Ctrl+[ override on tmux older than 3.5 to avoid an Escape conflict.
+Check Escape in Neovim on the installed version.
 
-## Sessions and projects
+### Shell commands
 
-Use one session per project/repository. Windows are activities inside that project:
-window 1 for code/Neovim, window 2 for AI/Codex, and window 3 for run/tests/server.
-This is a suggested workflow; these windows are not created automatically.
-Use panes for processes that should be visible simultaneously.
-
-| Shortcut | Action |
+| Command | Behavior |
 |---|---|
-| `Prefix`, then `Tab` | Switch to the last session used by this client; press again to toggle back |
-| `Prefix`, then `n` | Next tmux session |
-| `Prefix`, then `p` | Previous tmux session |
-| `Prefix`, then `s` | Choose a tmux session |
-| `Prefix`, then `m` | Choose a tmux session |
-| `Prefix`, then `f` | Open the project picker in a new tmux window |
-| `Ctrl + F` | Open the project picker directly |
+| `tm api` | Create or switch to api. Outside tmux create or attach. With no argument the existing default is bipinbelbase. |
+| `tls` / `tma` / `tas api` | List sessions / attach / attach by name |
+| `trs old new` | Rename a target session |
+| `tks api` | Immediately kill the named session without the keyboard confirmation |
+| `tksa` | Mac legacy alias for kill-server. Destroys **all** sessions on the server with no prompt. Avoid it. |
+| `q` then Enter | zsh exit. With the usual settings the pane closes when its shell exits. |
+| `reloadtm` | Source ~/.tmux.conf |
 
-`Prefix + Tab` needs a previously visited session that still exists.
-`n`/`p` navigate sessions in name order, not windows or visit history.
+Deleting a session affects other clients sharing it. Unshared windows and their
+processes can be lost. With detach-on-destroy off, tmux switches to the most
+recently active remaining session. When none remain the client ends. There is
+no undo for a terminated process.
 
-## How the project picker works
+## General settings and verification
 
-The project picker searches your home directory with `fzf`. It skips heavy or irrelevant directories such as Library, `.local`, `.npm`, `.cache`, `.oh-my-zsh`, and repository `.git` directories.
+Window and pane numbers start at 1. Windows renumber after closing. Mouse,
+focus events and extended keys are enabled. History holds 20,000 lines per pane.
+The status bar shows session, window, date and time. The brighter border marks
+the active pane. Both files set escape-time to zero once.
 
-When you choose a folder:
+`Prefix r` or `tmux source-file ~/.tmux.conf` reloads tmux only. Open a fresh
+login terminal to test shell startup. Avoid sourcing .zprofile in a working shell.
 
-1. Its folder name becomes the tmux session name.
-2. Dots in the name become underscores.
-3. If the session does not exist, tmux creates it in that folder.
-4. If the session already exists, tmux reuses it.
-5. From outside tmux, it attaches to that session.
-6. From inside tmux, it switches to that session.
+```sh
+tmux show-options -gv prefix
+tmux show-options -gv detach-on-destroy
+tmux show-options -gv destroy-unattached
+tmux show-options -sv escape-time
+tmux list-keys -T prefix | grep -E 'Tab|confirm-before|sessionizer'
+tmux list-keys -T root | grep 'C-f'
+```
 
-This means you can move to a project without manually typing `cd`, creating a session, or remembering the session name.
+Expect C-Space, off, off under normal defaults, and 0. Test A → B → Prefix Tab
+→ A → Prefix Tab → B. A reload does not restart the desktop tools.
 
-## Other controls
-
-| Shortcut | Action |
-|---|---|
-| `Prefix`, then `r` | Reload `~/.tmux.conf` |
-| `Prefix`, then `o` | Open the current pane directory in Finder |
-| `Prefix`, then `C-Space` | Send the tmux prefix to a nested tmux session |
-
-## Useful mental workflow
-
-1. Open Ghostty with `Cmd + Return`.
-2. Press `Ctrl + F` and choose a project.
-3. Use `Prefix`, then `1`, `2`, or `3` to select an activity window.
-4. Split panes with `Prefix`, then `\` or `-` when processes need to stay visible together; move with `h/j/k/l` after the prefix.
-5. Choose another project with `Ctrl + F`, then use `Prefix + Tab` to toggle between the two sessions. Use `Prefix + s` or `m` to choose any session.
-
-## Reloading
-
-Inside tmux:
-
-`Prefix`, then `r`, or run `tmux source-file ~/.tmux.conf`.
-
-Verify the binding with `tmux list-keys -T prefix | grep 'Tab'`;
-it should show `bind-key -T prefix Tab switch-client -l` (spacing may vary).
-Manual test: session A → session B → `Prefix + Tab` → A → `Prefix + Tab` → B.
-
-The tmux config is separate from yabai and skhd. Reloading tmux does not restart the window manager.
+For startup, recovery and the test procedure, see [the review handoff](HANDOFF.md).

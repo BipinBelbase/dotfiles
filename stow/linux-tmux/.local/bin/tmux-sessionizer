@@ -6,23 +6,60 @@ command -v fzf >/dev/null 2>&1 || {
   exit 1
 }
 
-# fzf can return a pick while find is still listing (find then dies of
-# SIGPIPE), and find also fails on unreadable folders. Neither may discard
-# the pick: only fzf's own status (non-zero when cancelled) decides.
+# This picker only displays text. Never send a selection to the shell.
+if [[ ${1:-} == --keys ]]; then
+  fzf --layout=reverse --prompt='Keys > ' --header='Prefix = Ctrl+Space, then release. Esc or Enter closes help.' \
+    --query="${2:-}" >/dev/null <<'KEYS' || exit 0
+Ctrl+F / Prefix f / ff    Find a directory and create or switch project session
+ff personal api           Start project search with a query
+j personal api            Change directory here (zoxide first, then fuzzy search)
+fzd                       Browse folders and change directory here
+Prefix K / ff --keys      Search this shortcut guide
+Prefix ?                  List live tmux bindings
+Prefix s / Prefix m       List sessions and switch with Enter
+Prefix Tab                Return to last session
+Prefix n / Prefix p       Next / previous session
+Prefix $                  Rename current session
+Prefix d                  Detach and keep work running
+Prefix X                  Delete current session after confirmation
+Prefix Q                  Delete all OTHER sessions after confirmation
+Prefix c / Prefix 1-9     Create window / select window
+Prefix ,                  Rename window
+Prefix \\ / Prefix -       Split left-right / top-bottom
+Prefix h j k l            Focus pane left down up right
+Prefix e                  Delete other panes after confirmation
+Prefix r                  Reload ~/.tmux.conf
+q + Enter                 Exit current zsh shell
+:w / :wa / ZZ             Neovim save / save all / save if changed and close
+KEYS
+  exit 0
+fi
+
+print_only=false
+if [[ ${1:-} == --print ]]; then
+  print_only=true
+  shift
+fi
+
+# A quick selection can close the pipe early. Keep it even if find gets
+# SIGPIPE or cannot read a directory. Cancellation must do nothing.
 selected=$(
   {
-    find "$HOME" \
-      -type d \( -name .git -o -name node_modules -o -name .cache \
-        -o -name .local -o -name .oh-my-zsh -o -name .tmux \) -prune -o \
+    find "$HOME" -type d \( -name .git -o -name node_modules -o -name .cache \
+      -o -name .local -o -name .oh-my-zsh -o -name .tmux -o -name .venv \
+      -o -name .npm -o -name __pycache__ \) -prune -o \
       -type d -print 2>/dev/null || true
-  } | fzf
+  } | fzf --layout=reverse --prompt='Folder > ' --query="${1:-}" --no-multi
 ) || exit 0
-[[ -n "$selected" ]] || exit 0
+[[ -n "$selected" && -d "$selected" ]] || exit 0
+if $print_only; then
+  printf '%s\n' "$selected"
+  exit 0
+fi
 
 selected_name=$(basename "$selected" | tr '.:' '__')
 selected_name=${selected_name//[^[:alnum:]_-]/_}
 [[ -n "$selected_name" ]] || selected_name=home
-
 if [[ -z "${TMUX:-}" ]]; then
   exec tmux new-session -A -s "$selected_name" -c "$selected"
 fi

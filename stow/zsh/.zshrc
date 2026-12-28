@@ -3,8 +3,7 @@
 #############################
 # Suppress warnings by setting instant prompt to quiet (this avoids early console output issues):
 # this below is for the remembering 
-# j <CR> = find the directory and open
-# ff <CR> find dirctory and open new tmux session
+# j [query] changes directory here. ff [query] opens a project session.
 # jo <CR> find fild and open in the vim
 
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
@@ -204,29 +203,34 @@ jo() {
   ) && vim "$dir"
 }
 
+# Change this shell's directory. An empty selection must never become "cd".
 fzd() {
   local dir
-  dir=$(
-    fd --type d --hidden --exclude .git --exclude .tmux --exclude .local --exclude .oh-my-zsh --exclude .Trash --exclude Applications --exclude Library --exclude .cache --exclude  .npm --exclude  Movies --exclude  Music '' "$HOME" 2> /dev/null \
-    | fzf --height 60% --layout=reverse --border
-  ) && cd "$dir"
+  dir=$("$HOME/.local/bin/tmux-sessionizer" --print "$*") || return 1
+  [[ -n $dir && -d $dir ]] || return 0
+  cd "$dir"
 }
+
 j() {
-  if [ "$#" -eq 0 ]; then
-      fzd
+  local dir
+  if (( $# )) && command -v zoxide >/dev/null &&
+     dir=$(zoxide query -- "$@" 2>/dev/null) && [[ -d $dir ]]; then
+    cd "$dir"
   else
-    local target
-    target=$(zoxide query "$*")
-    if [ $? -eq 0 ]; then
-      cd "$target"
-    else
-      cd "$(zoxide query -l | fzd)"
-    fi
+    fzd "$@"
   fi
 }
 
+# Pass the query as a separate argument, never as shell code.
+ff() {
+  local picker="$HOME/.local/bin/tmux-sessionizer"
+  if [[ -n $TMUX ]]; then
+    tmux new-window "$picker" "$*"
+  else
+    "$picker" "$*"
+  fi
+}
 
-#good
 tm() {
   local default_name="bipinbelbase"
   local session_name="${1:-$default_name}"
@@ -239,15 +243,16 @@ tm() {
   if [ -z "$TMUX" ]; then
     # Outside tmux: Start a new tmux session (interactive)
     echo "🚀 Launching tmux session: $session_name"
-    tmux new -s "$session_name"
+    tmux new-session -A -s "$session_name"
   else
     # Inside tmux: Create a new session in background
-    if tmux has-session -t "$session_name" 2>/dev/null; then
+    if tmux has-session -t="$session_name" 2>/dev/null; then
       echo "⚠️ Session '$session_name' already exists. Switching to it..."
       tmux switch-client -t "$session_name"
     else
       echo "✨ Creating new tmux session: $session_name"
-      tmux new-session -d -s "$session_name" && echo "✅ Created session: $session_name"
+      tmux new-session -d -s "$session_name" || return 1
+      echo "✅ Created session: $session_name"
       tmux switch-client -t "$session_name"
     fi
   fi
@@ -289,23 +294,11 @@ if [[ -d "$HOMEBREW_PREFIX/opt/rustup/bin" ]]; then
   export PATH="$HOMEBREW_PREFIX/opt/rustup/bin:$PATH"
 fi
 
-# Define a function named "ff"
-ff() {
-    if [ -n "$TMUX" ]; then
-        # Inside tmux
-        tmux new-window "$HOME/.local/bin/tmux-sessionizer"
-    else
-        # Outside tmux
-        "$HOME/.local/bin/tmux-sessionizer"
-    fi
-}
-
-# ───────────────────────────────────────────────────────
 # Bind Ctrl+F to your tmux‑sessionizer script via a ZLE widget
 # ───────────────────────────────────────────────────────
 # Submit through zsh so tmux can attach using the interactive terminal.
 tmux_sessionizer_widget() {
-  BUFFER='~/.local/bin/tmux-sessionizer'
+  BUFFER='ff'
   zle accept-line
 }
 # 2) Register it as a ZLE widget
@@ -320,7 +313,9 @@ zvm_after_init() {
 
 # Enable menu-style completions
 zstyle ':completion:*' menu select
-eval "$(zoxide init zsh)"
+if command -v zoxide >/dev/null; then
+  eval "$(zoxide init zsh)"
+fi
 
 
 

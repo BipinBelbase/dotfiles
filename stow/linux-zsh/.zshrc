@@ -4,6 +4,15 @@
 [[ -r /etc/zsh/zshrc ]] && source /etc/zsh/zshrc
 
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.local/opt/nvim/bin:$PATH"
+# Auto-attach only at a real prompt. Leave a usable shell on startup failure.
+if [[ -t 0 && -t 1 && -o interactive && -z ${ZSH_EXECUTION_STRING:-} &&
+      -z ${TMUX:-} && -z ${NO_TMUX:-} ]] && command -v tmux >/dev/null 2>&1; then
+  if tmux new-session -A -s "$USER"; then
+    exit 0
+  fi
+  print -u2 'tmux failed. Continuing in zsh.'
+fi
+
 export EDITOR="${DOTFILES_EDITOR:-$(command -v nvim || command -v vim || command -v nano || printf vi)}"
 export VISUAL="$EDITOR"
 
@@ -68,10 +77,13 @@ if command -v tmux >/dev/null 2>&1; then
   alias reloadtm='tmux source-file ~/.tmux.conf'
   alias tma='tmux attach'
   alias tls='tmux ls'
+  alias tas='tmux attach -t'
+  alias tks='tmux kill-session -t'
+  alias trs='tmux rename-session -t'
   tm() {
     local session_name=${1:-bipinbelbase}
     if [[ -n "$TMUX" ]]; then
-      if tmux has-session -t "$session_name" 2>/dev/null; then
+      if tmux has-session -t="$session_name" 2>/dev/null; then
         tmux switch-client -t "$session_name"
       else
         tmux new-session -d -s "$session_name" && tmux switch-client -t "$session_name"
@@ -92,23 +104,37 @@ if command -v fzf >/dev/null 2>&1; then
   done
 fi
 
-if command -v tmux-sessionizer >/dev/null 2>&1; then
-  tmux_sessionizer_widget() {
-    BUFFER=''
-    tmux-sessionizer
-    zle reset-prompt
-  }
-  zle -N tmux_sessionizer_widget
-  bindkey '^F' tmux_sessionizer_widget
-  ff() {
-    if [[ -n "$TMUX" ]]; then
-      tmux new-window "$HOME/.local/bin/tmux-sessionizer"
-    else
-      tmux-sessionizer
-    fi
-  }
-fi
+# Change this shell's directory. An empty selection must never become "cd".
+fzd() {
+  local dir
+  dir=$("$HOME/.local/bin/tmux-sessionizer" --print "$*") || return 1
+  [[ -n $dir && -d $dir ]] || return 0
+  cd "$dir"
+}
 
-if [[ -o interactive ]] && command -v tmux >/dev/null 2>&1 && [[ -z "$TMUX" ]]; then
-  tmux attach -t "$USER" 2>/dev/null || tmux new-session -s "$USER"
-fi
+j() {
+  local dir
+  if (( $# )) && command -v zoxide >/dev/null &&
+     dir=$(zoxide query -- "$@" 2>/dev/null) && [[ -d $dir ]]; then
+    cd "$dir"
+  else
+    fzd "$@"
+  fi
+}
+
+# Pass the query as a separate argument, never as shell code.
+ff() {
+  local picker="$HOME/.local/bin/tmux-sessionizer"
+  if [[ -n $TMUX ]]; then
+    tmux new-window "$picker" "$*"
+  else
+    "$picker" "$*"
+  fi
+}
+
+tmux_sessionizer_widget() {
+  BUFFER='ff'
+  zle accept-line
+}
+zle -N tmux_sessionizer_widget
+bindkey '^F' tmux_sessionizer_widget

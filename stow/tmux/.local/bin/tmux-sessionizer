@@ -1,28 +1,69 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-selected=$(find "$HOME" \
-    -type d -name '.git' -prune -o \
-    -type d -name 'Library' -prune -o \
-    -type d -name '.local' -prune -o \
-    -type d -name 'raycast' -prune -o \
-    -type d -name '.npm' -prune -o \
-    -type d -name '.cache' -prune -o \
-    -type d -name '.DS_Store' -prune -o \
-    -type d -name '.oh-my-zsh' -prune -o \
-    -type d -print | fzf) || exit 0
+command -v fzf >/dev/null 2>&1 || {
+  printf '%s\n' 'tmux-sessionizer requires fzf.' >&2
+  exit 1
+}
 
-# tmux turns '.' and ':' into '_' in session names; match it so the
-# has-session and switch-client lookups below find the session again.
+# This picker only displays text. Never send a selection to the shell.
+if [[ ${1:-} == --keys ]]; then
+  fzf --layout=reverse --prompt='Keys > ' --header='Prefix = Ctrl+Space, then release. Esc or Enter closes help.' \
+    --query="${2:-}" >/dev/null <<'KEYS' || exit 0
+Ctrl+F / Prefix f / ff    Find a directory and create or switch project session
+ff personal api           Start project search with a query
+j personal api            Change directory here (zoxide first, then fuzzy search)
+fzd                       Browse folders and change directory here
+Prefix K / ff --keys      Search this shortcut guide
+Prefix ?                  List live tmux bindings
+Prefix s / Prefix m       List sessions and switch with Enter
+Prefix Tab                Return to last session
+Prefix n / Prefix p       Next / previous session
+Prefix $                  Rename current session
+Prefix d                  Detach and keep work running
+Prefix X                  Delete current session after confirmation
+Prefix Q                  Delete all OTHER sessions after confirmation
+Prefix c / Prefix 1-9     Create window / select window
+Prefix ,                  Rename window
+Prefix \\ / Prefix -       Split left-right / top-bottom
+Prefix h j k l            Focus pane left down up right
+Prefix e                  Delete other panes after confirmation
+Prefix r                  Reload ~/.tmux.conf
+q + Enter                 Exit current zsh shell
+:w / :wa / ZZ             Neovim save / save all / save if changed and close
+KEYS
+  exit 0
+fi
+
+print_only=false
+if [[ ${1:-} == --print ]]; then
+  print_only=true
+  shift
+fi
+
+# A quick selection can close the pipe early. Keep it even if find gets
+# SIGPIPE or cannot read a directory. Cancellation must do nothing.
+selected=$(
+  {
+    find "$HOME" -type d \( -name .git -o -name node_modules -o -name .cache \
+      -o -name .local -o -name .oh-my-zsh -o -name .tmux -o -name .venv \
+      -o -name .npm -o -name __pycache__ -o -name Library -o -name raycast -o -name .DS_Store \) -prune -o \
+      -type d -print 2>/dev/null || true
+  } | fzf --layout=reverse --prompt='Folder > ' --query="${1:-}" --no-multi
+) || exit 0
+[[ -n "$selected" && -d "$selected" ]] || exit 0
+if $print_only; then
+  printf '%s\n' "$selected"
+  exit 0
+fi
+
 selected_name=$(basename "$selected" | tr '.:' '__')
 
-if [[ -z $TMUX ]]; then
-    # Outside tmux: attach or create
-    tmux new-session -A -s "$selected_name" -c "$selected"
-else
-    # Inside tmux: create the session if not exists
-    if ! tmux has-session -t="$selected_name" 2>/dev/null; then
-        tmux new-session -ds "$selected_name" -c "$selected"
-    fi
-    # Open a new window and attach to the session using nested tmux
-    tmux switch-client -t "$selected_name"
+if [[ -z "${TMUX:-}" ]]; then
+  exec tmux new-session -A -s "$selected_name" -c "$selected"
 fi
+
+if ! tmux has-session -t="$selected_name" 2>/dev/null; then
+  tmux new-session -ds "$selected_name" -c "$selected"
+fi
+exec tmux switch-client -t "$selected_name"
