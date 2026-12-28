@@ -267,6 +267,22 @@ def same_name(lab):
     assert lab.sessions() == {"one", "src", "web_src"}
 
 
+def renamed(lab):
+    """Return to a renamed session even after changing the pane directory."""
+    lab.start("one")
+    lab.inner("new-session", "-ds", "editing", "-c", str(lab.home / "Projects/alexandria"))
+    lab.inner("send-keys", "-t", "=editing:", "cd docs", "Enter")
+    lab.until(lambda: lab.inner("display-message", "-p", "-t", "=editing:",
+                               "#{pane_current_path}").endswith("/docs"), "cd docs")
+    lab.inner("rename-session", "-t", "=editing", "renamed")
+    lab.blocks()
+    lab.keys("-l", "/alexandria$")
+    lab.shows("  1/")
+    lab.keys("Enter")
+    lab.lands_on("renamed")
+    assert lab.sessions() == {"one", "renamed"}
+
+
 def type_ahead(lab):
     """Ctrl+F and Enter hit together: nothing may reach the shell underneath."""
     lab.start("one", "two")
@@ -397,7 +413,7 @@ def no_fzf(lab):
 
 SCENARIOS = {f.__name__: f for f in (
     layout, moving, numbers, delete, delete_here, typing, search_moves, only_session, same_name,
-    type_ahead, odd_names, many, narrow, tiny, two_windows, outside, hang_up, new_window, no_fzf)}
+    renamed, type_ahead, odd_names, many, narrow, tiny, two_windows, outside, hang_up, new_window, no_fzf)}
 SIZES = {"many": (90, 30), "narrow": (50, 34), "tiny": (30, 11)}
 
 if __name__ == "__main__":

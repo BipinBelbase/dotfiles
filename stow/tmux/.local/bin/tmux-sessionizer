@@ -71,7 +71,18 @@ session_name() {
 # One session per folder. When another folder already owns the name, add the
 # parent's name, then its parent's, so api/src and web/src stay apart.
 open_folder() {
-  local folder=$1 parent=$1 name owner
+  local folder=$1 parent=$1 name owner id match=''
+  # A rename changes the label, not the project. Use the session's starting
+  # directory, never the current pane's (an editor may have changed it).
+  # If several sessions started here, fall back to the normal name rules.
+  while IFS=: read -r id owner; do
+    [[ $owner == "$folder" ]] || continue
+    if [[ -n $match ]]; then match=''; break; fi
+    match=$id
+  done < <(tmux list-sessions -F '#{session_id}:#{session_path}' 2>/dev/null)
+  command -v zoxide >/dev/null 2>&1 && zoxide add "$folder" 2>/dev/null
+  [[ -z $match ]] || open_session "$match"
+
   name=$(session_name "$folder")
   while tmux has-session -t "=$name" 2>/dev/null; do
     owner=$(tmux display-message -p -t "=$name:" '#{session_path}' 2>/dev/null)
@@ -80,14 +91,15 @@ open_folder() {
     [[ -n $parent ]] || break
     name=$(session_name "$parent")_$name
   done
-  command -v zoxide >/dev/null 2>&1 && zoxide add "$folder" 2>/dev/null
 
   if [[ -z ${TMUX:-} ]]; then
     leave_screen
     exec tmux new-session -A -s "$name" -c "$folder"
   fi
-  tmux has-session -t "=$name" 2>/dev/null || tmux new-session -ds "$name" -c "$folder"
-  open_session "$name"
+  if ! tmux has-session -t "=$name" 2>/dev/null; then
+    tmux new-session -ds "$name" -c "$folder" || return 1
+  fi
+  open_session "=$name"
 }
 
 # ------------------------------------------------------------------------ search

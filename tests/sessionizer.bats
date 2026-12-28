@@ -46,6 +46,7 @@ press_keys_with_fzf() {
 @test "switcher: Shift+J and Shift+K move in the search" { press_keys_with_fzf tmux search_moves; }
 @test "switcher: with one session the search opens at once" { press_keys_with_fzf tmux only_session; }
 @test "switcher: folders with the same name get their own sessions" { press_keys_with_fzf tmux same_name; }
+@test "switcher: reopening a folder respects session renames" { press_keys_with_fzf tmux renamed; }
 @test "switcher: a tiny window gets the search" { press_keys_with_fzf tmux tiny; }
 
 @test "switcher: the search lists used folders first, then shallow ones, each once" {
