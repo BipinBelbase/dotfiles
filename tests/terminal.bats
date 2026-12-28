@@ -26,7 +26,7 @@ setup() {
       grep -F "bind $key confirm-before " "$conf"
     done
   done
-  ! grep -q bindkey stow/zsh/.zprofile
+  if grep -q bindkey stow/zsh/.zprofile; then return 1; fi
 }
 
 @test "project help is searchable, read-only and independent of the directory scan" {
@@ -38,7 +38,7 @@ setup() {
     grep -F 'Prefix X' "$CALLS.guide"
     grep -F 'Prefix $' "$CALLS.guide"
     [ -z "$output" ]
-    ! grep -Eq '^(tmux|find) ' "$CALLS"
+    if grep -Eq '^(tmux|find) ' "$CALLS"; then return 1; fi
   done
 }
 
@@ -113,6 +113,6 @@ PY
   local config=stow/ghostty/.config/ghostty/config
   [ "$(grep -Ec '^[[:space:]]*quit-after-last-window-closed[[:space:]]*=' "$config")" -eq 1 ]
   grep -Fx 'quit-after-last-window-closed = true' "$config"
-  ! grep -Eq '^[[:space:]]*confirm-close-surface[[:space:]]*=[[:space:]]*false' "$config"
-  ! grep -Eq '^[[:space:]]*quit-after-last-window-closed[[:space:]]*=' stow/linux-ghostty/.config/ghostty/config
+  if grep -Eq '^[[:space:]]*confirm-close-surface[[:space:]]*=[[:space:]]*false' "$config"; then return 1; fi
+  if grep -Eq '^[[:space:]]*quit-after-last-window-closed[[:space:]]*=' stow/linux-ghostty/.config/ghostty/config; then return 1; fi
 }
