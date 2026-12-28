@@ -4,17 +4,24 @@ final class Fake: Applications, Desktops {
     var live: [Window]?
     var events = [String]()
     var pids = Set<Int>()
+    var afterSwitch: (() -> Void)?
+    var afterUnhide: (() -> Void)?
+    var focusSucceeds = true
     func running(_ program: Program) -> Set<Int> { pids }
     func windows() -> [Window]? { live }
     func go(_ number: Int) -> Bool {
         events.append("go \(number)")
+        afterSwitch?()
         return live != nil
     }
     func focus(_ window: Window) -> Bool {
         events.append("focus \(window.space) \(window.minimized)")
-        return true
+        return focusSucceeds
     }
-    func unhide(_ pid: Int) { events.append("unhide") }
+    func unhide(_ pid: Int) {
+        events.append("unhide")
+        afterUnhide?()
+    }
     func open(_ program: Program) async -> Bool {
         events.append("open")
         return true
@@ -83,6 +90,33 @@ struct Checks {
         fake.pids = [11]
         _ = await actions.perform(.program(app))
         precondition(fake.events == ["unhide", "focus 7 true", "unhide", "focus 7 true"])
+        fake.events = []
+        fake.pids = []
+        fake.live = []
+        fake.afterSwitch = { fake.pids = [11]; fake.live = many }
+        _ = await actions.perform(.program(app))
+        precondition(fake.events == ["go 3", "unhide", "focus 7 true"])
+        fake.afterSwitch = nil
+
+        fake.events = []
+        fake.focusSucceeds = false
+        let failed = await actions.perform(.program(app))
+        precondition(failed != nil && fake.events == ["unhide", "focus 7 true"])
+        fake.events = []
+        fake.afterUnhide = { fake.live = [window(1, 12)] }
+        let reused = await actions.perform(.window(decoded))
+        precondition(reused != nil && fake.events == ["unhide"])
+        fake.afterUnhide = nil
+
+        fake.events = []
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await actions.perform(.program(app))
+        }
+        _ = await cancelled.value
+        precondition(fake.events.isEmpty)
+        let injected = config.replacingOccurrences(of: "Ghostty|ghostty", with: "Ghostty|$(echo hi)")
+        precondition(routes(injected)["ghostty"] == nil)
         print("Launcher checks passed")
     }
 }

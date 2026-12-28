@@ -27,14 +27,16 @@ struct MacApps: Applications {
                      URL(fileURLWithPath: "/System/Applications")]
         var urls = [URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")]
         for root in roots {
+            if Task.isCancelled { return [] }
             guard let files = fm.enumerator(at: root, includingPropertiesForKeys: nil,
                                             options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
             for case let url as URL in files where url.pathExtension == "app" {
+                if Task.isCancelled { return [] }
                 urls.append(url)
             }
         }
         return urls.compactMap { url -> Program? in
-            guard let id = Bundle(url: url)?.bundleIdentifier,
+            guard !Task.isCancelled, let id = Bundle(url: url)?.bundleIdentifier,
                   id != Bundle.main.bundleIdentifier else { return nil }
             return Program(name: url.deletingPathExtension().lastPathComponent, identifier: id, url: url)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -59,6 +61,7 @@ struct Snapshot {
         current = desks.current()
         var images = [Int: NSImage]()
         for w in windows ?? [] where images[w.pid] == nil {
+            if Task.isCancelled { break }
             images[w.pid] = NSRunningApplication(processIdentifier: pid_t(w.pid))?.icon
         }
         icons = images

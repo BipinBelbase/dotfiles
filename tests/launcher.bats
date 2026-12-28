@@ -39,3 +39,22 @@
   [ "$status" -eq 2 ]
   [ -d "$HOME/Applications/TenDesks.app" ]
 }
+
+@test "installer refuses linked installation paths" {
+  cd "$BATS_TEST_DIRNAME/.." || return 1
+  export HOME="$BATS_TEST_TMPDIR"
+  mkdir -p "$HOME/bin" "$HOME/elsewhere"
+  printf '#!/bin/sh\necho Darwin\n' > "$HOME/bin/uname"
+  chmod +x "$HOME/bin/uname"
+  export PATH="$HOME/bin:$PATH"
+  ln -s "$HOME/elsewhere" "$HOME/Applications"
+  run tools/launcher/install.sh --uninstall
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"linked Applications"* ]]
+  unlink "$HOME/Applications"
+  mkdir "$HOME/Applications"
+  ln -s "$HOME/elsewhere" "$HOME/Applications/TenDesks.app"
+  run tools/launcher/install.sh --uninstall
+  [ "$status" -eq 1 ]
+  [ -L "$HOME/Applications/TenDesks.app" ]
+}

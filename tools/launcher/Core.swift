@@ -47,6 +47,7 @@ func search(_ query: String, windows: [Window], programs: [Program]) -> [Target]
     let all = (1...10).map(Target.desk) + windows.map(Target.window) + apps.map(Target.program)
     var groups = [[Target]](repeating: [], count: 4)
     for item in all {
+        if Task.isCancelled { return [] }
         let score = item.terms.map { rank($0, query) }.max() ?? 0
         groups[score].append(item)
     }
@@ -111,6 +112,7 @@ struct Actions {
     let assignments: [String: Int]
 
     func perform(_ target: Target) async -> String? {
+        guard !Task.isCancelled else { return nil }
         switch target {
         case .desk(let n):
             return desks.go(n) ? nil : "Desktop unavailable. Check yabai and Space numbers."
@@ -122,17 +124,35 @@ struct Actions {
         case .program(let app):
             let windows = desks.windows()
             let pids = apps.running(app)
+            guard !Task.isCancelled else { return nil }
             if let live = windows?.first(where: { pids.contains($0.pid) }) {
                 return reveal(live)
             }
             if windows != nil, pids.isEmpty, let desk = assignments[app.name.lowercased()],
                !desks.go(desk) { return "Could not switch to desktop \(desk). Launch cancelled." }
+            // A second opener may have won while we queried or switched desktops.
+            guard !Task.isCancelled else { return nil }
+            let latest = apps.running(app)
+            if windows != nil, !latest.isEmpty,
+               let live = desks.windows()?.first(where: { latest.contains($0.pid) }) {
+                return reveal(live)
+            }
+            guard !Task.isCancelled else { return nil }
             return await apps.open(app) ? nil : "macOS could not open this application."
         }
     }
 
     private func reveal(_ window: Window) -> String? {
-        if window.hidden { apps.unhide(window.pid) }
-        return desks.focus(window) ? nil : "Focus failed. Check yabai or select another window."
+        guard !Task.isCancelled else { return nil }
+        var target = window
+        if window.hidden {
+            apps.unhide(window.pid)
+            guard let restored = desks.windows()?.first(where: {
+                $0.id == window.id && $0.pid == window.pid && $0.app == window.app
+            }) else { return "Window disappeared while restoring its app." }
+            target = restored
+        }
+        guard !Task.isCancelled else { return nil }
+        return desks.focus(target) ? nil : "Focus failed. Check yabai or select another window."
     }
 }

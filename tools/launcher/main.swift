@@ -26,6 +26,11 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     var index = 0
     var results = [Target]()
     var generation = 0
+    var loading: Task<Snapshot, Never>?
+    var ranking: Task<[Target], Never>?
+    var queryRevision = 0
+    var action: Task<String?, Never>?
+    var movedDuringLoad = false
     var response: Task<Void, Never>?
     var pending: Target?
     var submitWhenReady = false
@@ -68,6 +73,10 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     func dismiss() {
         generation += 1
         response?.cancel()
+        loading?.cancel()
+        loading = nil
+        ranking?.cancel()
+        ranking = nil
         panel.orderOut(nil)
         pending = nil
         submitWhenReady = false
@@ -79,6 +88,9 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     func show(_ notice: String = "") {
         generation += 1
         let token = generation
+        action?.cancel()
+        action = nil
+        movedDuringLoad = false
         message = notice
         input.stringValue = ""
         mode = .type
@@ -90,12 +102,15 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(input)
+        let worker = Task.detached(priority: .userInitiated) { Snapshot() }
+        loading = worker
         Task {
-            let data = await Task.detached(priority: .userInitiated) { Snapshot() }.value
-            guard generation == token else { return }
+            let data = await worker.value
+            guard generation == token, !worker.isCancelled else { return }
+            loading = nil
             snapshot = data
             if let target = pending { execute(target); return }
-            if grid, mode == .type, let n = data.current, (1...10).contains(n) { index = n - 1 }
+            if grid, mode == .type, !movedDuringLoad, let n = data.current, (1...10).contains(n) { index = n - 1 }
             if !asking { refresh() }
         }
     }
@@ -110,18 +125,25 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
 
     func refresh() {
+        queryRevision += 1
         response?.cancel()
         results = []
+        ranking?.cancel()
+        ranking = nil
         searching = !grid && !asking
         render()
         guard let data = snapshot, !grid, !asking else { return }
+        let revision = queryRevision
         let query = input.stringValue
         let token = generation
+        let worker = Task.detached {
+            search(query, windows: data.windows ?? [], programs: data.programs)
+        }
+        ranking = worker
         Task {
-            let hits = await Task.detached {
-                search(query, windows: data.windows ?? [], programs: data.programs)
-            }.value
-            guard token == generation, input.stringValue == query else { return }
+            let hits = await worker.value
+            guard revision == queryRevision, token == generation, input.stringValue == query else { return }
+            ranking = nil
             searching = false
             results = hits
             if submitWhenReady {
@@ -175,6 +197,8 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         let direction = arrows[event.keyCode] ?? (mode == .navigate ? key : "")
         if ["j", "k"].contains(direction) || (grid && ["h", "l"].contains(direction)) {
             if asking { return false }
+            if snapshot == nil { movedDuringLoad = true }
+            pending = nil
             index = moved(index, direction, grid: grid, count: grid ? 10 : results.count)
             render()
             return true
@@ -217,9 +241,13 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         guard let data = snapshot else { pending = target; return }
         dismiss()
         let token = generation
+        let worker = Task.detached { await data.actions.perform(target) }
+        action = worker
         Task {
-            let error = await Task.detached { await data.actions.perform(target) }.value
-            if let error = error, token == generation { show(error) }
+            let error = await worker.value
+            guard token == generation else { return }
+            action = nil
+            if let error = error { show(error) }
         }
     }
 
