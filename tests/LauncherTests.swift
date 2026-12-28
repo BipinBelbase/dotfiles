@@ -48,10 +48,15 @@ struct Checks {
         precondition(search("gh", windows: [], programs: [app, app]).count == 1)
         precondition(search("長", windows: many, programs: []).count == 40)
         precondition(search("0", windows: [], programs: []).count == 1)
+        let json = #"{"id":1,"pid":11,"space":7,"app":"Ghostty","title":"Test","is-hidden":true,"is-minimized":true}"#
+        let decoded = try JSONDecoder().decode(Window.self, from: Data(json.utf8))
+        precondition(decoded.hidden && decoded.minimized && decoded.space == 7)
         let fake = Fake()
         let actions = Actions(desks: fake, apps: fake, assignments: map)
         _ = await actions.perform(.program(app))
         precondition(fake.events == ["open"])
+        let missing = await actions.perform(.window(decoded))
+        precondition(missing != nil && fake.events == ["open"])
         fake.live = []
         _ = await actions.perform(.program(app))
         precondition(fake.events == ["open", "go 3", "open"])

@@ -4,6 +4,15 @@ final class Panel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
+// A tile's decorative labels and icons must never intercept the button click.
+final class ResultButton: NSButton {
+    override var isFlipped: Bool { false }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : self
+    }
+}
+
 @MainActor
 final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     let panel = Panel(contentRect: NSRect(x: 0, y: 0, width: 790, height: 390),
@@ -215,8 +224,10 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
 
     func button(_ title: String, _ position: Int, _ frame: NSRect) -> NSButton {
-        let b = NSButton(title: title, target: self, action: #selector(clicked(_:)))
-        b.frame = frame
+        let b = ResultButton(frame: frame)
+        b.title = title
+        b.target = self
+        b.action = #selector(clicked(_:))
         b.tag = position
         b.isBordered = false
         b.font = .systemFont(ofSize: 15, weight: .medium)
@@ -253,16 +264,25 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 let windows = (snapshot?.windows ?? []).filter { $0.space == i + 1 }
                 let groups = Dictionary(grouping: windows, by: { $0.app })
                 let extra = groups.count > 3 ? " +\(groups.count - 3)" : ""
-                let b = button(number + current + "\n\n\n" + extra, i, frame)
+                let b = button("", i, frame)
+                let caption = number + current + extra
+                b.setAccessibilityLabel("Desktop " + caption)
+                let heading = NSTextField(labelWithString: caption)
+                heading.font = .boldSystemFont(ofSize: 16)
+                heading.alignment = .center
+                heading.frame = NSRect(x: 4, y: 82, width: 136, height: 23)
+                b.addSubview(heading)
                 b.toolTip = windows.map { $0.app }.joined(separator: ", ")
                 for (slot, name) in groups.keys.sorted().prefix(3).enumerated() {
                     guard let group = groups[name], let first = group.first else { continue }
-                    let icon = NSImageView(frame: NSRect(x: 10 + slot * 43, y: 35, width: 36, height: 36))
+                    let x = 54 + (slot * 2 - min(3, groups.count) + 1) * 22
+                    let icon = NSImageView(frame: NSRect(x: x, y: 35, width: 36, height: 36))
                     icon.image = snapshot?.icons[first.pid]
                     b.addSubview(icon)
                     if group.count > 1 {
                         let count = NSTextField(labelWithString: "×\(group.count)")
-                        count.frame = NSRect(x: 11 + slot * 43, y: 12, width: 38, height: 18)
+                        count.alignment = .center
+                        count.frame = NSRect(x: x, y: 12, width: 38, height: 18)
                         b.addSubview(count)
                     }
                 }
