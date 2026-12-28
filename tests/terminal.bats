@@ -155,7 +155,7 @@ PY
 @test "interactive Ctrl+F restores a pending line and manual reload skips auto-attach" {
   command -v zsh >/dev/null || skip "zsh missing"
   python3 - <<'PY'
-import os, pathlib, pty, select, subprocess, time
+import os, pathlib, pty, select, signal, time
 
 home = pathlib.Path(os.environ["HOME"])
 for profile in ("zsh", "linux-zsh"):
@@ -170,29 +170,51 @@ zle -N tmux_sessionizer_widget
 bindkey -v
 bindkey '^F' tmux_sessionizer_widget
 ff() { print PICKED >> "$HOME/events" }
-PROMPT='READY> '
+zle-line-init() { print -rn -- ZLE_READY > /dev/tty }
+zle -N zle-line-init
+PROMPT='> '
 """)
     events = home / "events"
     events.write_text("")
-    master, slave = pty.openpty()
+    # Give zsh a controlling terminal. Wait for the actual line editor
+    # before each input, including the line restored by push-line.
     env = dict(os.environ, ZDOTDIR=str(home), TERM="xterm", USER="demo")
-    proc = subprocess.Popen(["zsh", "-di"], env=env, stdin=slave, stdout=slave, stderr=slave)
-    try:
+    pid, master = pty.fork()
+    if pid == 0:
+        os.execvpe("zsh", ["zsh", "-di"], env)
+
+    def send_when_ready(keys):
         data = b""
         deadline = time.monotonic() + 5
-        while b"READY>" not in data:
-            assert time.monotonic() < deadline, data
+        while b"ZLE_READY" not in data:
+            assert time.monotonic() < deadline, (profile, data)
             if select.select([master], [], [], 0.1)[0]:
                 data += os.read(master, 4096)
-        os.write(master, b'source "$HOME/reload"\rprint PRE\x06SERVED >> "$HOME/events"\rexit\r')
-        assert proc.wait(timeout=5) == 0
+        os.write(master, keys)
+
+    try:
+        send_when_ready(b'source "$HOME/reload"\r')
+        send_when_ready(b'print PRE\x06')
+        send_when_ready(b'SERVED >> "$HOME/events"\r')
+        send_when_ready(b'exit\r')
+        deadline = time.monotonic() + 5
+        while True:
+            child, status = os.waitpid(pid, os.WNOHANG)
+            if child:
+                pid = None
+                assert status == 0, status
+                break
+            assert time.monotonic() < deadline, "zsh did not exit"
+            time.sleep(0.02)
         assert events.read_text() == "PICKED\nPRESERVED\n", events.read_text()
         assert not pathlib.Path(os.environ["CALLS"]).read_text()
     finally:
-        if proc.poll() is None:
-            proc.terminate()
-            proc.wait(timeout=5)
         os.close(master)
-        os.close(slave)
+        if pid:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            os.waitpid(pid, 0)
 PY
 }
