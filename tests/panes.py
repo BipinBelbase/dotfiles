@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
         lab.keys("C-Space", "c")
         lab.until(lambda: lab.inner("display-message", "-p", "-t", "=base:", "#{window_index}") == "2",
                   "new window")
-        assert paths() == [folder], paths()
+        lab.until(lambda: paths() == [folder], "new shell in the pane directory")
         lab.keys("C-Space", "-")
         lab.until(lambda: paths() == [folder, folder], "split here")
         lab.keys("C-Space", "k")
