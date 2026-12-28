@@ -18,6 +18,9 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     var results = [Target]()
     var generation = 0
     var response: Task<Void, Never>?
+    var pending: Target?
+    var submitWhenReady = false
+    var searching = false
     var message = ""
     var grid: Bool { input.stringValue.isEmpty }
     var asking: Bool { input.stringValue.hasPrefix("?") }
@@ -57,6 +60,9 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         generation += 1
         response?.cancel()
         panel.orderOut(nil)
+        pending = nil
+        submitWhenReady = false
+        searching = false
         snapshot = nil
         results = []
     }
@@ -79,12 +85,15 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             let data = await Task.detached(priority: .userInitiated) { Snapshot() }.value
             guard generation == token else { return }
             snapshot = data
+            if let target = pending { execute(target); return }
             if grid, mode == .type, let n = data.current, (1...10).contains(n) { index = n - 1 }
-            refresh()
+            if !asking { refresh() }
         }
     }
 
     func controlTextDidChange(_ obj: Notification) {
+        pending = nil
+        submitWhenReady = false
         mode = .type
         message = ""
         index = 0
@@ -94,6 +103,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     func refresh() {
         response?.cancel()
         results = []
+        searching = !grid && !asking
         render()
         guard let data = snapshot, !grid, !asking else { return }
         let query = input.stringValue
@@ -103,7 +113,12 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 search(query, windows: data.windows ?? [], programs: data.programs)
             }.value
             guard token == generation, input.stringValue == query else { return }
+            searching = false
             results = hits
+            if submitWhenReady {
+                submitWhenReady = false
+                if !hits.isEmpty { select(0); return }
+            }
             render()
         }
     }
@@ -120,6 +135,8 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
         if !event.modifierFlags.intersection([.control, .option]).isEmpty { return false }
         if event.keyCode == 53 {
+            pending = nil
+            submitWhenReady = false
             var value = input.stringValue
             if mode.escape(&value) { dismiss() }
             else {
@@ -133,7 +150,9 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             return true
         }
         if event.keyCode == 36 || event.keyCode == 76 {
-            if asking { ask() } else { select(index) }
+            if asking { ask() }
+            else if searching { submitWhenReady = true }
+            else { select(index) }
             return true
         }
         if let n = mode.jump(key) { execute(.desk(n)); return true }
@@ -186,7 +205,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
 
     func execute(_ target: Target) {
-        guard let data = snapshot else { message = "Still loading. Press Return again."; render(); return }
+        guard let data = snapshot else { pending = target; return }
         dismiss()
         let token = generation
         Task {
@@ -249,7 +268,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 }
             }
         } else {
-            if results.isEmpty { display("No matches yet") }
+            if results.isEmpty { display(searching ? "Searching…" : "No matches") }
             let start = index / 6 * 6
             for i in results.indices.dropFirst(start).prefix(6) {
                 let title: String
@@ -269,7 +288,12 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
 }
 
-let app = NSApplication.shared
-let launcher = Launcher()
-app.delegate = launcher
-app.run()
+@main
+struct TenDesks {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        let launcher = Launcher()
+        app.delegate = launcher
+        withExtendedLifetime(launcher) { app.run() }
+    }
+}

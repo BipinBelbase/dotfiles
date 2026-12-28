@@ -13,3 +13,20 @@
   HOME="$BATS_TEST_TMPDIR" tools/launcher/install.sh --check
   [ ! -e "$BATS_TEST_TMPDIR/Applications/TenDesks.app" ]
 }
+
+@test "installer round trip in an isolated home preserves unrelated apps" {
+  [ "$(uname -s)" = Darwin ] || skip "AppKit requires macOS"
+  cd "$BATS_TEST_DIRNAME/.." || return 1
+  export HOME="$BATS_TEST_TMPDIR"
+  local app="$HOME/Applications/TenDesks.app"
+  tools/launcher/install.sh
+  [ -x "$app/Contents/MacOS/TenDesks" ]
+  codesign --verify --strict "$app"
+  tools/launcher/install.sh --uninstall
+  [ ! -e "$app" ]
+  mkdir -p "$app"
+  touch "$app/sentinel"
+  run tools/launcher/install.sh --uninstall
+  [ "$status" -ne 0 ]
+  [ -f "$app/sentinel" ]
+}

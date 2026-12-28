@@ -1,0 +1,55 @@
+# TenDesks
+
+TenDesks is a keyboard launcher for ten Mac desktops. It has no Dock icon.
+Use macOS 13 or newer with Apple command line tools. The target is an M4
+Mac on macOS 27. Questions require a compatible SDK and Apple Intelligence.
+
+From the repository root, build in a temporary folder, install, then open.
+
+```sh
+tools/launcher/install.sh --check
+tools/launcher/install.sh
+open "$HOME/Applications/TenDesks.app"
+```
+
+Opening the bundle again toggles the panel. The installer leaves Raycast,
+login items, skhd and yabai alone. Follow the [15-minute check](MAC_CHECK.md)
+before assigning Cmd+D. You can also double-click the app in Finder.
+
+| While open | Keys |
+|---|---|
+| Search | Type any letters, including h j k l. Search by app, window title or desktop number. |
+| Select | Arrows on the grid, ↑ ↓ in results. Return opens the selection. Click any tile or result. |
+| Clear | Esc clears text. Esc with an empty field enters navigation. |
+| Navigate | h j k l move left, down, up, right. 1–9 jump immediately. 0 jumps to desktop 10. |
+| Resume typing | i or / in navigation. Esc in navigation closes. |
+| Ask | Type `? your question` and press Return. Select text to copy. Esc cancels. |
+
+A check mark shows your current desktop. The outline shows your selection.
+Counts group windows of the same app. Type its name to pick an individual
+window. Results page six at a time. Existing windows stay where you put them.
+For a new app the launcher reads the named rules in
+`~/.config/yabai/yabairc`. To customize placement, follow the existing
+`bipin-desk-` format there. Reopen for a fresh snapshot. Keep the launcher
+and yabai rules in sync by using that one file.
+
+## Fix a problem
+
+- Missing desktops or icons? Check `/opt/homebrew/bin/yabai -m query --spaces`
+  and the [troubleshooting guide](../YABAI_TROUBLESHOOTING.md).
+  With no yabai, search apps normally. Exact window focus and placement need it.
+- A window closed or moved? Reopen to refresh. A failed focus never starts a
+  second copy. Check hidden and minimized windows in the app's Window menu.
+- No answers? Check Apple Intelligence availability. Core search works without it.
+- To update or remove, first undo any shortcut using the checklist. Quit TenDesks
+  in Activity Monitor. Run the installer again to update or run
+  `tools/launcher/install.sh --uninstall` to remove only its app bundle.
+
+## Code map
+
+[Core.swift](../../tools/launcher/Core.swift) handles ranking, movement, modes,
+routes and focus decisions. [Mac.swift](../../tools/launcher/Mac.swift) supplies
+the app list, icons and yabai commands. [main.swift](../../tools/launcher/main.swift)
+owns the panel and keyboard. [Question.swift](../../tools/launcher/Question.swift)
+isolates the optional model. Run `tests/run.sh` with Bats to exercise the
+core with fake adapters and build the app on Mac. See [design notes](DESIGN.md).

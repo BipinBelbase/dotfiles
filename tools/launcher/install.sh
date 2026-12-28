@@ -23,7 +23,7 @@ app="$work/TenDesks.app"
 mkdir -p "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/"
 plutil -lint "$app/Contents/Info.plist"
-xcrun swiftc -swift-version 5 -O -target "$(uname -m)-apple-macosx13.0" \
+xcrun swiftc -parse-as-library -swift-version 5 -O -target "$(uname -m)-apple-macosx13.0" \
     Core.swift Mac.swift Question.swift main.swift -o "$app/Contents/MacOS/TenDesks"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
