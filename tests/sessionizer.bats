@@ -68,6 +68,8 @@ press_keys_with_fzf() {
 
 @test "zsh: Ctrl+R loads fzf's keys on the Mac, and a missing file changes nothing" {
   command -v zsh >/dev/null || skip "zsh not installed"
+  stub fzf
+  export PATH="$STUB_BIN:$PATH"
   mkdir -p "$SANDBOX/brew/opt/fzf/shell"
   echo "zle -N found; bindkey '^R' found" >"$SANDBOX/brew/opt/fzf/shell/key-bindings.zsh"
   sed -n '/^zvm_after_init() {/,/^}/p' stow/zsh/.zshrc >"$SANDBOX/hook"
@@ -92,4 +94,19 @@ press_keys_with_fzf() {
     assert_status 0
     [ "$output" = "--bind=J:down,K:up --cycle" ]
   done
+}
+
+@test "bare vi zsh keeps Ctrl+F without plugins and ignores orphaned fzf keys" {
+  command -v zsh >/dev/null || skip "zsh missing"
+  mkdir -p "$HOME/opt/fzf/shell"
+  echo "bindkey '^R' broken" >"$HOME/opt/fzf/shell/key-bindings.zsh"
+  run env PATH="$STUB_BIN" HOMEBREW_PREFIX="$HOME" "$(command -v zsh)" -fic '
+    source stow/zsh/.zshrc
+    bindkey -M viins "^F"
+    bindkey -M viins "^R"
+  '
+  assert_status 0
+  assert_output_contains '"^F" tmux_sessionizer_widget'
+  refute_output_contains 'broken'
+  refute_output_contains 'no such file'
 }

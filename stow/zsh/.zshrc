@@ -7,7 +7,6 @@
 # jo <CR> find fild and open in the vim
 
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
-echo "......"
 # Set VI mode (this must be early)
 set -o vi
 
@@ -40,7 +39,7 @@ plugins=(
 )
 
 # Source Oh My Zsh (this will load plugins, themes, etc.)
-source $ZSH/oh-my-zsh.sh
+[[ -r $ZSH/oh-my-zsh.sh ]] && source "$ZSH/oh-my-zsh.sh"
 
 # Wrapper function to update Brewfile after brew install/uninstall
 function brew() {
@@ -263,12 +262,12 @@ alias tls='tmux ls'
 # Additional Tools: Powerlevel10k & Plugins
 #############################
 # Load Powerlevel10k theme (installed via Homebrew)
-source "$HOMEBREW_PREFIX/share/powerlevel10k/powerlevel10k.zsh-theme"
-
-source "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
-source "$HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
-
-#############################
+for plugin in powerlevel10k/powerlevel10k.zsh-theme \
+              zsh-autosuggestions/zsh-autosuggestions.zsh \
+              zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+  [[ -r "$HOMEBREW_PREFIX/share/$plugin" ]] && source "$HOMEBREW_PREFIX/share/$plugin"
+done
+unset plugin
 # #############################
 # Load Powerlevel10k Custom Config (if available)
 #############################
@@ -317,10 +316,16 @@ zle -N tmux_sessionizer_widget
 zvm_after_init() {
   # Ctrl+R searches old commands, Ctrl+T files and Alt+C folders. Tab stays as it was.
   local fzf_keys="$HOMEBREW_PREFIX/opt/fzf/shell/key-bindings.zsh"
-  [[ -r $fzf_keys ]] && source "$fzf_keys"
+  if (( $+commands[fzf] )) && [[ -r $fzf_keys ]]; then
+    source "$fzf_keys"
+  fi
   bindkey '^F' tmux_sessionizer_widget
-  bindkey '^Y' autosuggest-accept
+  if (( $+widgets[autosuggest-accept] || $+functions[_zsh_autosuggest_start] )); then
+    bindkey '^Y' autosuggest-accept
+  fi
 }
+# Bare vi mode never calls the plugin hook. Bind the same keys immediately.
+(( $+functions[zvm_init] )) || zvm_after_init
 
 # Enable menu-style completions
 zstyle ':completion:*' menu select
