@@ -167,15 +167,25 @@ Run `tests/run.sh` before the first step and after each one.
 4. **Add the menu** as `tools/shortcuts`. `tmux-sessionizer --keys` runs it.
    Bind P / and P ? in both profiles, remove P K, and delete the list in `show_keys`.
    Move every line of that list that is still true into the new files first.
-5. **Add the zsh, Neovim and Ghostty files** and their checks.
+   Its "v file / v -r file" line becomes `vim file` and `vim -r file`.
+5. **Remove the `v` shorthand, then add the zsh, Neovim and Ghostty files** and
+   their checks. The owner only types `vim`. Delete `alias v='nvim'` in
+   `stow/zsh/.zshrc` and `stow/linux-zsh/.zshrc`. Keep `alias vim='nvim'` beside it,
+   and plain `nvim`. In `tests/editor.bats`, test `vim` with the two-word file name
+   instead of `v`, and check that neither profile defines `v`.
 6. **Update the guide**: `docs/config-reference/tmux/REFERENCE.md` ("the 7 keys",
    the tables, "Prefix d", "Prefix K") and the Mac trial in `HANDOFF.md`.
    Leave the measurements in HANDOFF as history.
+   Teach `vim` wherever they teach the `v` command: in REFERENCE the 7 keys table,
+   "Edit and run" and the two recovery lines (`-r`, `-n`), in HANDOFF the opening
+   summary and minutes 3 and 5. The `v` that selects text in copy mode and in
+   Neovim's Visual mode stays.
 
 VS Code and IdeaVim can get a file later in the same way. Not now.
 
 Tests that name the old keys: `tests/terminal.bats` (the entry point test, the
-two `--keys` tests and the broken fzf test), `tests/terminal_client.py` (X and d).
+two `--keys` tests, one of which looks for the "v file" line, and the broken fzf
+test), `tests/terminal_client.py` (X and d).
 Some copy the picker into a test HOME. They must link it instead, or the menu
 cannot find the repository.
 
@@ -200,6 +210,8 @@ and with bash 3.2:
 - All tests pass on Linux and on GitHub's macOS runner. Every skip has a reason.
 - No text in the repository still teaches P X, P K or P d for detaching, except
   HANDOFF's history.
+- In a new shell, `vim` and `nvim` open Neovim and the profiles define no `v`. The
+  menu and the guide teach only `vim`, except HANDOFF's history.
 
 ## Only the owner can check, on the Mac
 
