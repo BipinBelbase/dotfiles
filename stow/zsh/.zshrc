@@ -151,27 +151,18 @@ function mkd() {
 	cd "$1"
 }
 function cd() {
-	# Try a normal cd
-	builtin cd "$@" 2> /dev/null
-	if [ $? = 0 ]; then
-		# If we get here cd was successful so do a ls,
-		# but only in a real terminal: eza can hang in scripts
-		if [[ -t 1 ]]; then ls; fi
-	else
-		# If we get here, cd was not successful
-		if [ -f "$1" ]; then
-			# If there is a file there, try and open it in vim
-			# ToDo: smarter open so it will open in zathura if it's a pdf for
-			# example
-			# `command` skips the nvim() function below, which only prints a
-			# reminder; with no $EDITOR set, the old line ran the file itself.
-			command "${EDITOR:-nvim}" "$1"
-		else
-			# Otherwise fail clearly
-			echo "Can't cd"
-		fi
-	fi
-	#updatePath
+  if builtin cd "$@" 2>/dev/null; then
+    # A listing is optional. Its exit status must not decide whether cd worked.
+    if [[ -t 1 ]]; then ls; fi
+    return 0
+  fi
+  if (( $# == 1 )) && [[ -f $1 ]]; then
+    command "${EDITOR:-nvim}" -- "$1"
+  else
+    print -u2 -r -- "Can't cd to $*"
+  fi
+  # Even a successful editor visit must stop 'cd target && run' here.
+  return 1
 }
 
 
