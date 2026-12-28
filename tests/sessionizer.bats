@@ -30,7 +30,7 @@ press_keys_with_fzf() {
 @test "switcher: the Linux profile opens the same blocks" { press_keys linux-tmux layout; }
 @test "switcher: hjkl, Shift and arrows move, and edges hold still" { press_keys tmux moving; }
 @test "switcher: a digit opens its block" { press_keys tmux numbers; }
-@test "switcher: x deletes only after a separate y" { press_keys tmux delete; }
+@test "switcher: X deletes only after a separate y" { press_keys tmux delete; }
 @test "switcher: deleting the session you are in moves you on" { press_keys tmux delete_here; }
 @test "switcher: Enter right after Ctrl+F never reaches the shell" { press_keys tmux type_ahead; }
 @test "switcher: odd session names stay inside their blocks" { press_keys tmux odd_names; }
@@ -43,6 +43,7 @@ press_keys_with_fzf() {
 @test "switcher: without fzf the blocks still work" { press_keys tmux no_fzf; }
 
 @test "switcher: typing searches and Esc returns to the blocks" { press_keys_with_fzf tmux typing; }
+@test "switcher: Enter typed together with a query is preserved" { press_keys_with_fzf tmux burst; }
 @test "switcher: Shift+J and Shift+K move in the search" { press_keys_with_fzf tmux search_moves; }
 @test "switcher: with one session the search opens at once" { press_keys_with_fzf tmux only_session; }
 @test "switcher: folders with the same name get their own sessions" { press_keys_with_fzf tmux same_name; }

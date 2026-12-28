@@ -167,20 +167,20 @@ def numbers(lab):
 
 
 def delete(lab):
-    """x asks first. Only a separate y deletes, never one typed ahead."""
+    """X asks first. Only a separate y deletes, never one typed ahead."""
     lab.start(*SIX)
     lab.inner("new-window", "-d", "-t", "=five:")
     lab.blocks()
-    lab.keys("x")
+    lab.keys("X")
     lab.shows("Delete five and its 2 windows?")
     lab.keys("n")
     lab.shows("Enter open")
-    lab.keys("-l", "xy")
+    lab.keys("-l", "Xy")
     lab.shows("Delete five")
     lab.keys("Escape")
     lab.shows("Enter open")
     assert lab.sessions() == set(SIX)
-    lab.keys("x")
+    lab.keys("X")
     lab.shows("Delete five")
     lab.keys("y")
     lab.hides("five")
@@ -193,7 +193,7 @@ def delete_here(lab):
     """Deleting the session you are in moves you to another one."""
     lab.start("one", "two")
     lab.blocks()
-    lab.keys("l", "x")
+    lab.keys("l", "X")
     lab.shows("Delete two?")
     lab.keys("y")
     lab.until(lambda: lab.sessions() == {"one"} and lab.current() == "one", "session one")
@@ -205,6 +205,12 @@ def typing(lab):
     """Letters that don't move start the search, and Esc returns to the blocks."""
     lab.start("one", "two")
     lab.blocks()
+    for query in ("lab", "query", "xyz"):
+        lab.keys("-l", query)
+        lab.shows("Go to > " + query)
+        lab.keys("Escape")
+        lab.shows("Enter open")
+    assert lab.sessions() == {"one", "two"}
     lab.keys("-l", "alex")
     lab.shows("Go to > alex")
     lab.shows("~/Projects/alexandria")
@@ -222,6 +228,14 @@ def typing(lab):
     lab.keys("Enter")
     lab.lands_on("docs")
     assert lab.inner("display-message", "-p", "-t", "=docs:", "#{session_path}").endswith("alexandria/docs")
+
+
+def burst(lab):
+    """A single read can contain the search text and the final Enter."""
+    lab.start("one", "two")
+    lab.blocks()
+    lab.keys("-l", "alexdocs\r")
+    lab.lands_on("docs")
 
 
 def search_moves(lab):
@@ -386,8 +400,7 @@ def new_window(lab):
     lab.start("one", "two")
     lab.inner("bind-key", "-n", "C-f", "new-window", f"exec {lab.picker}")
     lab.blocks()
-    # Not Escape: before tmux 3.5 the Mac's Ctrl+[ binding takes it in a window.
-    lab.keys("q")
+    lab.keys("C-c")
     lab.hides("Open sessions")
     assert lab.inner("list-windows", "-t", "=two:").count("\n") == 0
     lab.blocks()
@@ -412,6 +425,7 @@ def no_fzf(lab):
 
 
 SCENARIOS = {f.__name__: f for f in (
+    burst,
     layout, moving, numbers, delete, delete_here, typing, search_moves, only_session, same_name,
     renamed, type_ahead, odd_names, many, narrow, tiny, two_windows, outside, hang_up, new_window, no_fzf)}
 SIZES = {"many": (90, 30), "narrow": (50, 34), "tiny": (30, 11)}
