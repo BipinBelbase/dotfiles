@@ -4,6 +4,10 @@
 and check in this handoff. The Linux tests cannot verify your installed programs,
 local overrides, keyboard routing or GUI. Record observations before making changes.
 
+This page was written for `feat/terminal-workflow`. `feat/session-blocks` builds on
+it and replaces the folder-only picker with the blocks in the field guide, so on
+that branch Ctrl+F opens a popup and Prefix K does too. The rest still applies.
+
 Start with the [field guide](REFERENCE.md) for the actual keys. The review branch
 is `feat/terminal-workflow`. It starts at `833045404db8e8fc61a3fb688d4d3924370f442a`.
 The maintained checkout may already be linked into your home directory.

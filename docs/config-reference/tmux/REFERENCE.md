@@ -10,7 +10,9 @@ Capital letters use Shift. Keep this prefix unless input switching intercepts it
 
 | What you need | Keys |
 |---|---|
-| Open a project | Ctrl+F, Prefix f, or `ff personal alex` then Enter |
+| Go back to the last project | Ctrl+F, Enter |
+| Go to another open project | Ctrl+F, move with h j k l, Enter |
+| Open any other project | Ctrl+F, type part of its name, Enter |
 | Change directory in this shell | `j personal alex` or `fzd alex` |
 | Search for a forgotten shortcut | Prefix K or `ff --keys` |
 | Pick an existing session | Prefix s, arrows, Enter |
@@ -19,13 +21,58 @@ Capital letters use Shift. Keep this prefix unless input switching intercepts it
 | End the current project session | Prefix X, check the name, then y |
 | Switch desktops on the configured Mac | Cmd+2 for the browser, Cmd+3 for the terminal |
 
+## Ctrl+F: the project switcher
+
+Open sessions show as blocks, three in a row, the last one you used first and
+already selected. The session you are in comes last. Under the blocks you see
+what is on the selected session's screen right now.
+
+| In the blocks | What happens |
+|---|---|
+| Enter | Open the selected session |
+| h j k l or arrows | Move left, down, up, right |
+| 1 to 9 | Open that block directly |
+| any other letter, `/` or Ctrl+F | Search open sessions and every folder |
+| x, then y | Delete the selected session. Any other key keeps it. |
+| Esc or q | Close |
+
+| In the search | What happens |
+|---|---|
+| letters | Filter. Lower case also finds capitals. |
+| Shift+J / Shift+K | Down / up. Ctrl+J, Ctrl+K and the arrows work too. |
+| Enter | Open the session, or the folder as a session |
+| Esc or Ctrl+F | Back to the blocks |
+
+There is one thing to remember: in the blocks, h j k l move and other letters
+search. So a name that starts with one of those four still works: for `lab`,
+the l moves and `ab` searches. Press `/` first when you want the whole word.
+
+The search lists open sessions (●), then the folders you use most (zoxide counts
+your cd, j and picker visits), then folders near HOME, then deeper ones.
+
+What it does when something is missing:
+
+| Situation | Result |
+|---|---|
+| No other session is open | The search opens at once |
+| tmux older than 3.3 has no rounded popup | The same screen opens in a window |
+| Narrow window | Two blocks in a row, or one |
+| Window too small for blocks | The search |
+| More sessions than fit | The blocks scroll as you move |
+| fzf is missing | Blocks still work, and typing says what to install |
+| zoxide is missing | Folders near HOME come first |
+| Plain terminal outside tmux | Ctrl+F shows the same blocks and Enter attaches |
+
+At the zsh prompt, Ctrl+R searches old commands the same way: type, Enter, and
+the command waits on the prompt for you to check and run.
+
 ## Open a project without a chain of cd commands
 
 Imagine the path is `~/Projects/Personal/alexandria-the-real-alex`.
 
 - To work there regularly, type `ff personal alex`. The search opens with those
   words filled in. Check the whole path, move with the arrows and press Enter.
-  Escape cancels. The same picker opens empty with Ctrl+F or Prefix f.
+  Escape cancels. Ctrl+F and Prefix f open the blocks first.
 - To stay in this pane, type `j personal alex`. If zoxide knows a match it jumps
   directly. Otherwise the directory picker opens. `fzd alex` always shows the picker.
   Check `pwd` before acting on an automatic match. Cancelling leaves the directory alone.
@@ -33,15 +80,14 @@ Imagine the path is `~/Projects/Personal/alexandria-the-real-alex`.
   directory survive. Outside tmux it attaches directly. `j` and `fzd` never attach.
 - The scan starts at HOME. It skips .git, .cache, .local, .oh-my-zsh, .tmux,
   .npm, node_modules, .venv and __pycache__. The Mac picker also skips Library,
-  raycast and .DS_Store directories. Hidden folders outside these exclusions can appear.
+  raycast, .DS_Store, .Trash and HOME's Applications, Movies and Music. Hidden folders outside these exclusions can appear.
   Paths with spaces work. The line-based picker does not handle embedded newlines.
 - A new session starts in the selected folder. Reopening an existing session keeps
   its current windows, running jobs and directories. The final folder name becomes
   the session name. Periods and colons become underscores. Linux also normalizes
   characters outside letters, digits, underscores and hyphens.
-- **Same folder name, different path?** Two folders called `backend` can share a
-  session name. Check `pwd`. For the second one use an explicit name, for example
-  `tmux new-session -ds uni-backend -c "$HOME/University/backend"` then Prefix s.
+- **Same folder name, different path?** The second one gets its parent's name in
+  front: `api/src` opens `src`, and `web/src` then opens `web_src`.
   Renaming a picker-created session can cause the next visit to create a new session.
 
 ## Search the controls

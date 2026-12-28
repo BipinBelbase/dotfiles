@@ -30,8 +30,9 @@ run_isolated() {
   stub tmux
   run_isolated "$LINUX_BIN/tmux-sessionizer"
   assert_status 0
+  # Looking at the open sessions is fine; changing anything is not.
   run grep '^tmux' "$CALLS"
-  [ "$status" -ne 0 ]
+  [ "$(grep -vc '^tmux list-sessions ' <<<"$output")" -eq 0 ]
 }
 
 @test "Linux sessionizer: outside tmux it attaches to a safely named session" {
@@ -82,8 +83,9 @@ run_isolated() {
   stub tmux
   run_isolated "$MAC_SESSIONIZER"
   assert_status 0
+  # Looking at the open sessions is fine; changing anything is not.
   run grep '^tmux' "$CALLS"
-  [ "$status" -ne 0 ]
+  [ "$(grep -vc '^tmux list-sessions ' <<<"$output")" -eq 0 ]
 }
 
 @test "dotfiles-copy uses wl-copy on Wayland and xclip on X11" {
