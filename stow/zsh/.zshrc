@@ -224,10 +224,17 @@ j() {
 # Pass the query as a separate argument, never as shell code.
 ff() {
   local picker="$HOME/.local/bin/tmux-sessionizer"
-  if [[ -n $TMUX ]]; then
-    tmux new-window "$picker" "$*"
+  local -a args
+  if [[ ${1:-} == --keys ]]; then
+    shift
+    args=(--keys "$*")
   else
-    "$picker" "$*"
+    args=("$*")
+  fi
+  if [[ -n $TMUX ]]; then
+    tmux new-window "$picker" "${args[@]}"
+  else
+    "$picker" "${args[@]}"
   fi
 }
 
@@ -303,6 +310,14 @@ fi
 # ───────────────────────────────────────────────────────
 # Submit through zsh so tmux can attach using the interactive terminal.
 tmux_sessionizer_widget() {
+  # Restore an unfinished command when the picker returns.
+  if [[ -n $PREBUFFER ]]; then
+    zle -M 'Finish the multiline command before opening projects.'
+    return 0
+  fi
+  if [[ -n $BUFFER ]]; then
+    zle push-line || return 1
+  fi
   BUFFER='ff'
   zle accept-line
 }

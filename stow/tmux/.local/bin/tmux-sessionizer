@@ -29,7 +29,7 @@ ff personal api           Search projects with a query
 j personal api            Change directory here (zoxide first, then fuzzy search)
 fzd                       Browse folders and change directory here
 Ctrl+R                    zsh: search old commands, Enter puts one on the prompt
-Prefix K / ff --keys      Search this shortcut guide
+Prefix K / ff --keys      Search shortcuts (try ff --keys rename)
 Prefix ?                  List live tmux bindings
 Prefix s / Prefix m       List sessions and switch with Enter
 Prefix Tab                Return to last session
@@ -128,7 +128,7 @@ list_sessions() {
 # search QUERY: opens what is picked. Returns when cancelled.
 # The list comes through <( ) and not a pipe, so picking never waits for find.
 search() {
-  local picked
+  local picked status
   if ! command -v fzf >/dev/null 2>&1; then
     message='Search needs fzf: brew install fzf'
     [[ -n $saved_stty ]] || { printf 'tmux-sessionizer requires fzf.\n' >&2; exit 1; }
@@ -136,7 +136,15 @@ search() {
   fi
   picked=$(fzf --layout=reverse --no-multi --tiebreak=index --prompt='Go to > ' \
     --header="$header" --query="$1" --bind='J:down,K:up,ctrl-f:abort' \
-    < <($print_only || list_sessions; list_folders)) || return 0
+    < <($print_only || list_sessions; list_folders))
+  status=$?
+  if ((status != 0)); then
+    # No match (1) and Esc (130) are normal. Anything else is a real fzf error.
+    ((status == 1 || status == 130)) && return 0
+    message="fzf failed (status $status)."
+    [[ -n $saved_stty ]] || { printf '%s\n' "$message" >&2; exit "$status"; }
+    return 0
+  fi
 
   case $picked in
     '● '*) open_session "=${picked#● }" ;;
@@ -399,7 +407,10 @@ case ${1:-} in
   --keys)
     command -v fzf >/dev/null 2>&1 || { printf 'tmux-sessionizer requires fzf.\n' >&2; exit 1; }
     show_keys "${2:-}"
-    exit 0
+    status=$?
+    ((status == 0 || status == 1 || status == 130)) && exit 0
+    printf 'fzf failed (status %s).\n' "$status" >&2
+    exit "$status"
     ;;
   --print)
     print_only=true

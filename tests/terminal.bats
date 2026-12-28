@@ -116,3 +116,76 @@ PY
   if grep -Eq '^[[:space:]]*confirm-close-surface[[:space:]]*=[[:space:]]*false' "$config"; then return 1; fi
   if grep -Eq '^[[:space:]]*quit-after-last-window-closed[[:space:]]*=' stow/linux-ghostty/.config/ghostty/config; then return 1; fi
 }
+
+@test "ff --keys passes a multiword help query without opening a project" {
+  command -v zsh >/dev/null || skip "zsh missing"
+  stub fzf 'cat >"$CALLS.guide"'
+  for prefix in '' linux-; do
+    cp "stow/${prefix}tmux/.local/bin/tmux-sessionizer" "$HOME/.local/bin/"
+    sed -n '/^ff() {/,/^}/p' "stow/${prefix}zsh/.zshrc" >"$SANDBOX/ff"
+    run zsh -fc 'source "$SANDBOX/ff"; ff --keys rename session'
+    assert_status 0
+    grep -F -- '--query=rename session' "$CALLS"
+    grep -F 'Rename current session' "$CALLS.guide"
+    if grep -q '^tmux ' "$CALLS"; then return 1; fi
+    : >"$CALLS"
+  done
+}
+
+@test "both pickers distinguish broken fzf from cancellation" {
+  stub fzf 'cat >/dev/null; exit 2'
+  for prefix in '' linux-; do
+    for mode in --keys --print project; do
+      run "stow/${prefix}tmux/.local/bin/tmux-sessionizer" "$mode"
+      assert_status 2
+      assert_output_contains "fzf failed"
+    done
+  done
+  # Listing the open sessions is fine; opening one is not.
+  if grep '^tmux ' "$CALLS" | grep -v '^tmux list-sessions '; then return 1; fi
+}
+
+@test "interactive Ctrl+F restores a pending line and manual reload skips auto-attach" {
+  command -v zsh >/dev/null || skip "zsh missing"
+  python3 - <<'PY'
+import os, pathlib, pty, select, subprocess, time
+
+home = pathlib.Path(os.environ["HOME"])
+for profile in ("zsh", "linux-zsh"):
+    folder = pathlib.Path("stow") / profile
+    rc = (folder / ".zshrc").read_text()
+    startup = (folder / ".zprofile").read_text() if profile == "zsh" else rc
+    startup = startup.split("# Auto-attach", 1)[1].split("\n", 1)[1].split("\nfi\n", 1)[0]
+    (home / "reload").write_text(startup + "\nfi\n")
+    widget = rc[rc.index("tmux_sessionizer_widget() {"):rc.index("zle -N tmux_sessionizer_widget")]
+    (home / ".zshrc").write_text(widget + """
+zle -N tmux_sessionizer_widget
+bindkey -v
+bindkey '^F' tmux_sessionizer_widget
+ff() { print PICKED >> "$HOME/events" }
+PROMPT='READY> '
+""")
+    events = home / "events"
+    events.write_text("")
+    master, slave = pty.openpty()
+    env = dict(os.environ, ZDOTDIR=str(home), TERM="xterm", USER="demo")
+    proc = subprocess.Popen(["zsh", "-di"], env=env, stdin=slave, stdout=slave, stderr=slave)
+    try:
+        data = b""
+        deadline = time.monotonic() + 5
+        while b"READY>" not in data:
+            assert time.monotonic() < deadline, data
+            if select.select([master], [], [], 0.1)[0]:
+                data += os.read(master, 4096)
+        os.write(master, b'source "$HOME/reload"\rprint PRE\x06SERVED >> "$HOME/events"\rexit\r')
+        assert proc.wait(timeout=5) == 0
+        assert events.read_text() == "PICKED\nPRESERVED\n", events.read_text()
+        assert not pathlib.Path(os.environ["CALLS"]).read_text()
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=5)
+        os.close(master)
+        os.close(slave)
+PY
+}
