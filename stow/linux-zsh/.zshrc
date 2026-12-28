@@ -5,7 +5,8 @@
 
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.local/opt/nvim/bin:$PATH"
 # Auto-attach only at a real prompt. Leave a usable shell on startup failure.
-if [[ -t 0 && -t 1 && -o interactive && -z ${ZSH_EXECUTION_STRING:-} &&
+if [[ -t 0 && -t 1 && -o interactive &&
+      $ZSH_EVAL_CONTEXT != toplevel:* && -z ${ZSH_EXECUTION_STRING:-} &&
       -z ${TMUX:-} && -z ${NO_TMUX:-} ]] && command -v tmux >/dev/null 2>&1; then
   if tmux new-session -A -s "$USER"; then
     exit 0
@@ -125,14 +126,29 @@ j() {
 # Pass the query as a separate argument, never as shell code.
 ff() {
   local picker="$HOME/.local/bin/tmux-sessionizer"
-  if [[ -n $TMUX ]]; then
-    tmux new-window "$picker" "$*"
+  local -a args
+  if [[ ${1:-} == --keys ]]; then
+    shift
+    args=(--keys "$*")
   else
-    "$picker" "$*"
+    args=("$*")
+  fi
+  if [[ -n $TMUX ]]; then
+    tmux new-window "$picker" "${args[@]}"
+  else
+    "$picker" "${args[@]}"
   fi
 }
 
 tmux_sessionizer_widget() {
+  # Restore an unfinished command when the picker returns.
+  if [[ -n $PREBUFFER ]]; then
+    zle -M 'Finish the multiline command before opening projects.'
+    return 0
+  fi
+  if [[ -n $BUFFER ]]; then
+    zle push-line || return 1
+  fi
   BUFFER='ff'
   zle accept-line
 }

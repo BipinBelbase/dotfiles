@@ -33,7 +33,7 @@ git fetch origin feat/terminal-workflow
 review=$(mktemp -d "$HOME/dotfiles-review.XXXXXX")
 git worktree add --detach "$review" FETCH_HEAD
 cd "$review"
-git log -2 --format='%h %an %s'
+git log --format='%h %an %s' 833045404db8e8fc61a3fb688d4d3924370f442a..HEAD
 git diff --check 833045404db8e8fc61a3fb688d4d3924370f442a HEAD
 git diff --stat 833045404db8e8fc61a3fb688d4d3924370f442a HEAD
 cat AGENTS.md
@@ -126,7 +126,8 @@ ff personal api
 ```
 
 After returning to this pane try `fzd alex` and cancel. Verify `pwd` did not
-change. Run `j personal api` and check `pwd`. Try `ff --keys`. This is a function
+change. Run `j personal api` and check `pwd`. Try `ff --keys rename session`. Check that the guide opens with both words
+filled in and that pressing Enter does not rename anything. This is a function
 test. Repeat in a normal fresh shell after any approved activation to cover
 Oh My Zsh, zsh-vi-mode and zoxide.
 
@@ -165,6 +166,13 @@ Cmd+H already controls westward focus in skhd. Keep all these bindings unchanged
 Inside your regular Neovim inspect `:verbose nmap <C-f>`, `:verbose nmap <C-q>`,
 `:setlocal swapfile?` and `:set undofile?`. Check `bindkey '^F'` at a plain zsh
 prompt. A tmux root binding normally intercepts Ctrl+F before either program.
+
+After approved activation, use a fresh plain zsh with NO_TMUX=1 and no parent
+tmux client. Type `echo hello` without pressing Enter. Press Ctrl+F, cancel with
+Escape, and check that the unfinished line returns. Clear it with Ctrl+C.
+Exit that test shell. In an ordinary plain shell, a manual reload of the
+startup block must skip auto-attachment. Do not source the full live profile
+just to test this. The automated test exercises that block in isolation.
 
 ### Minute 5 — actual close behavior, only after approved activation
 
@@ -231,8 +239,11 @@ in zvm_after_init. Inside tmux the root Ctrl+F mapping wins over both the shell
 and Neovim. The existing Neovim mapping is unchanged. Ctrl+Q there runs :q.
 Use Enter or Backspace for your configured editor scrolling. The picker
 bindings now use tmux's own new-window command instead of starting another
-tmux command through run-shell. Ctrl+F at a plain prompt replaces pending
-input, so submit or clear any partly typed command first.
+tmux command through run-shell. Ctrl+F at a plain prompt saves pending single-line
+input with the zsh line editor and restores it on the next prompt. During a
+continuation prompt, finish the multiline command first. The startup guard
+checks the zsh evaluation context so manually sourcing the block from the
+prompt cannot start a new client and exit the shell on detach.
 
 The desktop mapping, swapfile setting, installer, services, OS shortcuts and
 plugins are unchanged. The existing Mac tksa is still dangerous. Linux does
@@ -314,11 +325,15 @@ inventory checks cover the local snapshot only.
 | Before | 97 | 79 | 0 | 18 |
 | Terminal changes | 102 | 83 | 0 | 19 |
 | With Ghostty policy test | 103 | 84 | 0 | 19 |
+| Final keyboard and picker review | 106 | 87 | 0 | 19 |
 
 Skipped cases include missing expect, ShellCheck, Lua/luac, tmux and a root-only
 test. Real zsh ran in a pseudo-terminal against extracted startup logic and a
 fake tmux command. Picker tests used stand-ins for fzf and tmux. They exercised
-queries, cancellation, spaces, navigation and help. Static checks read the
+queries, cancellation, spaces, navigation and help. The final regression test
+sends a real Ctrl+F byte to a zsh line editor in vi mode using the extracted
+widget. It substitutes a harmless function for the actual picker and checks
+that the original partial command can be completed. Static checks read the
 bindings and Ghostty policy. They cannot demonstrate real keystrokes. The real
 client test uses a private socket with a disposable HOME and should run where
 tmux is installed. The graphical checks, real plugin interactions, browser

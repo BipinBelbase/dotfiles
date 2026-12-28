@@ -6,15 +6,23 @@ command -v fzf >/dev/null 2>&1 || {
   exit 1
 }
 
+# No match and Escape are normal. Report genuine picker errors.
+picker_exit() {
+  case "$1" in
+    1|130) exit 0 ;;
+    *) printf 'fzf failed (status %s).\n' "$1" >&2; exit "$1" ;;
+  esac
+}
+
 # This picker only displays text. Never send a selection to the shell.
 if [[ ${1:-} == --keys ]]; then
   fzf --layout=reverse --prompt='Keys > ' --header='Prefix = Ctrl+Space, then release. Esc or Enter closes help.' \
-    --query="${2:-}" >/dev/null <<'KEYS' || exit 0
+    --query="${2:-}" >/dev/null <<'KEYS' || picker_exit "$?"
 Ctrl+F / Prefix f / ff    Find a directory and create or switch project session
 ff personal api           Start project search with a query
 j personal api            Change directory here (zoxide first, then fuzzy search)
 fzd                       Browse folders and change directory here
-Prefix K / ff --keys      Search this shortcut guide
+Prefix K / ff --keys      Search shortcuts (try ff --keys rename)
 Prefix ?                  List live tmux bindings
 Prefix s / Prefix m       List sessions and switch with Enter
 Prefix Tab                Return to last session
@@ -25,7 +33,7 @@ Prefix X                  Delete current session after confirmation
 Prefix Q                  Delete all OTHER sessions after confirmation
 Prefix c / Prefix 1-9     Create window / select window
 Prefix ,                  Rename window
-Prefix \\ / Prefix -       Split left-right / top-bottom
+Prefix \ / Prefix -        Split left-right / top-bottom
 Prefix h j k l            Focus pane left down up right
 Prefix e                  Delete other panes after confirmation
 Prefix r                  Reload ~/.tmux.conf
@@ -50,7 +58,7 @@ selected=$(
       -o -name .npm -o -name __pycache__ -o -name Library -o -name raycast -o -name .DS_Store \) -prune -o \
       -type d -print 2>/dev/null || true
   } | fzf --layout=reverse --prompt='Folder > ' --query="${1:-}" --no-multi
-) || exit 0
+) || picker_exit "$?"
 [[ -n "$selected" && -d "$selected" ]] || exit 0
 if $print_only; then
   printf '%s\n' "$selected"

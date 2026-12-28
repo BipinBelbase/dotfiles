@@ -26,6 +26,9 @@ Imagine the path is `~/Projects/Personal/alexandria-the-real-alex`.
 - To work there regularly, type `ff personal alex`. The search opens with those
   words filled in. Check the whole path, move with the arrows and press Enter.
   Escape cancels. The same picker opens empty with Ctrl+F or Prefix f.
+  At a plain zsh prompt, Ctrl+F restores a partially typed command on return.
+  At a continuation prompt, finish the multiline command first.
+  If the picker closes unexpectedly, try `fzd` from the shell to see errors.
 - To stay in this pane, type `j personal alex`. If zoxide knows a match it jumps
   directly. Otherwise the directory picker opens. `fzd alex` always shows the picker.
   Check `pwd` before acting on an automatic match. Cancelling leaves the directory alone.
@@ -48,7 +51,8 @@ Imagine the path is `~/Projects/Personal/alexandria-the-real-alex`.
 
 Prefix K opens a read-only list. Search for `rename`, `delete`, `other`, `detach`,
 `split` or `directory`. Enter and Escape dismiss the list. Nothing in it runs.
-`ff --keys` opens the same guide from zsh. This is a curated guide.
+`ff --keys` opens the same guide from zsh. Use `ff --keys rename session` to
+start with a search already filled in. This is a curated guide.
 
 Prefix ? shows tmux's actual key bindings, including plugin changes. In vi copy
 mode use `/`, a command such as `switch-client`, Enter, then `n` for the next hit
