@@ -111,7 +111,7 @@ errors. The initial skip was the root refusal test because the host runs as
 a normal user. I ran that case as root in a disposable offline Linux guest.
 The final groups use complementary filters on `tests/run.sh`. The guest
 covers switcher tests, real tmux, both config loads and root refusal.
-I reran the affected checks separately after editing picker help and test cleanup.
+I reran affected checks separately after changes to help and test timing.
 The host covers everything else. Test tools stayed in the container.
 
 - Linux used Bats 1.11.1, zsh 5.9, tmux 3.5a, fzf 0.60 and Neovim 0.11.5.
@@ -129,8 +129,19 @@ The host covers everything else. Test tools stayed in the container.
   There is no guarantee for unflushed changes or restarted processes.
 - **NOT TESTED ON MAC.** Ghostty launch and quit, input sources, live
   plugins, physical clipboard, Finder and post-reboot behavior remain local
-  checks. The Ghostty test checks configuration text only. No hosted run
-  is counted here.
+  checks. The Ghostty test checks configuration text only.
+
+**GitHub Actions is separate from the 140 Linux cases.** The [first hosted
+run](https://github.com/BipinBelbase/dotfiles/actions/runs/52312471688)
+caught two test timing issues. Ubuntu saw the new window before its shell
+entered the directory. Commit `ae4f62c` waits for both. The macOS runner
+timed out after the prompt appeared. Commit `b45c476` gives zsh a controlling
+terminal and waits for line editor readiness. Both tests keep their original
+assertions about the resulting path or command. The [PR checks](https://github.com/BipinBelbase/dotfiles/pull/12/checks)
+show the latest hosted results. In the first run, Ubuntu skipped 13 cases
+without Expect, seven without fzf, one without Neovim and one requiring root.
+The macOS runner skipped 17 Linux installer cases, seven without fzf and
+one without Neovim. The Linux setup above exercised all of them.
 
 ## 6. Five-minute Mac check
 
@@ -207,10 +218,10 @@ git worktree remove "$review"
 
 ### Drop one improvement before merging
 
-Example for the new window directory. Use the matching ID from section 3.
-Use a separate worktree to avoid changing your live files. Inspect the diff,
-update the affected guide row and run the tests before pushing. This changes
-the review branch only.
+Example for new windows. The timing fix belongs to that test, so revert it
+together with the window change in one commit. For any other feature use
+only its ID from section 3. A separate worktree protects the live checkout.
+Review the diff and update the affected guide row before pushing to the PR.
 
 ```sh
 cd ~/dotfiles
@@ -218,9 +229,9 @@ git fetch origin
 adjust=$(mktemp -d /tmp/terminal-adjust.XXXXXX)
 git worktree add --detach "$adjust" origin/feat/terminal-daily
 cd "$adjust"
-git revert --no-edit e0025fa
-git show --stat
-# If needed, edit the guide and commit that correction before pushing.
+git revert --no-commit ae4f62c e0025fa
+git diff --cached --stat
+git commit -m "Restore default tmux window directory"
 tests/run.sh --print-output-on-failure
 git push origin HEAD:refs/heads/feat/terminal-daily
 ```
@@ -252,7 +263,7 @@ git push origin main
 Before merging, cleanup of the isolated trial is enough. After merging,
 verify the printed merge ID in the same shell. This reverts the **whole**
 terminal workflow merge on main, preserving later history. To drop just one
-commit instead, use `git revert --no-edit e0025fa` or another ID above on
+commit instead, use `git revert --no-edit f74eeca` for swap recovery or the matching ID above on
 clean main. Review and retest before pushing.
 
 ```sh
