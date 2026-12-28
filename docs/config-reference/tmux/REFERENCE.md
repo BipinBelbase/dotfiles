@@ -1,176 +1,150 @@
 # Terminal field guide
 
-**NOT TESTED ON MAC** applies throughout to macOS, Ghostty, skhd and yabai.
-These are the repository settings. Check the running configuration before relying on them.
+**NOT TESTED ON MAC.** These are the repository bindings. Check Ghostty, macOS input sources and your plugins on the real keyboard.
 
-**Prefix** means press Ctrl+Space together, release both, then type the next key.
-Capital letters use Shift. Keep this prefix unless input switching intercepts it.
+## the 7 keys to learn first
 
-## Start here
+**Prefix** means Ctrl+Space together, release, then the next key. Uppercase means Shift.
 
-| What you need | Keys |
+| Keys | Use |
 |---|---|
-| Go back to the last project | Ctrl+F, Enter |
-| Go to another open project | Ctrl+F, move with h j k l, Enter |
-| Open any other project | Ctrl+F, type part of its name, Enter |
-| Change directory in this shell | `j personal alex` or `fzd alex` |
-| Search for a forgotten shortcut | Prefix K or `ff --keys` |
-| Pick an existing session | Prefix s, arrows, Enter |
-| Go back to the previous session | Prefix Tab |
-| Save and leave the session running | Neovim `:wa`, check for errors, then Prefix d |
-| End the current project session | Prefix X, check the name, then y |
-| Switch desktops on the configured Mac | Cmd+2 for the browser, Cmd+3 for the terminal |
+| Ctrl+F | Pick a project. Enter returns to the selected session. |
+| Prefix Tab | Toggle between the last two projects without opening a list. |
+| `v` Enter | Start Neovim. Add a filename to edit it. |
+| `ZZ` | In Normal mode, save if changed and close the editor window. |
+| Ctrl+R | Recall a command at the prompt. Enter selects, another Enter runs. |
+| Prefix d | Detach. Save edits first. |
+| Prefix K | Search for any shortcut you forgot. |
 
-## Ctrl+F: the project switcher
+## Start, switch and return
 
-Open sessions show as blocks, three in a row, the last one you used first and
-already selected. The session you are in comes last. Under the blocks you see
-what is on the selected session's screen right now.
+Cmd+Return is your configured way to open Ghostty. In a normal interactive login,
+zsh attaches to the session named after your username or creates it. Two fresh
+clients can show that same session. After detaching from a different project,
+use Ctrl+F to choose it again. Ctrl+F, Prefix f and `ff` open the same picker.
+Inside tmux, Ctrl+F takes precedence over Neovim and zsh bindings.
 
-| In the blocks | What happens |
+With other sessions open, the picker shows blocks. The previous session comes
+first when known. The current session is last. The preview shows the active
+pane at the last redraw. Treat it as potentially private when sharing a screen.
+
+| At the blocks | Action |
 |---|---|
-| Enter | Open the selected session |
-| h j k l or arrows | Move left, down, up, right |
-| 1 to 9 | Open that block directly |
-| any other letter, `/` or Ctrl+F | Search open sessions and every folder |
-| x, then y | Delete the selected session. Any other key keeps it. |
-| Esc or q | Close |
+| Enter or 1–9 | Open the selection or that numbered block |
+| h j k l or arrows | Move left, down, up or right |
+| Type `lab` | `l` moves right, then `a` starts a search for `la`, then `b` completes it |
+| `/` or Ctrl+F | Start a fresh query, ignoring any earlier movement |
+| Shift+X, then a separate y | Delete the selected session after checking the name. Any other answer cancels. |
+| Esc or Ctrl+C | Close |
 
-| In the search | What happens |
+Lowercase `q` and `x` now search. Use `/` first for a number, a name made
+entirely of movement keys, or after moving around. For example, type `/jk`.
+If the search is already open, just type `jk`. A name starting with a digit
+can select a block immediately, so check which screen is visible.
+
+| In project search | Action |
 |---|---|
-| letters | Filter. Lower case also finds capitals. |
-| Shift+J / Shift+K | Down / up. Ctrl+J, Ctrl+K and the arrows work too. |
-| Enter | Open the session, or the folder as a session |
-| Esc or Ctrl+F | Back to the blocks |
+| Type lowercase | Filter open sessions (●) and folders. Lowercase also finds capitals. |
+| Shift+J / Shift+K | Down / up. Arrows and Ctrl+J / Ctrl+K also work. |
+| Enter | Switch to a session or open the folder as a project |
+| Esc or Ctrl+F | Back to blocks, or close if search opened directly |
 
-There is one thing to remember: in the blocks, h j k l move and other letters
-search. So a name that starts with one of those four still works: for `lab`,
-the l moves and `ab` searches. Press `/` first when you want the whole word.
+With no other session or too little space, search opens directly. Narrow views
+use fewer columns. On tmux before 3.3 the picker uses a temporary window.
+At a plain zsh prompt Ctrl+F submits `ff` and restores an unfinished single
+line on return. Finish a multiline command first. Outside tmux, selecting a
+session attaches. With fzf missing use Prefix s, or select existing blocks.
 
-The search lists open sessions (●), then the folders you use most (zoxide counts
-your cd, j and picker visits), then folders near HOME, then deeper ones.
+### One project, one session
 
-What it does when something is missing:
+- `ff personal alex` starts with both search terms filled in. Inside tmux
+  `ff` uses a temporary window so the original shell stays put.
+- `j personal alex` changes **this shell** to a zoxide match, or opens the
+  chooser. `fzd alex` always asks. Check `pwd` before running a risky command.
+- Search streams open sessions, zoxide results if installed, shallow folders
+  and deeper folders into fzf. Matching can reorder them. A query and Enter
+  read together at the blocks wait for the scan to finish before choosing.
+  Normal interactive selection can finish earlier.
+- The scan starts at HOME. It skips Git internals, dependency and cache trees,
+  including `.venv` and `node_modules`. The Mac profile also prunes Library,
+  Trash and the top-level Applications, Music and Movies folders. Spaces work.
+  Embedded newlines are unsupported.
+- A unique matching session starting directory wins even after a rename.
+  Multiple sessions started there use the name rules. The last folder name
+  becomes the session name. Periods and colons become underscores. Linux also
+  normalizes other punctuation and spaces. If `api/src` owns `src`, then
+  `web/src` becomes `web_src`. Symlinks can give one folder different paths.
 
-| Situation | Result |
+## Edit and run
+
+Use `v notes.py`, `vim notes.py` or `nvim notes.py`. The shorthand is set
+when Neovim is on PATH. On Mac, `cd file` still opens a file but returns
+failure because the directory stayed the same. That stops `cd file && run`.
+
+| In Neovim Normal mode | Result |
 |---|---|
-| No other session is open | The search opens at once |
-| tmux older than 3.3 has no rounded popup | The same screen opens in a window |
-| Narrow window | Two blocks in a row, or one |
-| Window too small for blocks | The search |
-| More sessions than fit | The blocks scroll as you move |
-| fzf is missing | Blocks still work, and typing says what to install |
-| zoxide is missing | Folders near HOME come first |
-| Plain terminal outside tmux | Ctrl+F shows the same blocks and Enter attaches |
+| `:w` Enter / `:wa` Enter | Save one / all writable buffers. Check errors. |
+| `ZZ` | Save the current file if modified and close this window |
+| `:q` Enter or configured Ctrl+Q | Request a normal close. A modified buffer can block it. |
+| Ctrl+F inside tmux | Switch project without closing the editor |
 
-At the zsh prompt, Ctrl+R searches old commands the same way: type, Enter, and
-the command waits on the prompt for you to check and run.
+Use window 1 for editing and Prefix c to start a shell for tests. Both new
+windows and splits inherit the **pane's current directory**. Neovim has
+`autochdir` enabled here, so this can be the file's subdirectory. Check `pwd`.
+At a prompt Ctrl+R uses fzf when its shell bindings load. Review recalled
+commands before running them. Without the bindings, zsh's own history keys apply.
 
-## Open a project without a chain of cd commands
+## Keys after Prefix
 
-Imagine the path is `~/Projects/Personal/alexandria-the-real-alex`.
-
-- To work there regularly, type `ff personal alex`. The search opens with those
-  words filled in. Check the whole path, move with the arrows and press Enter.
-  Escape cancels. Ctrl+F and Prefix f open the blocks first.
-  At a plain zsh prompt, Ctrl+F restores a partially typed command on return.
-  At a continuation prompt, finish the multiline command first.
-  If the picker closes unexpectedly, try `fzd` from the shell to see errors.
-- To stay in this pane, type `j personal alex`. If zoxide knows a match it jumps
-  directly. Otherwise the directory picker opens. `fzd alex` always shows the picker.
-  Check `pwd` before acting on an automatic match. Cancelling leaves the directory alone.
-- Inside tmux, `ff` opens a temporary window so the existing shell and its working
-  directory survive. Outside tmux it attaches directly. `j` and `fzd` never attach.
-- The scan starts at HOME. It skips .git, .cache, .local, .oh-my-zsh, .tmux,
-  .npm, node_modules, .venv and __pycache__. The Mac picker also skips Library,
-  raycast, .DS_Store, .Trash and HOME's Applications, Movies and Music. Hidden folders outside these exclusions can appear.
-  Paths with spaces work. The line-based picker does not handle embedded newlines.
-- A new session starts in the selected folder. Reopening an existing session keeps
-  its current windows, running jobs and directories. The final folder name becomes
-  the session name. Periods and colons become underscores. Linux also normalizes
-  characters outside letters, digits, underscores and hyphens.
-- **Same folder name, different path?** The second one gets its parent's name in
-  front: `api/src` opens `src`, and `web/src` then opens `web_src`.
-  Renaming a picker-created session can cause the next visit to create a new session.
-
-## Search the controls
-
-Prefix K opens a read-only list. Search for `rename`, `delete`, `other`, `detach`,
-`split` or `directory`. Enter and Escape dismiss the list. Nothing in it runs.
-`ff --keys` opens the same guide from zsh. Use `ff --keys rename session` to
-start with a search already filled in. This is a curated guide.
-
-Prefix ? shows tmux's actual key bindings, including plugin changes. In vi copy
-mode use `/`, a command such as `switch-client`, Enter, then `n` for the next hit
-and `q` to leave. From the shell, `tmux list-keys | fzf` searches the live list.
-
-## Sessions, windows and panes
-
-A session holds a project. Windows hold activities. Panes show activities side by side.
-For Alexandria, use window 1 for Neovim, 2 for Codex and 3 for tests. Create them
-as you need them. The picker creates only the initial window.
-
-| Keys after Prefix | What happens |
+| Key | Result |
 |---|---|
-| s or m | Choose a session. In the tree, x targets the highlighted item, which can also be a pane or window. Check the row carefully. |
-| Tab | Toggle to this client's last session if it still exists |
-| n / p | Next / previous session in name order |
-| $ | Rename session. Edit the prefilled name and press Enter. |
-| d | Detach this client. Processes keep running under normal settings. |
-| X | Confirm deletion of this session. n cancels. |
-| Q | Confirm deletion of **every other session** on this server. n cancels. |
-| c / , | Create a window / rename the current window |
-| 1 through 9 | Select a window by number |
-| `\` / `-` | Split left and right / top and bottom in the pane directory |
-| h j k l | Move left, down, up or right, with repeat support |
-| e | Confirm deletion of all other panes in the current window |
-| f / K | Open project picker / search shortcut guide |
-| o | Open current pane directory using Finder or the Linux helper |
-| r | Reload ~/.tmux.conf |
-| Ctrl+Space | Forward the prefix to nested tmux |
+| `\` or `-` | Split left and right or top and bottom |
+| h j k l | Move between panes. Repeat the prefix for each move. |
+| c / , / 1–9 | New window / rename window / choose window |
+| [ | Enter copy mode. Move, press v, extend with hjkl, then y. q cancels. |
+| ] | Paste the latest tmux buffer. Check the destination first. |
+| s or m | Choose a session in the tmux tree. Check the highlighted item before using x. |
+| Tab / n / p | Last session / next / previous in name order |
+| $ | Rename the session |
+| d | Detach this client and leave jobs running |
+| X / Q / e | Confirm killing this session / all other sessions / other panes in this window |
+| f / K / ? | Project picker / searchable help / actual live bindings |
+| o / r | Open the pane folder in Finder or Linux helper / reload tmux config |
+| Ctrl+Space | Forward the prefix to a nested client |
 
-**Without Prefix**, Ctrl+[ enters vi copy mode where supported. Use v to select
-and y to copy and leave. The Mac profile uses pbcopy. Linux uses dotfiles-copy
-and skips the Ctrl+[ override on tmux older than 3.5 to avoid an Escape conflict.
-Check Escape in Neovim on the installed version.
+Ctrl+[ also enters copy mode on tmux 3.5+ if the terminal distinguishes it
+from Escape. Prefix [ is the portable choice. Mac y sends the selection to
+`pbcopy`. Linux uses `dotfiles-copy`. On 3.3a the extra OSC 52 clipboard path
+is disabled to avoid a server crash. The helper and tmux buffer still work.
 
-### Shell commands
+`ff --keys rename session` opens filtered help. Enter and Esc close help
+without running a command. `tmux list-keys | fzf` searches the live list.
+Window and pane numbering starts at 1. Closing a window can renumber the rest.
+Mouse, focus events and extended keys are enabled. History holds 20,000 lines
+per pane. The bright border marks the active pane.
 
-| Command | Behavior |
-|---|---|
-| `tm api` | Create or switch to api. Outside tmux create or attach. With no argument the existing default is bipinbelbase. |
-| `tls` / `tma` / `tas api` | List sessions / attach / attach by name |
-| `trs old new` | Rename a target session |
-| `tks api` | Immediately kill the named session without the keyboard confirmation |
-| `tksa` | Mac legacy alias for kill-server. Destroys **all** sessions on the server with no prompt. Avoid it. |
-| `q` then Enter | zsh exit. With the usual settings the pane closes when its shell exits. |
-| `reloadtm` | Source ~/.tmux.conf |
+## Leave safely and recover
 
-Deleting a session affects other clients sharing it. Unshared windows and their
-processes can be lost. With detach-on-destroy off, tmux switches to the most
-recently active remaining session. When none remain the client ends. There is
-no undo for a terminated process.
+1. Save with `:wa` and check for errors in **each editor process**. Stop any
+   expensive jobs you no longer need. Prefix d keeps remaining processes alive.
+   A normal detach exits the waiting login shell. The Mac Ghostty config asks
+   the app to quit when its final window closes. A close warning is conditional.
+2. If only the terminal disappeared, reopen it and check Prefix s. If the
+   server is still running, select the project. If the server died or the Mac
+   restarted, recreate the session with Ctrl+F and restart jobs yourself.
+3. For an interrupted file, check for another running editor first. Run
+   `nvim -r` to list swap files or `v -r notes.py` to recover a named file.
+   Write `:w notes.recovered.py`, compare it with the original and keep the
+   swap until you verify the result. Recent changes may be missing. Recovery
+   data can contain sensitive text. Use `v -n file` to opt out for a file.
 
-## General settings and verification
+`q` Enter exits a zsh shell. The last pane can close its window and session.
+Killing a session can discard unsaved work for other attached clients too.
+With `detach-on-destroy off`, tmux normally moves to another surviving session.
+`tks api` immediately kills the exact session named `api`. The Mac legacy
+`tksa` still destroys the whole server without confirmation. Avoid it.
 
-Window and pane numbers start at 1. Windows renumber after closing. Mouse,
-focus events and extended keys are enabled. History holds 20,000 lines per pane.
-The status bar shows session, window, date and time. The brighter border marks
-the active pane. Both files set escape-time to zero once.
-
-`Prefix r` or `tmux source-file ~/.tmux.conf` reloads tmux only. Open a fresh
-login terminal to test shell startup. Avoid sourcing .zprofile in a working shell.
-
-```sh
-tmux show-options -gv prefix
-tmux show-options -gv detach-on-destroy
-tmux show-options -gv destroy-unattached
-tmux show-options -sv escape-time
-tmux list-keys -T prefix | grep -E 'Tab|confirm-before|sessionizer'
-tmux list-keys -T root | grep 'C-f'
-```
-
-Expect C-Space, off, off under normal defaults, and 0. Test A → B → Prefix Tab
-→ A → Prefix Tab → B. A reload does not restart the desktop tools.
-
-For startup, recovery and the test procedure, see [the review handoff](HANDOFF.md).
+Other shell commands are `tls` (list), `tm api` (open or create), `tma`
+(attach), `tas api` (attach by name), `trs old new` (rename) and `reloadtm`.
+Use `NO_TMUX=1 zsh -l` from a plain shell to bypass auto-attach, or `/bin/zsh -f`
+to bypass normal startup. [See the isolated Mac check and review report](HANDOFF.md).

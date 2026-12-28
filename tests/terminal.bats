@@ -36,6 +36,13 @@ setup() {
     run "stow/${prefix}tmux/.local/bin/tmux-sessionizer" --keys
     assert_status 0
     grep -F 'Prefix X' "$CALLS.guide"
+    grep -F 'Prefix [ / v / y' "$CALLS.guide"
+    grep -F 'v file / v -r file' "$CALLS.guide"
+    grep -F -- '--bind=J:down,K:up' "$CALLS"
+    guide="$REPO_ROOT/docs/config-reference/tmux/REFERENCE.md"
+    awk '/^## / { first = ($0 == "## the 7 keys to learn first") }
+         first && /^\| / && !/^\| Keys / { rows++ }
+         END { exit rows != 7 }' "$guide"
     grep -F 'Prefix $' "$CALLS.guide"
     [ -z "$output" ]
     if grep -Eq '^(tmux|find) ' "$CALLS"; then return 1; fi

@@ -15,7 +15,7 @@ set -u
 
 # Only displays text. Never send a selection from here to the shell.
 show_keys() {
-  fzf --layout=reverse --prompt='Keys > ' --header='Prefix = Ctrl+Space, then release. Esc or Enter closes help.' \
+  fzf --layout=reverse --bind='J:down,K:up' --prompt='Keys > ' --header='Prefix = Ctrl+Space, then release. Esc or Enter closes help.' \
     --query="${1:-}" >/dev/null <<'KEYS'
 Ctrl+F / Prefix f / ff    Open sessions as blocks, the last one already selected
   Enter                   Blocks: open the selected session
@@ -38,13 +38,17 @@ Prefix $                  Rename current session
 Prefix d                  Detach and keep work running
 Prefix X                  Delete current session after confirmation
 Prefix Q                  Delete all OTHER sessions after confirmation
-Prefix c / Prefix 1-9     Create window / select window
+Prefix c / Prefix 1-9     New window here / select window
 Prefix ,                  Rename window
 Prefix \ / Prefix -       Split left-right / top-bottom
 Prefix h j k l            Focus pane left down up right
+Prefix [ / v / y          Copy mode / select / copy and leave
+Prefix ]                  Paste the latest tmux buffer
+Prefix o                  Open the current folder
 Prefix e                  Delete other panes after confirmation
 Prefix r                  Reload ~/.tmux.conf
 q + Enter                 Exit current zsh shell
+v file / v -r file        Neovim open / recover from swap
 :w / :wa / ZZ             Neovim save / save all / save if changed and close
 KEYS
 }
