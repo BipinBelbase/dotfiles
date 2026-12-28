@@ -46,6 +46,12 @@ and yabai rules in sync by using that one file.
   in Activity Monitor. Run the installer again to update or run
   `tools/launcher/install.sh --uninstall` to remove only its app bundle.
 
+If an update fails, the installer tries to restore the old app when the
+destination is empty. If it cannot, find `previous.app` in the reported
+`~/Applications/.TenDesks-update.*` folder. In Finder press Cmd+Shift+.
+to see hidden folders. Quit TenDesks, set aside any failed replacement,
+then move the saved app back to `~/Applications` and rename it `TenDesks.app`.
+
 ## Code map
 
 [Core.swift](../../tools/launcher/Core.swift) handles ranking, movement, modes,

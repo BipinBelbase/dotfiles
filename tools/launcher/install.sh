@@ -25,9 +25,32 @@ if [[ ${1:-} == --uninstall ]]; then
     rm -rf -- "$dest"
     exit
 fi
-work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
+if [[ ${1:-} == --check ]]; then
+    work=$(mktemp -d)
+else
+    mkdir -p "$HOME/Applications"
+    work=$(mktemp -d "$HOME/Applications/.TenDesks-update.XXXXXXXX")
+fi
 app="$work/TenDesks.app"
+previous="$work/previous.app"
+
+cleanup() {
+    trap '' HUP INT TERM
+    if [[ -d "$previous" ]]; then
+        if [[ ! -e "$dest" && ! -L "$dest" ]] && mv "$previous" "$dest"; then
+            echo "Restored $dest" >&2
+        else
+            echo "Previous app retained at $previous" >&2
+        fi
+    fi
+    # Never recursively remove the directory that could hold the only backup.
+    rm -rf -- "$app"
+    rmdir "$work" 2>/dev/null || true
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 mkdir -p "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/"
 plutil -lint "$app/Contents/Info.plist"
@@ -36,11 +59,9 @@ xcrun swiftc -parse-as-library -swift-version 5 -O -target "$(uname -m)-apple-ma
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ ${1:-} != --check ]]; then
-    mkdir -p "$HOME/Applications"
-    if [[ -e "$dest" ]]; then mv "$dest" "$work/previous.app"; fi
-    if ! mv "$app" "$dest"; then
-        if [[ -d "$work/previous.app" ]]; then mv "$work/previous.app" "$dest"; fi
-        exit 1
-    fi
+    if [[ -e "$dest" ]]; then mv "$dest" "$previous"; fi
+    mv "$app" "$dest"
+    codesign --verify --strict "$dest"
+    rm -rf -- "$previous"
     echo "Installed $dest"
 fi
