@@ -30,8 +30,9 @@ P X and P K stop existing, so there is one key for each action.
 
 P t, P k and P f stay as they are. Neither config nor tmux-sensible uses `/` or `?`.
 
-Two points are suggestions that the owner has not confirmed: P m for the last
-session, and P / with P ? for the menu.
+**Decided: `?` is the key for the shortcut menu**, in tmux and in the Mac launcher.
+P / is the same key without Shift. One point is a suggestion that the owner has not
+confirmed: P m for the last session.
 
 ### P d: the open sessions
 
@@ -123,13 +124,15 @@ a shortcut is written once and appears in both. It needs to read
 `stow/shortcuts.index`, keep the lines marked `all` or `mac`, and read each file by
 the rules above. Do not copy the files, and do not change the launcher in this work.
 
-Its key is still open. On that branch, text starting with `?` asks Apple's
-on-device model (`tools/launcher/main.swift`). So there are two ways:
+**Pending: decided, for later.** The owner does this in the launcher work. It is not
+part of this build.
 
-- **Cmd+/** opens the menu: the same physical key as P /, and the question
-  feature stays where it is. Nothing in skhd or the launcher uses it now.
-- **`?`** opens the menu, and the question feature moves to another trigger, for
-  example typing `ai` and a space.
+- `?` opens the shortcut menu in the launcher too.
+- The question to Apple's on-device model moves from `?` to **Tab**.
+
+Tab has no job of its own in `tools/launcher/main.swift` on that branch. While
+typing, macOS uses it to move the focus out of the search box, so the launcher has
+to catch the key first.
 
 ## Keeping the files true
 
