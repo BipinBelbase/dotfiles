@@ -108,3 +108,11 @@ PY
   chmod +x "$HOME/.tmux/plugins/tpm/tpm"
   python3 tests/terminal_client.py
 }
+
+@test "Ghostty quits on last Mac window and keeps its close warning" {
+  local config=stow/ghostty/.config/ghostty/config
+  [ "$(grep -Ec '^[[:space:]]*quit-after-last-window-closed[[:space:]]*=' "$config")" -eq 1 ]
+  grep -Fx 'quit-after-last-window-closed = true' "$config"
+  ! grep -Eq '^[[:space:]]*confirm-close-surface[[:space:]]*=[[:space:]]*false' "$config"
+  ! grep -Eq '^[[:space:]]*quit-after-last-window-closed[[:space:]]*=' stow/linux-ghostty/.config/ghostty/config
+}
