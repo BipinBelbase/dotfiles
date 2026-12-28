@@ -13,7 +13,8 @@ open "$HOME/Applications/TenDesks.app"
 ```
 
 Opening the bundle again toggles the panel. The installer leaves Raycast,
-login items, skhd and yabai alone. Follow the [15-minute check](MAC_CHECK.md)
+login items, skhd and yabai alone. Install and uninstall refuse a symlinked
+Applications folder or app. The check builds without touching the destination. Follow the [15-minute check](MAC_CHECK.md)
 before assigning Cmd+D. You can also double-click the app in Finder.
 
 | While open | Keys |
@@ -49,7 +50,8 @@ and yabai rules in sync by using that one file.
 
 [Core.swift](../../tools/launcher/Core.swift) handles ranking, movement, modes,
 routes and focus decisions. [Mac.swift](../../tools/launcher/Mac.swift) supplies
-the app list, icons and yabai commands. [main.swift](../../tools/launcher/main.swift)
+the app list and icons. [Yabai.swift](../../tools/launcher/Yabai.swift) runs
+yabai commands with a one-second deadline per call. [main.swift](../../tools/launcher/main.swift)
 owns the panel and keyboard. [Question.swift](../../tools/launcher/Question.swift)
 isolates the optional model. Run `tests/run.sh` with Bats to exercise the
 core with fake adapters and build the app on Mac. See [design notes](DESIGN.md).

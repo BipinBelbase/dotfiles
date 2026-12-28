@@ -1,57 +1,5 @@
 import AppKit
 
-struct Yabai: Desktops {
-    private struct Space: Decodable { let index: Int }
-
-    // Only called from worker tasks. Drain stdout before waiting, even for large desktops.
-    private func run(_ arguments: String...) -> Data? {
-        let task = Process()
-        let pipe = Pipe()
-        task.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/yabai")
-        task.arguments = ["-m"] + arguments
-        task.standardOutput = pipe
-        task.standardError = FileHandle.nullDevice
-        do { try task.run() } catch { return nil }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
-            if task.isRunning { task.terminate() }
-        }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
-        return task.terminationStatus == 0 ? data : nil
-    }
-
-    func windows() -> [Window]? {
-        guard let data = run("query", "--windows") else { return nil }
-        return (try? JSONDecoder().decode([Window].self, from: data))?.filter {
-            $0.pid != Int(getpid())
-        }
-    }
-
-    func current() -> Int? {
-        guard let data = run("query", "--spaces", "--space") else { return nil }
-        return (try? JSONDecoder().decode(Space.self, from: data))?.index
-    }
-
-    func go(_ number: Int) -> Bool {
-        if current() == number { return true }
-        guard run("space", "--focus", String(number)) != nil else { return false }
-        return current() == number
-    }
-
-    func focus(_ window: Window) -> Bool {
-        // yabai --focus restores minimized windows as part of the same operation.
-        guard run("window", "--focus", String(window.id)) != nil else { return false }
-        for delay in [0.0, 0.08, 0.16] {
-            Thread.sleep(forTimeInterval: delay)
-            if let data = run("query", "--windows", "--window"),
-               let active = try? JSONDecoder().decode(Window.self, from: data),
-               active.id == window.id, active.pid == window.pid, !active.minimized,
-               !active.hidden, current() == active.space { return true }
-        }
-        return false
-    }
-}
-
 struct MacApps: Applications {
     func running(_ program: Program) -> Set<Int> {
         Set(NSRunningApplication.runningApplications(withBundleIdentifier: program.identifier)

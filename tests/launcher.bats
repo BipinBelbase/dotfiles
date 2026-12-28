@@ -3,7 +3,7 @@
 @test "launcher core and fake desktop actions" {
   command -v swiftc >/dev/null || skip "Swift unavailable"
   cd "$BATS_TEST_DIRNAME/.." || return 1
-  swiftc -swift-version 5 tools/launcher/Core.swift tests/LauncherTests.swift -o "$BATS_TEST_TMPDIR/check"
+  swiftc -swift-version 5 tools/launcher/Core.swift tools/launcher/Yabai.swift tests/LauncherTests.swift -o "$BATS_TEST_TMPDIR/check"
   "$BATS_TEST_TMPDIR/check" stow/yabai/.config/yabai/yabairc
 }
 
@@ -29,4 +29,13 @@
   run tools/launcher/install.sh --uninstall
   [ "$status" -ne 0 ]
   [ -f "$app/sentinel" ]
+}
+
+@test "installer rejects conflicting actions before touching an app" {
+  cd "$BATS_TEST_DIRNAME/.." || return 1
+  export HOME="$BATS_TEST_TMPDIR"
+  mkdir -p "$HOME/Applications/TenDesks.app"
+  run tools/launcher/install.sh --uninstall --check
+  [ "$status" -eq 2 ]
+  [ -d "$HOME/Applications/TenDesks.app" ]
 }

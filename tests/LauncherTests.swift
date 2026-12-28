@@ -24,6 +24,21 @@ final class Fake: Applications, Desktops {
 @main
 struct Checks {
     static func main() async throws {
+        // Run this test binary as a stand-in for the CLI. Large JSON must not fill the pipe.
+        if CommandLine.arguments[1] == "-m" {
+            if CommandLine.arguments.last == "--windows" {
+                let payload = "[" + String(repeating: " ", count: 512 * 1024) + "]"
+                FileHandle.standardOutput.write(Data(payload.utf8))
+            } else {
+                try await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+            return
+        }
+        let cli = URL(fileURLWithPath: CommandLine.arguments[0])
+        precondition(Yabai(executable: cli, timeout: 4).windows()?.isEmpty == true)
+        let started = ProcessInfo.processInfo.systemUptime
+        precondition(Yabai(executable: cli, timeout: 0.2).current() == nil)
+        precondition(ProcessInfo.processInfo.systemUptime - started < 3)
         let config = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
         let map = routes(config)
         precondition(map["ghostty"] == 3 && map["google chrome"] == 7 && map["music"] == 10)
