@@ -79,3 +79,70 @@ not a Mac measurement. No performance improvement is claimed.
 
 No installation, live symlink changes, restart, merge, or extra CI run is
 part of this candidate. No project is permanently deleted by a pin removal.
+
+
+## Final cloud review and Mac handoff (2026-12-30)
+
+The review at 01:00 reproduced two boundary cases before fixing them:
+a symlink alias to HOME could bypass the whole-home file-search refusal,
+and a directory in place of the pins file made an attempted write look
+successful. The 03:00 review added visible pin/unpin confirmation and
+restored the normal query after leaving the pins-only view. Real fzf
+terminal tests repeatedly exercised pinning, a no-match pins query,
+returning to normal search, and opening a literal file argument through
+a fake tmux adapter.
+
+A separate scan-only benchmark used a disposable directory with 20,000
+eligible files and 1,000 excluded dependency files. Five warm Linux runs
+gave median full-list times of 683 ms (non-Git) and 690 ms (Git). Both
+returned exactly 20,000 paths. The fake fzf consumed the complete list:
+this is neither interactive first-result latency nor a Mac benchmark.
+The file scan is opt-in and streams; do not add an index or background
+daemon without evidence that the current approach is a bottleneck.
+
+The 03:00 candidate (`829ae20`) passed 143 Linux tests, with 30
+tmux-socket-blocked failures and seven skips. At 05:30 a conflict-free
+Git tree simulation combined that candidate with lifecycle tip `4073710`
+without merging any branch. The disposable Git worktree passed 146 tests;
+the same 30 named socket tests were blocked, and eight skipped (including
+the additional private-server lifecycle check). An archive-only first
+attempt could not satisfy four Git-checkout tests; those passed in the
+proper disposable worktree. The separate contributor-docs branch also
+had a conflict-free dry-run merge-tree result. None of this verifies
+the real Mac UI or approves a merge.
+
+### Test in this order, not on the live configuration
+
+1. Fetch and use a detached worktree of `origin/herbie/picker-workflow`.
+   It already includes the native launcher and search-and-launcher-polish
+   branches; the older terminal and shortcut-menu work is in main.
+   There is no need to separately merge those ancestors. Run
+   `tests/run.sh --print-output-on-failure` from the worktree.
+2. Follow the temporary HOME/private tmux server setup in
+   [HANDOFF.md, section 7](HANDOFF.md#7-commands), replacing its historical
+   checkout ref with `origin/herbie/picker-workflow`. Before starting the
+   private server, create a disposable project named `xxx-yyy-mmm` in
+   `$lab/Projects` and a file named `hello world.py` inside it.
+   Use only that server and those scratch files.
+3. Open Ctrl+F or Prefix f. Check existing session blocks and navigation.
+   Search `x y m`, highlight the project, press Ctrl+G and verify the
+   header says Pinned project. Ctrl+P should show only pins even if the
+   prior query was different. Type a nonmatching query, then Ctrl+P:
+   the original normal query should be restored. Enter should open/reuse
+   the intended project. Ctrl+G again removes the pin, not the session.
+4. Highlight that project and press Ctrl+T. Select `hello world.py`.
+   Confirm a new Neovim window opens in the intended project and an existing
+   modified buffer is undisturbed. Esc should back out without opening a
+   file. Try Prefix Tab, Prefix d, and Prefix /; check the
+   [prefix hint](PREFIX_HINTS.md) on the private server. Check normal
+   typing, Shift+J/K, arrows and rapid query-plus-Enter as before.
+5. Run `tools/launcher/install.sh --check` on the Mac, then follow the
+   [TenDesks trial](../../launcher/MAC_CHECK.md). Leave Raycast installed.
+   Real AppKit rendering, yabai focus, Cmd+D and optional on-device
+   questions need a Mac; the cloud did not verify them.
+6. Separately test `herbie/ghostty-tmux-lifecycle` using its
+   [lifecycle checklist](https://github.com/BipinBelbase/dotfiles/blob/herbie/ghostty-tmux-lifecycle/docs/config-reference/tmux/REFERENCE.md#mac-lifecycle-verification-before-merging).
+   Review `herbie/final-engineering-review` last. Recheck against current
+   main, run the combined tests, then decide whether to merge. No branch
+   should be deleted before the exact integrated revision passes on Mac.
+   Stop at a failure and record the command, expected result and observation.

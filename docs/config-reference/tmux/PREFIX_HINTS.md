@@ -34,7 +34,7 @@ Sources: [tmux manual](https://man.openbsd.org/tmux),
 
 ## Check on your computer
 
-1. In an existing tmux session, reload the updated configuration (Ctrl+Space, r).
+1. Use the private server and temporary HOME in the [Mac handoff](PICKER_DESIGN.md#test-in-this-order-not-on-the-live-configuration). Reload only that server's candidate configuration (Ctrl+Space, r).
 2. Press Ctrl+Space, wait and check the hint. Press Escape and check the clock.
 3. Press Ctrl+Space, `/`; the searchable guide should open as before. Close it.
 4. Try Ctrl+Space then Tab, `f`, and `d`. Avoid deleting real sessions just to test.

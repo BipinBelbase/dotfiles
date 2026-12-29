@@ -1,6 +1,7 @@
 # Try TenDesks in 15 minutes
 
-Use a separate checkout of the PR for the build. Keep your live checkout
+Use a separate checkout of `herbie/picker-workflow` for the latest launcher
+changes. Keep your live checkout
 on its usual branch. Pause at any failure and keep Raycast installed.
 
 ## Minutes 0–4 · Leave Cmd+D alone
