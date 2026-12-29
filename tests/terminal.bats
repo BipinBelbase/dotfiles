@@ -155,7 +155,7 @@ PY
 @test "interactive Ctrl+F restores a pending line and manual reload skips auto-attach" {
   command -v zsh >/dev/null || skip "zsh missing"
   python3 - <<'PY'
-import os, pathlib, pty, select, signal, time
+import errno, os, pathlib, pty, select, signal, time
 
 home = pathlib.Path(os.environ["HOME"])
 for profile in ("zsh", "linux-zsh"):
@@ -170,7 +170,8 @@ zle -N tmux_sessionizer_widget
 bindkey -v
 bindkey '^F' tmux_sessionizer_widget
 ff() { print PICKED >> "$HOME/events" }
-zle-line-init() { print -rn -- ZLE_READY > /dev/tty }
+integer ready_count=0
+zle-line-init() { print -rn -- "ZLE_READY$((++ready_count));" > /dev/tty }
 zle -N zle-line-init
 PROMPT='> '
 """)
@@ -183,29 +184,63 @@ PROMPT='> '
     if pid == 0:
         os.execvpe("zsh", ["zsh", "-di"], env)
 
-    def send_when_ready(keys):
-        data = b""
-        deadline = time.monotonic() + 5
-        while b"ZLE_READY" not in data:
-            assert time.monotonic() < deadline, (profile, data)
-            if select.select([master], [], [], 0.1)[0]:
-                data += os.read(master, 4096)
-        os.write(master, keys)
+    transcript = bytearray()
+    cursor = 0
+    ready = 0
+    eof = False
+
+    def read_terminal():
+        # Continue draining the PTY even while waiting for process exit:
+        # terminal redraws must not block the child on a full output queue.
+        if not eof and select.select([master], [], [], 0.1)[0]:
+            try:
+                data = os.read(master, 4096)
+            except OSError as exc:
+                if exc.errno != errno.EIO:  # Linux reports PTY hangup as EIO.
+                    raise
+                data = b""
+            transcript.extend(data)
+            return not data
+        if eof:
+            time.sleep(0.02)
+        return eof
+
+    def wait_for_input(expected_events):
+        global cursor, ready, eof
+        ready += 1
+        marker = f"ZLE_READY{ready};".encode()
+        deadline = time.monotonic() + 10
+        while True:
+            pos = transcript.find(marker, cursor)
+            if pos >= 0 and events.read_text() == expected_events:
+                cursor = pos + len(marker)
+                return
+            assert not eof and time.monotonic() < deadline, (
+                profile, marker, expected_events, events.read_text(), bytes(transcript)
+            )
+            eof = read_terminal()
 
     try:
-        send_when_ready(b'source "$HOME/reload"\r')
-        send_when_ready(b'print PRE\x06')
-        send_when_ready(b'SERVED >> "$HOME/events"\r')
-        send_when_ready(b'exit\r')
-        deadline = time.monotonic() + 5
+        wait_for_input("")
+        os.write(master, b'source "$HOME/reload"\r')
+        wait_for_input("")
+        assert not pathlib.Path(os.environ["CALLS"]).read_text()
+        os.write(master, b'print PRE\x06')
+        wait_for_input("PICKED\n")
+        os.write(master, b'SERVED >> "$HOME/events"\r')
+        wait_for_input("PICKED\nPRESERVED\n")
+        os.write(master, b'exit\r')
+        deadline = time.monotonic() + 10
         while True:
             child, status = os.waitpid(pid, os.WNOHANG)
             if child:
                 pid = None
-                assert status == 0, status
+                assert status == 0, (status, profile, bytes(transcript))
                 break
-            assert time.monotonic() < deadline, "zsh did not exit"
-            time.sleep(0.02)
+            assert time.monotonic() < deadline, (
+                "zsh did not exit", profile, events.read_text(), bytes(transcript)
+            )
+            eof = read_terminal()
         assert events.read_text() == "PICKED\nPRESERVED\n", events.read_text()
         assert not pathlib.Path(os.environ["CALLS"]).read_text()
     finally:
