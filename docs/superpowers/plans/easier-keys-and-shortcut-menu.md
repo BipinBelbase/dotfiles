@@ -1,17 +1,17 @@
 # Plan: easier tmux keys and a shortcut menu
 
-Status: **planned, not built.** Base: `feat/terminal-daily`.
+Status: **implementation on review branch feat/shortcut-menu; real tmux/Mac checks pending.** Base: `feat/terminal-workflow`.
 **P** means Ctrl+Space, release, then the next key.
 
 ## Goal
 
-The daily actions use one easy key after P, without Shift. Forgetting a key
+The daily actions use one easy key after P where safe. Forgetting a key
 costs nothing: P / opens a menu of every shortcut, and you find it with j, k and
 Enter, without typing. Remember it as the **?** key: with or without Shift, it helps.
 
-Today P K searches 33 lines written by hand inside `tmux-sessionizer`. It
+Before this change P K searched 33 lines written by hand inside `tmux-sessionizer`. It
 leaves out the desktop keys, most zsh aliases and nearly all Neovim keys, and
-nothing notices when it goes out of date.
+nothing noticed when it went out of date.
 
 ## Keys: now and after
 
@@ -20,10 +20,10 @@ nothing notices when it goes out of date.
 | Close this session, with y/n | P X | **P x** | Closes one pane. For that, type `q` Enter in the pane. |
 | See only the open sessions | none (P s is a tree) | **P d** | Detaches |
 | Leave tmux, work keeps running | P d | **P D** | Lists clients to detach. Rarely needed. |
-| Jump to the last session | P Tab | **P m**, and P Tab still works | Marks a pane. Your config already replaced it. |
+| Jump to the last session | P Tab | **P Tab**, unchanged | Marks a pane. Your config already replaced it. |
 | Shortcut menu | P K | **P /** or **P ?**, the same key without or with Shift | `/` describes one key, `?` lists the keys. Same meaning, so nothing new to learn. |
 | Blocks and project search | Ctrl+F or P f | same | |
-| Session tree | P s or P m | P s | |
+| Session tree | P s or P m | P s or P m | |
 | Close all other sessions | P Q | same: Shift is a safety here | |
 
 P X and P K stop existing, so there is one key for each action.
@@ -31,8 +31,7 @@ P X and P K stop existing, so there is one key for each action.
 P t, P k and P f stay as they are. Neither config nor tmux-sensible uses `/` or `?`.
 
 **Decided: `?` is the key for the shortcut menu**, in tmux and in the Mac launcher.
-P / is the same key without Shift. One point is a suggestion that the owner has not
-confirmed: P m for the last session.
+P / is the same key without Shift. The owner chose to keep P Tab as the only last-session key. P m remains a session-tree shortcut.
 
 ### P d: the open sessions
 
@@ -54,7 +53,7 @@ Shortcuts >                      tmux >
   / search everything            > P x     Close this session, asks y/n
 > tmux                             P d     Show the open sessions
   zsh                              P D     Leave tmux, work keeps running
-  neovim                           P m     Jump to the last session
+  neovim                           P Tab   Jump to the last session
   desktop                          P 1-9   Go to window 1 to 9
   tmux live
 ```
@@ -158,7 +157,7 @@ Run `tests/run.sh` before the first step and after each one.
    one of 140 tests: "interactive Ctrl+F restores a pending line and manual
    reload skips auto-attach" (`zsh did not exit`). Find the cause. Fix the
    product if it is a real fault, and the test only if the test is wrong.
-2. **Change the keys.** Both `.tmux.conf` files: x, d, D, m. Add `unbind X` and
+2. **Change the keys.** Both `.tmux.conf` files: x, d, D. P Tab and P m retain existing behavior. Add `unbind X` and
    `unbind K`, because a reload does not remove old keys. For x use
    `confirm-before -p "Close session #S (#{session_windows} windows)? (y/n)"`.
    P d needs the popup and the window version for tmux below 3.3, like P f.
@@ -200,7 +199,7 @@ and with bash 3.2:
 ## Done when
 
 - Real-key tests cover: P x with n and y, P D and attach again, P d with 1, 2
-  and 6 sessions, x then n, x then y, other letters ignored in P d, P m there
+  and 6 sessions, x then n, x then y, other letters ignored in P d, P Tab there
   and back, and Ctrl+F unchanged.
 - Real-key tests cover the menu, from both P / and P ?: move, open, Esc back, Esc
   closes, `/`, a search containing j and k, tmux live, `ff --keys rename`, and a
@@ -218,9 +217,9 @@ and with bash 3.2:
 1. P x, then n. The session stays. P x, then y in a throwaway session.
 2. P d shows the open sessions. Esc closes it.
 3. P D leaves tmux. Open Ghostty again and the work is still there.
-4. P m twice goes to the last session and back.
+4. P Tab twice goes to the last session and back.
 5. P /, j, Enter, Esc, Esc. Then P /, `/`, and search for "split".
-6. Decide if P m and P / feel right.
+6. Decide if P / feels right.
 
 ## Do not
 
@@ -235,13 +234,13 @@ and with bash 3.2:
 ```text
 Build the plan in docs/superpowers/plans/easier-keys-and-shortcut-menu.md in my repo BipinBelbase/dotfiles.
 
-Start a new branch feat/shortcut-menu from feat/terminal-daily. Read AGENTS.md, the whole plan and docs/config-reference/tmux/REFERENCE.md first. Check the plan against the code. Where the code proves the plan wrong, choose the smallest safe fix and tell me in the report. Do not wait for answers.
+Start a new branch feat/shortcut-menu from feat/terminal-workflow. Read AGENTS.md, the whole plan and docs/config-reference/tmux/REFERENCE.md first. Check the plan against the code. Where the code proves the plan wrong, choose the smallest safe fix and tell me in the report. Do not wait for answers.
 
 Follow the steps in the plan's order, one small commit each. Run tests/run.sh before you start and after every step. Test with real keys in real tmux, not only with stand-ins. Install missing test tools only in your own container.
 
 Stop when every point under "Done when" is true, or say exactly which one is not and why. Build nothing that the plan does not ask for. List other ideas in one short list.
 
-Open one pull request into feat/terminal-daily. Never merge, and never touch main, tools/launcher or other branches. Commits are authored as me, with no AI co-author or attribution lines.
+Do not open a pull request while hosted CI is unavailable. Never merge, and never touch main, tools/launcher or other branches. Commits are authored as me, with no AI co-author or attribution lines.
 
 Report in simple English, also as the pull request text:
 1. Ready for my Mac check or not, and why.

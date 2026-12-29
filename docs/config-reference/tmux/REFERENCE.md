@@ -10,11 +10,11 @@
 |---|---|
 | Ctrl+F | Pick a project. Enter returns to the selected session. |
 | Prefix Tab | Toggle between the last two projects without opening a list. |
-| `v` Enter | Start Neovim. Add a filename to edit it. |
+| `vim` Enter | Start Neovim. Add a filename to edit it. |
 | `ZZ` | In Normal mode, save if changed and close the editor window. |
 | Ctrl+R | Recall a command at the prompt. Enter selects, another Enter runs. |
-| Prefix d | Detach. Save edits first. |
-| Prefix K | Search for any shortcut you forgot. |
+| Prefix D | Detach. Save edits first. |
+| Prefix / or Prefix ? | Search for any shortcut you forgot. |
 
 ## Start, switch and return
 
@@ -55,6 +55,13 @@ At a plain zsh prompt Ctrl+F submits `ff` and restores an unfinished single
 line on return. Finish a multiline command first. Outside tmux, selecting a
 session attaches. With fzf missing use Prefix s, or select existing blocks.
 
+### Open sessions only
+
+Prefix d shows open session blocks even when there is just one. Use Enter,
+1–9, hjkl and arrows as in the project picker. `/` searches session names only;
+it never scans folders. Lowercase x asks before deleting a block. Other letters
+are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
+
 ### One project, one session
 
 - `ff personal alex` starts with both search terms filled in. Inside tmux
@@ -77,7 +84,7 @@ session attaches. With fzf missing use Prefix s, or select existing blocks.
 
 ## Edit and run
 
-Use `v notes.py`, `vim notes.py` or `nvim notes.py`. The shorthand is set
+Use `vim notes.py` or `nvim notes.py`. The vim alias is set
 when Neovim is on PATH. On Mac, `cd file` still opens a file but returns
 failure because the directory stayed the same. That stops `cd file && run`.
 
@@ -106,9 +113,11 @@ commands before running them. Without the bindings, zsh's own history keys apply
 | s or m | Choose a session in the tmux tree. Check the highlighted item before using x. |
 | Tab / n / p | Last session / next / previous in name order |
 | $ | Rename the session |
-| d | Detach this client and leave jobs running |
-| X / Q / e | Confirm killing this session / all other sessions / other panes in this window |
-| f / K / ? | Project picker / searchable help / actual live bindings |
+| d | Open sessions-only picker (even one session) |
+| D | Detach this client and leave jobs running |
+| x / Q / e | Confirm killing this session / all other sessions / other panes in this window |
+| f | Project picker |
+| / or ? | Read-only shortcut menu, including live tmux bindings |
 | o / r | Open the pane folder in Finder or Linux helper / reload tmux config |
 | Ctrl+Space | Forward the prefix to a nested client |
 
@@ -117,8 +126,13 @@ from Escape. Prefix [ is the portable choice. Mac y sends the selection to
 `pbcopy`. Linux uses `dotfiles-copy`. On 3.3a the extra OSC 52 clipboard path
 is disabled to avoid a server crash. The helper and tmux buffer still work.
 
-`ff --keys rename session` opens filtered help. Enter and Esc close help
-without running a command. `tmux list-keys | fzf` searches the live list.
+Prefix / and Prefix ? open the same menu. Move with j/k or arrows, Enter opens
+a category; / searches every category. Within a category, / starts literal
+search (including j and k); Esc returns, Enter closes without running anything.
+`ff --keys rename session` starts a global search directly. The live tmux
+category lists actual prefix bindings. The catalog lives in
+`stow/shortcuts.index` and each package’s `shortcuts.txt`;
+`tests/shortcuts.bats` checks configured bindings against these files.
 Window and pane numbering starts at 1. Closing a window can renumber the rest.
 Mouse, focus events and extended keys are enabled. History holds 20,000 lines
 per pane. The bright border marks the active pane.
@@ -126,17 +140,17 @@ per pane. The bright border marks the active pane.
 ## Leave safely and recover
 
 1. Save with `:wa` and check for errors in **each editor process**. Stop any
-   expensive jobs you no longer need. Prefix d keeps remaining processes alive.
+   expensive jobs you no longer need. Prefix D keeps remaining processes alive.
    A normal detach exits the waiting login shell. The Mac Ghostty config asks
    the app to quit when its final window closes. A close warning is conditional.
 2. If only the terminal disappeared, reopen it and check Prefix s. If the
    server is still running, select the project. If the server died or the Mac
    restarted, recreate the session with Ctrl+F and restart jobs yourself.
 3. For an interrupted file, check for another running editor first. Run
-   `nvim -r` to list swap files or `v -r notes.py` to recover a named file.
+   `nvim -r` to list swap files or `vim -r notes.py` to recover a named file.
    Write `:w notes.recovered.py`, compare it with the original and keep the
    swap until you verify the result. Recent changes may be missing. Recovery
-   data can contain sensitive text. Use `v -n file` to opt out for a file.
+   data can contain sensitive text. Use `vim -n file` to opt out for a file.
 
 `q` Enter exits a zsh shell. The last pane can close its window and session.
 Killing a session can discard unsaved work for other attached clients too.

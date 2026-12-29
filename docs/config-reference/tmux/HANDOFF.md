@@ -4,8 +4,8 @@
 
 **Ready for a five-minute Mac check.** Keep Ctrl+F for discovery and use
 Ctrl+Space then Tab for the last project. That second route skips the picker
-and directory scan entirely. Use `v` to start Neovim, `ZZ` to finish a file
-and Prefix d when you plan to return.
+and directory scan entirely. Use `vim` to start Neovim, `ZZ` to finish a file
+and Prefix D when you plan to return.
 
 **NOT TESTED ON MAC** applies to macOS, Ghostty, clipboard delivery, the live
 Homebrew and LazyVim setup, and keyboard routing. No new runtime dependency.
@@ -41,7 +41,7 @@ are separate. The [field guide](https://github.com/BipinBelbase/dotfiles/blob/fe
 | End two sessions after saving and stopping jobs | P Q y then P X y | same | 6 → 6 |
 
 The counts cover the listed paths. A full session name for `tks` can take
-more letters than an abbreviation. Use P X y for the current session.
+more letters than an abbreviation. The table is historical; now use P x y for the current session.
 Shift+X adds a modifier if counting physical fingers. Ghostty may prompt.
 When you need a shell at the session root after changing directory, P c
 now follows the pane. Use an existing root shell or `cd` back.
@@ -145,6 +145,12 @@ one without Neovim. The Linux setup above exercised all of them.
 
 ## 6. Five-minute Mac check
 
+On the shortcut-menu branch, also try P d with one disposable session, x then n
+to cancel deletion (and y on a spare session), P x then n, and P Tab twice.
+P / and P ? should show the same categories; j/k then Enter opens a category,
+Esc goes back, / searches all. Neither executes a selected item. P D detaches.
+Use P m only for the existing session tree. The measurements above are historical.
+
 Run the setup below first. Use only the disposable sessions.
 
 1. **Minute 1.** Confirm `tmux display -p '#{socket_path} #S'` shows the
@@ -154,15 +160,15 @@ Run the setup below first. Use only the disposable sessions.
    `query`. P Tab twice should toggle.
    Ctrl+F then `xyz` should search. Esc backs out. At the blocks try Shift+X
    then n. Verify no session disappeared.
-3. **Minute 3.** Run `v --clean notes`, insert a line, Esc, ZZ. Verify the file
+3. **Minute 3.** Run `vim --clean notes`, insert a line, Esc, ZZ. Verify the file
    with `command cat notes`. Run `echo marker`. Ctrl+R, type
    `marker` and press Enter once. Check that it waits. Ctrl+C cancels.
 4. **Minute 4.** In `query` run `cd src`. Use P c and check `pwd`. Try P -
    and P k. P [ then v, move with l and press y. Paste into an empty document
-   to verify the Mac clipboard. Check P K and search `recover`.
-5. **Minute 5.** Open `v --clean notes`, type a disposable line, Esc, P d.
+   to verify the Mac clipboard. Check P / and ?; search `recover`.
+5. **Minute 5.** Open `vim --clean notes`, type a disposable line, Esc, P D.
    Reattach from the same outer shell with `tmux -S "$lab/server" attach -t query`.
-   Check the line, ZZ, then P d. Leave the actual last-window quit test until
+   Check the line, ZZ, then P D. Leave the actual last-window quit test until
    the intended Ghostty config is active and real work is saved. Close one
    of two windows, then the last, and confirm the app exits. Reopen and
    check Prefix s. A worktree alone cannot change Ghostty's active config.
@@ -182,7 +188,7 @@ git status -sb
 git remote get-url origin
 git fetch origin
 review=$(mktemp -d /tmp/terminal-review.XXXXXX)
-git worktree add --detach "$review" origin/feat/terminal-daily
+git worktree add --detach "$review" origin/feat/shortcut-menu
 cd "$review"
 git diff --check origin/feat/terminal-workflow...HEAD
 tmux -V
@@ -227,18 +233,18 @@ Review the diff and update the affected guide row before pushing to the PR.
 cd ~/dotfiles
 git fetch origin
 adjust=$(mktemp -d /tmp/terminal-adjust.XXXXXX)
-git worktree add --detach "$adjust" origin/feat/terminal-daily
+git worktree add --detach "$adjust" origin/feat/shortcut-menu
 cd "$adjust"
 git revert --no-commit ae4f62c e0025fa
 git diff --cached --stat
 git commit -m "Restore default tmux window directory"
 tests/run.sh --print-output-on-failure
-git push origin HEAD:refs/heads/feat/terminal-daily
+git push origin HEAD:refs/heads/feat/shortcut-menu
 ```
 
 ### Merge later, only after review
 
-These commands are for you. They have **not** been run. Use a clean main
+These commands are for you after approving the branch. PR #12 is already merged into feat/terminal-workflow; the shortcut-menu branch contains that history. They have **not** been run. Use a clean main
 checkout. Review the entire feature branch because it includes earlier work.
 Keep merge commits so the rollback has a clear first parent. Stop on any
 failure, unexpected diff or pending check. The last push publishes main.
@@ -246,12 +252,11 @@ failure, unexpected diff or pending check. The last push publishes main.
 ```sh
 cd ~/dotfiles
 git status -sb
-gh pr merge feat/terminal-daily --merge
 git fetch origin
 git switch main
 git pull --ff-only origin main
-git diff --stat HEAD...origin/feat/terminal-workflow
-git merge --no-ff origin/feat/terminal-workflow -m "Merge terminal workflow"
+git diff --stat HEAD...origin/feat/shortcut-menu
+git merge --no-ff origin/feat/shortcut-menu -m "Merge reviewed terminal workflow and shortcut menu"
 terminal_merge=$(git rev-parse HEAD)
 printf 'Keep this merge ID: %s\n' "$terminal_merge"
 tests/run.sh --print-output-on-failure
