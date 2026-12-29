@@ -1,7 +1,7 @@
 # Terminal field guide
 
-[Mac terminal checks](SHORTCUT_MENU_REPORT.md#mac-verification) used private tmux servers.
-Check Ghostty and macOS input sources on the physical keyboard.
+Use the [Mac trial](SHORTCUT_MENU_REPORT.md#mac-trial) to check Ghostty and
+macOS keyboard shortcuts in disposable sessions.
 
 ## the 7 keys to learn first
 
@@ -94,6 +94,7 @@ failure because the directory stayed the same. That stops `cd file && run`.
 | `:w` Enter / `:wa` Enter | Save one / all writable buffers. Check errors. |
 | `ZZ` | Save the current file if modified and close this window |
 | `:q` Enter or configured Ctrl+Q | Request a normal close. A modified buffer can block it. |
+| Space q q | Quit all editor windows. Allow up to one second between keys. Unsaved edits can block quitting. |
 | Ctrl+F inside tmux | Switch project without closing the editor |
 
 Use window 1 for editing and Prefix c to start a shell for tests. Both new
@@ -122,10 +123,22 @@ commands before running them. Without the bindings, zsh's own history keys apply
 | o / r | Open the pane folder in Finder or Linux helper / reload tmux config |
 | Ctrl+Space | Forward the prefix to a nested client |
 
+### Copy text in Ghostty on Mac
+
+For visible text, hold Shift while dragging across the text, then press Cmd+C.
+Paste with Cmd+V. This uses Ghostty's selection and can cross pane boundaries.
+Selecting alone leaves the clipboard unchanged.
+
+For older output or text in just one pane, press Prefix [ and move to the
+start. Press v, move to the end and press y. Paste with Cmd+V in a Mac app
+or Prefix ] in tmux. Both methods work independently of zsh vi mode.
+
 Ctrl+[ also enters copy mode on tmux 3.5+ if the terminal distinguishes it
 from Escape. Prefix [ is the portable choice. Mac y sends the selection to
 `pbcopy`. Linux uses `dotfiles-copy`. On 3.3a the extra OSC 52 clipboard path
 is disabled to avoid a server crash. The helper and tmux buffer still work.
+
+### Find shortcuts
 
 Prefix / and Prefix ? open the same menu. Move with j/k or arrows, Enter opens
 a category; / searches every category. Within a category, / starts literal

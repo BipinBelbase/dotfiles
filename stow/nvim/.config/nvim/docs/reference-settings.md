@@ -34,7 +34,7 @@ On a test Mac, `~/.config/nvim` should point to `~/dotfiles/stow/nvim/.config/nv
 | Indent | tabstop, softtabstop and shiftwidth 4; spaces instead of tabs; smart indent on |
 | Wrapping | Off |
 | Cursor margin | 8 lines above/below where possible |
-| Mapping timeout | 100 ms for ambiguous key sequences; a very short pause allowance |
+| Mapping timeout | 1 second between keys in an unfinished mapping |
 | Update time | 200 ms in inspected startup state, inherited |
 | Swap / undo | Swap files enabled by default for crash recovery. Use `vim -n file` to opt out. Persistent undo is on. |
 | Cursor line | Off |
@@ -130,7 +130,7 @@ Other details that can explain surprising behavior:
 
 - **Harpoon list changes between folders:** autochdir and directory-keyed lists interact. Confirm with `:pwd`; no stable project-root key was added.
 - **Signature toggle errors before an LSP attaches:** lsp_signature is configured for LspAttach. Normal Ctrl+k may not have usable signature context yet.
-- **Slow leader sequences fail:** timeoutlen is 100 ms and several short keys are prefixes of longer keys. Which-key delays and plugin mappings also influence the experience.
+- **Quitting and macros** — In Normal mode, use `Space q q` to quit all windows or `Ctrl+q` to close the current one. If the mapping times out, `q` followed by a register name starts recording. Press `q` once in Normal mode to stop recording. Which-key can keep a prefix active longer.
 - **Space d waits:** inherited Space dpp/dph/dps profiler bindings share your black-hole-delete prefix. Debugger remapping to uppercase D does not remove these profiler bindings.
 - **Runner q fails:** the runner's mapping calls a local close function by a global name. Exit terminal mode and use :close. The separately implemented Space tt close callback is valid.
 - **Runner paths / environments:** shell commands interpolate filenames, Java assumes a simple class layout, Make assumes a filename-derived target, and Docker derives a tag from an absolute stem. These helpers are not verified project build systems. Closing/recreating the terminal can also affect a running job.

@@ -17,3 +17,42 @@
     [ "$(cat "$CALLS")" = "$(printf 'nvim -- two words\n2\nnvim -r file\n2\nnvim --version\n1')" ]
   done
 }
+
+@test "Neovim accepts Space q q with pauses without starting a macro" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.11") | cquit | endif' -c qa || skip "needs Neovim 0.11"
+  # Exercise the actual options without installing LazyVim or relying on which-key.
+  command -v tmux >/dev/null || skip "tmux missing"
+  PYTHONPATH="$BATS_TEST_DIRNAME" python3 - <<'PYTHON'
+import tempfile, time
+from sessionizer_client import Lab, REPO
+
+with tempfile.TemporaryDirectory(dir="/tmp") as directory:
+    lab = Lab("tmux", directory)
+    try:
+        lab.inner("-f", "/dev/null", "new-session", "-ds", "keep", "sleep 30")
+        lab.inner("new-session", "-ds", "editor", "-c", str(lab.home),
+                  "nvim", "-i", "NONE", "--noplugin", "-u",
+                  str(REPO / "stow/nvim/.config/nvim/lua/config/options.lua"),
+                  "-c", "let mapleader = ' '", "-c", "nnoremap <leader>qq <Cmd>qa<CR>",
+                  "-c", "autocmd RecordingEnter * call writefile(['recording'], 'macro')",
+                  "-c", "autocmd VimEnter * call writefile(['ready'], 'ready')")
+        deadline = time.monotonic() + 5
+        while not (lab.home / "ready").exists():
+            assert time.monotonic() < deadline, "editor startup"
+            time.sleep(.02)
+        lab.inner("send-keys", "-t", "=editor:", "Space")
+        for _ in range(2):
+            time.sleep(.35)
+            lab.inner("send-keys", "-t", "=editor:", "q")
+        deadline = time.monotonic() + 5
+        while lab.sessions() != {"keep"}:
+            assert not (lab.home / "macro").exists(), "quit keys started macro recording"
+            assert time.monotonic() < deadline, "editor did not quit"
+            time.sleep(.02)
+    finally:
+        lab.stop()
+PYTHON
+}

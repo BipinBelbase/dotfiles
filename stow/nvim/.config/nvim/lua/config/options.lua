@@ -13,7 +13,8 @@ vim.g.lazyvim_picker = "telescope"
 vim.g.lazyvim_cmp = "blink.cmp"
 
 -- Keep Neovim’s default swap directory for crash recovery. Use -n to opt out.
-vim.opt.timeoutlen = 100
+-- Leave time for Space q q before Neovim treats q as macro recording.
+vim.opt.timeoutlen = 1000
 vim.opt.scrolloff = 8
 -- vim.opt.colorcolumn = "79" -- Show a line at 80 characters
 -- vim.cmd([[

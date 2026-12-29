@@ -8,7 +8,7 @@ and directory scan entirely. Use `vim` to start Neovim, `ZZ` to finish a file
 and Prefix D when you plan to return.
 
 Sections 2–5 record the earlier terminal work. See the [current field guide](REFERENCE.md)
-and [Mac verification](SHORTCUT_MENU_REPORT.md#mac-verification) for `feat/shortcut-menu`.
+and [Mac trial](SHORTCUT_MENU_REPORT.md#mac-trial) for `feat/shortcut-menu`.
 The current branch uses `vim` or `nvim`, P d for sessions, P D to detach,
 P x to confirm closing a session, and P / or P ? for shortcuts. Compared
 with main, Ghostty now requests exit after the last window closes.
