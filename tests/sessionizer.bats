@@ -54,7 +54,7 @@ press_keys_with_fzf() {
   stub fzf 'cat >"$CALLS.list"; exit 130'
   export PATH="$STUB_BIN:$PATH"
   mkdir -p "$HOME/a/b/c/d/deep" "$HOME/z/used" "$HOME/a/node_modules/x" "$HOME/Library/x" "$HOME/Music"
-  stub zoxide "echo $HOME/z/used; echo /elsewhere"
+  stub zoxide "echo $HOME/z/used; echo /elsewhere; echo $HOME/Library/x; echo $HOME/Music; echo $HOME/a/node_modules/x"
 
   # bash takes OSTYPE from the environment, so this checks the Mac's list too.
   OSTYPE=darwin25 "$PICKER" --print
@@ -66,6 +66,20 @@ press_keys_with_fzf() {
 
   OSTYPE=linux-gnu "$PICKER" --print
   grep -Fx "$TILDE/Music" "$CALLS.list"
+}
+
+@test "switcher: pro prefers a project path over words inside longer folder names" {
+  command -v fzf >/dev/null || skip "fzf not installed"
+  export REAL_FZF="$(command -v fzf)"
+  stub fzf '"$REAL_FZF" "$@" | head -n 1'
+  mkdir -p "$HOME/Notes/File Provider" "$HOME/programming" "$HOME/projects"
+  stub zoxide 'echo "$HOME/Notes/File Provider"; echo "$HOME/programming"; echo "$HOME/projects"'
+  export PATH="$STUB_BIN:$PATH"
+  for query in pro programming; do
+    run env OSTYPE=darwin25 FZF_DEFAULT_OPTS="--filter=$query" "$PICKER" --print
+    assert_status 0
+    [ "$output" = "$HOME/programming" ]
+  done
 }
 
 @test "zsh: Ctrl+R loads fzf's keys on the Mac, and a missing file changes nothing" {

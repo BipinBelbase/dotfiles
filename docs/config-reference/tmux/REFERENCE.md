@@ -70,12 +70,15 @@ are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
 - `j personal alex` changes **this shell** to a zoxide match, or opens the
   chooser. `fzd alex` always asks. Check `pwd` before running a risky command.
 - Search streams open sessions, zoxide results if installed, shallow folders
-  and deeper folders into fzf. Matching can reorder them. A query and Enter
+  and deeper folders into fzf. Mac project search favors matches after a
+  slash. For example, `pro` favors `~/programming` over `~/Notes/File Provider`.
+  Tied scores keep input order. A query and Enter
   read together at the blocks wait for the scan to finish before choosing.
   Normal interactive selection can finish earlier.
 - The scan starts at HOME. It skips Git internals, dependency and cache trees,
   including `.venv` and `node_modules`. The Mac profile also prunes Library,
-  Trash and the top-level Applications, Music and Movies folders. Spaces work.
+  Trash and the top-level Applications, Music and Movies folders. The same
+  exclusions apply to zoxide history under HOME. Spaces work.
   Embedded newlines are unsupported.
 - A unique matching session starting directory wins even after a rename.
   Multiple sessions started there use the name rules. The last folder name
