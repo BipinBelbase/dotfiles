@@ -50,6 +50,15 @@ with tempfile.TemporaryDirectory() as t:
         pins=root/'state/tmux-sessionizer/pins'
         while time.monotonic()<end and not pins.exists(): time.sleep(.05)
         assert pins.read_text().strip()==str(project), transcript
+        wait_for(b'Pinned project |')
+        wait_for(b'~/one-project')
+        key(b'\x10')
+        wait_for(b'Pins >')
+        wait_for(b'one-project')
+        key(b'no-match')
+        wait_for(b'no-match')
+        key(b'\x10')
+        wait_for(b'Go to >')
         wait_for(b'~/one-project')
         key(b'\x10')
         wait_for(b'Pins >')

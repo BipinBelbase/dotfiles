@@ -177,7 +177,7 @@ list_pins() {
 }
 
 toggle_pin() (
-  local folder=$1 dir=${pins_path%/*} temp
+  local folder=$1 dir=${pins_path%/*} temp notice
   [[ $folder == /* && $folder != *[[:cntrl:]]* && -d $folder ]] || return 1
   umask 077
   mkdir -p "$dir" || return 1
@@ -190,11 +190,14 @@ toggle_pin() (
   temp=$(mktemp "$dir/.pins.XXXXXX") || return 1
   if [[ -f $pins_path ]] && grep -Fqx -- "$folder" "$pins_path"; then
     grep -Fvx -- "$folder" "$pins_path" >"$temp" || [[ $? == 1 ]] || return 1
+    notice="Unpinned project"
   else
     if [[ -f $pins_path ]]; then cat "$pins_path" >"$temp" || return 1; fi
     printf '%s\n' "$folder" >>"$temp" || return 1
+    notice="Pinned project"
   fi
-  mv -- "$temp" "$pins_path"
+  mv -- "$temp" "$pins_path" || return 1
+  printf '%s\n' "$notice"
 )
 
 # Most used folders first (zoxide), then shallow ones, then the deep rest.
@@ -332,7 +335,7 @@ search() {
   # input order (sessions/history) still breaks ties among them.
   # Probe once per search, not once per keystroke. Keep older distro
   # builds usable and leave sessions-only ranking unchanged.
-  local scoring=() tie=index help_text
+  local scoring=() tie=index help_text normal_query="" pin_notice=""
   if ! $sessions_only; then
     help_text=$(FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --help </dev/null 2>/dev/null) || help_text=''
     if ! $print_only && [[ $help_text == *--expect* && $help_text == *--print-query* ]]; then
@@ -351,6 +354,7 @@ search() {
     if [[ -z ${options[0]:-} ]] && ! $print_only && ! $sessions_only; then
       view_header='Enter go | J/K move | Esc back (upgrade fzf for mode keys)'
     fi
+    [[ -z $pin_notice ]] || view_header="$pin_notice | $view_header"
     picked=$(fzf ${scoring[@]+"${scoring[@]}"} ${options[@]+"${options[@]}"} --layout=reverse --no-multi --tiebreak="$tie" --prompt="$prompt" \
       --header="$view_header" --query="$query" --bind="$bindings" \
       < <(if $pins_only; then list_pins; else $print_only || list_sessions; $sessions_only || list_folders; fi)
@@ -377,15 +381,20 @@ search() {
       if [[ $picked == *$'\n'* ]]; then picked=${picked#*$'\n'}; else picked=''; fi
       case $key in
         ctrl-p)
-          if $pins_only; then pins_only=false; else pins_only=true; fi
-          query=''
+          if $pins_only; then
+            pins_only=false query=$normal_query
+          else
+            normal_query=$query
+            pins_only=true query=''
+          fi
+          pin_notice=''
           bindings='J:down,K:up,ctrl-f:abort'
           continue
           ;;
         ctrl-g)
           path=$(project_path "$picked")
           [[ -n $path ]] || continue
-          if ! toggle_pin "$path"; then
+          if ! pin_notice=$(toggle_pin "$path"); then
             message='Could not update pin.'
             [[ -n $saved_stty ]] || printf '%s\n' "$message" >&2
             return 0
@@ -394,6 +403,7 @@ search() {
           ;;
         ctrl-t)
           path=$(project_path "$picked")
+          pin_notice=''
           file_search "$path" || return $?
           continue
           ;;

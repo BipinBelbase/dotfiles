@@ -108,8 +108,10 @@ are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
 See [design decisions and sources](PICKER_DESIGN.md) and [prefix hints](PREFIX_HINTS.md).
 
 - In projects, highlight a folder or session and press **Ctrl+G** to pin it.
-  Press the same key again to unpin it. This never opens or kills a session.
-  **Ctrl+P** opens the pins-only list; press it again to return to all projects.
+  Press the same key again to unpin it. The header confirms the change.
+  This never opens or kills a session.
+  **Ctrl+P** opens the pins-only list; press it again to return to all projects
+  with your previous search query restored.
   From the block overview, Ctrl+P goes straight to pins. A pin is a folder,
   not a session name: it stays available after the session closes or is
   renamed. Missing folders are hidden until they exist again.

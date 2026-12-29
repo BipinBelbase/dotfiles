@@ -416,3 +416,31 @@ press_keys_with_fzf() {
   [ -z "$(find "$XDG_STATE_HOME/tmux-sessionizer/pins" -type f -print)" ]
   [ ! -e "$XDG_STATE_HOME/tmux-sessionizer/.lock" ]
 }
+
+@test "switcher: pin feedback is visible and toggling pins restores the normal query" {
+  mkdir -p "$HOME/project"
+  export XDG_STATE_HOME="$SANDBOX/state"
+  stub tmux 'exit 1'
+  stub zoxide 'exit 0'
+  stub fzf '
+    if [ "$1" = --help ]; then echo "--expect --print-query"; exit 0; fi
+    n=0; [ ! -f "$SANDBOX/n" ] || n=$(cat "$SANDBOX/n")
+    n=$((n+1)); echo "$n" >"$SANDBOX/n"
+    printf "%s\n" "$@" >"$SANDBOX/args$n"
+    cat >/dev/null
+    case "$n" in
+      1) printf "proj\nctrl-g\n%s\n" "$HOME/project" ;;
+      2) printf "proj\nctrl-p\n%s\n" "$HOME/project" ;;
+      3) printf "pro\nctrl-g\n%s\n" "$HOME/project" ;;
+      4) printf "pro\nctrl-p\n"; exit 1 ;;
+      5) exit 130 ;;
+    esac
+  '
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" proj
+  assert_status 0
+  grep -F -- '--header=Pinned project | ' "$SANDBOX/args2"
+  grep -Fx -- '--query=' "$SANDBOX/args3"
+  grep -F -- '--header=Unpinned project | ' "$SANDBOX/args4"
+  grep -Fx -- '--query=proj' "$SANDBOX/args5"
+}
