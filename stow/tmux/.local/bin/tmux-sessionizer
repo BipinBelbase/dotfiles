@@ -181,10 +181,12 @@ toggle_pin() (
   [[ $folder == /* && $folder != *[[:cntrl:]]* && -d $folder ]] || return 1
   umask 077
   mkdir -p "$dir" || return 1
-  [[ ! -L $pins_path ]] || return 1
   # Serialise simultaneous pickers and replace the list atomically.
   mkdir "$dir/.lock" 2>/dev/null || { printf 'Pins are busy; try again.\n' >&2; return 1; }
   trap '[[ -z ${temp:-} ]] || rm -f -- "$temp"; rmdir "$dir/.lock"' EXIT
+  # An unexpected directory or special file is not a valid pin store.
+  # In particular, mv to a directory would falsely report success.
+  [[ ! -L $pins_path && ( ! -e $pins_path || -f $pins_path ) ]] || return 1
   temp=$(mktemp "$dir/.pins.XXXXXX") || return 1
   if [[ -f $pins_path ]] && grep -Fqx -- "$folder" "$pins_path"; then
     grep -Fvx -- "$folder" "$pins_path" >"$temp" || [[ $? == 1 ]] || return 1
@@ -270,7 +272,7 @@ file_error() {
 }
 
 file_search() {
-  local project=$1 root=$1 file status git_root
+  local project=$1 root=$1 file status git_root home_root
   if ! command -v fzf >/dev/null 2>&1; then
     file_error 'File search needs fzf.'
     return $?
@@ -284,7 +286,9 @@ file_search() {
   root=$(cd -- "$project" && pwd -P) || { file_error 'Could not resolve project folder.'; return $?; }
   if git_root=$(git -C "$project" rev-parse --show-toplevel 2>/dev/null); then root=$git_root; fi
   root=$(cd -- "$root" && pwd -P) || { file_error 'Could not resolve file-search root.'; return $?; }
-  [[ -d $root && $root != / && $root != "$HOME" ]] || {
+  # Compare physical paths: a symlinked HOME must not permit a whole-home crawl.
+  home_root=$(cd -- "$HOME" 2>/dev/null && pwd -P) || { file_error 'Could not resolve home folder.'; return $?; }
+  [[ -d $root && $root != / && $root != "$home_root" && $root != *[[:cntrl:]]* ]] || {
     file_error 'Choose a project folder before searching files.'
     return $?
   }

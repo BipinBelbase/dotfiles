@@ -382,3 +382,37 @@ press_keys_with_fzf() {
   assert_status 1
   assert_output_contains 'Choose a project folder'
 }
+
+@test "switcher: file mode refuses HOME even when it is a symlink" {
+  real_home="$HOME"
+  ln -s "$real_home" "$SANDBOX/home-alias"
+  stub fzf 'printf "unexpected fzf invocation\n" >&2; exit 2'
+  export PATH="$STUB_BIN:$PATH"
+  run env HOME="$SANDBOX/home-alias" "$PICKER" --files "$real_home"
+  assert_status 1
+  assert_output_contains 'Choose a project folder'
+  run grep -F 'fzf ' "$CALLS"
+  assert_status 1
+}
+
+@test "switcher: pinning refuses a directory at the pins-file path" {
+  mkdir -p "$HOME/project"
+  export XDG_STATE_HOME="$SANDBOX/state"
+  mkdir -p "$XDG_STATE_HOME/tmux-sessionizer/pins"
+  stub tmux 'exit 1'
+  stub zoxide 'exit 0'
+  stub fzf '
+    if [ "$1" = --help ]; then echo "--expect --print-query"; exit 0; fi
+    cat >/dev/null
+    if [ ! -f "$SANDBOX/attempt" ]; then
+      touch "$SANDBOX/attempt"
+      printf "\nctrl-g\n%s\n" "$HOME/project"
+    else exit 130
+    fi
+  '
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" project
+  assert_output_contains 'Could not update pin.'
+  [ -z "$(find "$XDG_STATE_HOME/tmux-sessionizer/pins" -type f -print)" ]
+  [ ! -e "$XDG_STATE_HOME/tmux-sessionizer/.lock" ]
+}
