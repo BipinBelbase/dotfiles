@@ -33,3 +33,6 @@ Esc / Ctrl+C | Return from search or close picker |
 Ctrl+F (during search) | Return to blocks, or close if search opened directly |
 x (sessions-only picker) | Ask before deleting selected session |
 / (shortcut menu) | Search all categories; Enter never executes a command |
+Ctrl+P (project picker) | Show pinned projects only; press again for all projects |
+Ctrl+G (fuzzy projects/pins) | Pin or unpin highlighted project |
+Ctrl+T (project picker) | Search files inside highlighted project |

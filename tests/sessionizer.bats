@@ -63,6 +63,7 @@ press_keys_with_fzf() {
   [ -z "$(sort "$CALLS.list" | uniq -d)" ]
   run grep -E 'node_modules|Library|Music|/missing$' "$CALLS.list"
   assert_status 1
+  assert_status 1
 
   OSTYPE=linux-gnu "$PICKER" --print
   grep -Fx "$TILDE/Music" "$CALLS.list"
@@ -81,6 +82,7 @@ press_keys_with_fzf() {
   [ "$(grep -Ec '/deep/actual$' "$CALLS.list")" = 70 ]
   [ -z "$(sort "$CALLS.list" | uniq -d)" ]
   run grep -E 'node_modules|Library|/\.cache|/\.git' "$CALLS.list"
+  assert_status 1
   assert_status 1
 }
 
@@ -206,4 +208,177 @@ press_keys_with_fzf() {
 
 @test "both shortcut bindings open the read-only searchable category menu" {
   press_keys_with_fzf tmux shortcut_menu
+}
+
+@test "switcher: spaced search terms match one hyphenated project" {
+  command -v fzf >/dev/null || skip "fzf not installed"
+  REAL_FZF="$(command -v fzf)"
+  export REAL_FZF
+  stub fzf 'if [ "$1" = --help ]; then exec "$REAL_FZF" "$@"; fi; "$REAL_FZF" "$@" | head -n 1'
+  stub zoxide 'exit 0'
+  mkdir -p "$HOME/xxx-yyy-mmm" "$HOME/yyy" "$HOME/xxx-yyy"
+  export PATH="$STUB_BIN:$PATH"
+  run env FZF_DEFAULT_OPTS='--filter="x y m"' "$PICKER" --print
+  assert_status 0
+  [ "$output" = "$HOME/xxx-yyy-mmm" ]
+}
+
+@test "switcher: pinning, pins-only view, unpinning, and normal search are separate" {
+  mkdir -p "$HOME/work/one" "$SANDBOX/external project"
+  export XDG_STATE_HOME="$SANDBOX/state"
+  export PIN_TARGET="$SANDBOX/external project"
+  stub tmux 'exit 1'
+  stub zoxide 'printf "%s\n" "$PIN_TARGET"'
+  # The three lines are fzf --print-query + --expect + selected row.
+  stub fzf '
+    if [ "$1" = --help ]; then echo "--expect --print-query"; exit 0; fi
+    n=0; [ ! -f "$SANDBOX/n" ] || n=$(cat "$SANDBOX/n")
+    n=$((n+1)); echo "$n" >"$SANDBOX/n"
+    cat >"$SANDBOX/list$n"
+    case "$n" in
+      1) printf "\nctrl-g\n%s\n" "$PIN_TARGET" ;;
+      2) printf "\nctrl-p\n%s\n" "$PIN_TARGET" ;;
+      3) printf "\nctrl-g\n%s\n" "$PIN_TARGET" ;;
+      4) printf "\nctrl-p\n"; exit 1 ;;
+      5) exit 130 ;;
+    esac
+  '
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" anything
+  assert_status 0
+  cmp "$SANDBOX/list1" "$SANDBOX/list2"
+  [ "$(cat "$SANDBOX/list3")" = "$PIN_TARGET" ]
+  [ ! -s "$SANDBOX/list4" ]
+  cmp "$SANDBOX/list1" "$SANDBOX/list5"
+  [ ! -s "$XDG_STATE_HOME/tmux-sessionizer/pins" ]
+  [ ! -e "$XDG_STATE_HOME/tmux-sessionizer/.lock" ]
+  run grep -F 'kill-session' "$CALLS"
+  assert_status 1
+}
+
+@test "switcher: persistent pins are visible after a session closes and do not enter normal search" {
+  mkdir -p "$SANDBOX/pin with spaces" "$HOME/work"
+  export XDG_STATE_HOME="$SANDBOX/state"
+  mkdir -p "$XDG_STATE_HOME/tmux-sessionizer"
+  printf '%s\n%s\n%s\n' "$SANDBOX/pin with spaces" "$SANDBOX/pin with spaces" "$SANDBOX/missing" >"$XDG_STATE_HOME/tmux-sessionizer/pins"
+  stub tmux 'exit 1'
+  stub zoxide 'exit 0'
+  stub fzf 'if [ "$1" = --help ]; then echo "Usage"; exit; fi; cat >"$CALLS.list"; exit 130'
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" --pins
+  assert_status 0
+  [ "$(cat "$CALLS.list")" = "$SANDBOX/pin with spaces" ]
+  run "$PICKER" --print
+  assert_status 0
+  run grep -F "$SANDBOX/pin with spaces" "$CALLS.list"
+  assert_status 1
+  grep -Fx "$TILDE/work" "$CALLS.list"
+  run grep -F 'new-session' "$CALLS"
+  assert_status 1
+}
+
+@test "switcher: files are scoped to a Git root, do not list ignored/dependency files" {
+  command -v git >/dev/null || skip "git missing"
+  project="$HOME/a project"
+  mkdir -p "$project/sub" "$project/node_modules" "$project/.venv" "$HOME/other"
+  git -C "$project" init -q
+  printf 'ignore-me.txt\n' >"$project/.gitignore"
+  touch "$project/sub/normal file.py" "$project/ignore-me.txt" "$project/node_modules/oops.js" "$project/.venv/oops.py" "$HOME/other/unrelated.py"
+  ln -s "$HOME/other/unrelated.py" "$project/sub/linked.py"
+  git -C "$project" add .gitignore sub
+  stub fzf 'cat >"$CALLS.list"; exit 130'
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" --files "$project/sub"
+  assert_status 0
+  grep -Fx 'sub/normal file.py' "$CALLS.list"
+  run grep -E 'ignore-me|node_modules|\.venv|linked|unrelated' "$CALLS.list"
+  assert_status 1
+}
+
+@test "switcher: file mode opens a literal filename in a new window of the matching session" {
+  project="$HOME/a project"
+  mkdir -p "$project/sub" "$project/node_modules"
+  export PROJECT="$project"
+  export FILE='sub/odd $(touch SHOULD_NOT_RUN); name.py'
+  touch "$project/$FILE" "$project/node_modules/ignored.js"
+  stub tmux '
+    case "$1" in
+      list-sessions) printf "\$42:%s\n" "$PROJECT" ;;
+      new-window)
+        printf "%s\n" "$@" >"$SANDBOX/tmux.args"
+        echo "@99" ;;
+      select-window|attach-session) exit 0 ;;
+      *) exit 1 ;;
+    esac'
+  stub nvim 'exit 99'
+  stub zoxide 'exit 0'
+  stub fzf 'cat >"$CALLS.list"; printf "%s\n" "$FILE"'
+  unset TMUX
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" --files "$project"
+  assert_status 0
+  grep -Fx "$FILE" "$CALLS.list"
+  run grep -F node_modules "$CALLS.list"
+  assert_status 1
+  grep -Fx '$42:' "$SANDBOX/tmux.args"
+  grep -Fx "$STUB_BIN/nvim" "$SANDBOX/tmux.args"
+  grep -Fx -- '--' "$SANDBOX/tmux.args"
+  grep -Fx "$PROJECT/$FILE" "$SANDBOX/tmux.args"
+  grep -F 'tmux select-window -t @99' "$CALLS"
+  grep -F 'tmux attach-session -t $42' "$CALLS"
+  run grep -E 'new-session|send-keys|kill-session' "$CALLS"
+  assert_status 1
+  [ ! -e SHOULD_NOT_RUN ]
+}
+
+@test "switcher: real fzf control keys pin, open pins-only, and open a file" {
+  command -v fzf >/dev/null || skip "fzf not installed"
+  help_text="$(fzf --help)"
+  [[ $help_text == *--expect* && $help_text == *--print-query* ]] || skip "fzf lacks picker control keys"
+  run python3 tests/sessionizer_modes.py
+  assert_status 0
+  assert_output_contains 'real fzf PTY'
+}
+
+@test "switcher: shallow Git markers rank after history and before ordinary shallow folders" {
+  stub fzf 'if [ "$1" = --help ]; then echo "Usage"; exit; fi; cat >"$CALLS.list"; exit 130'
+  stub zoxide 'printf "%s\n" "$HOME/history"'
+  mkdir -p "$HOME/history" "$HOME/ordinary" "$HOME/projects/repo/.git/objects" "$HOME/worktree"
+  printf 'gitdir: /elsewhere\n' >"$HOME/worktree/.git"
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" --print
+  assert_status 0
+  [ "$(head -1 "$CALLS.list")" = "$TILDE/history" ]
+  [ "$(head -3 "$CALLS.list" | tail -2 | sort)" = "$(printf '%s\n%s\n' "$TILDE/projects/repo" "$TILDE/worktree")" ]
+  [ -z "$(sort "$CALLS.list" | uniq -d)" ]
+  run grep -F '/.git' "$CALLS.list"
+  assert_status 1
+}
+
+@test "switcher: file mode refuses a trailing semicolon instead of passing tmux syntax" {
+  mkdir -p "$HOME/project"
+  touch "$HOME/project/unsafe;"
+  stub tmux 'exit 1'
+  stub nvim 'exit 1'
+  stub fzf 'cat >/dev/null; printf "unsafe;\n"'
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" --files "$HOME/project"
+  assert_status 1
+  assert_output_contains 'Trailing semicolon paths'
+  run grep -E 'tmux (new-window|new-session|send-keys)' "$CALLS"
+  assert_status 1
+}
+
+@test "switcher: file picker distinguishes cancellation from real fzf failure" {
+  mkdir -p "$HOME/project"
+  stub fzf 'cat >/dev/null; exit "${FILE_FZF_STATUS:-0}"'
+  export PATH="$STUB_BIN:$PATH"
+  run env FILE_FZF_STATUS=130 "$PICKER" --files "$HOME/project"
+  assert_status 0
+  run env FILE_FZF_STATUS=2 "$PICKER" --files "$HOME/project"
+  assert_status 2
+  assert_output_contains 'File search failed (fzf status 2)'
+  run "$PICKER" --files "$HOME"
+  assert_status 1
+  assert_output_contains 'Choose a project folder'
 }

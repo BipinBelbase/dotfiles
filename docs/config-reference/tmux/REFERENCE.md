@@ -35,6 +35,8 @@ pane at the last redraw. Treat it as potentially private when sharing a screen.
 | h j k l or arrows | Move left, down, up or right |
 | Type `lab` | `l` moves right, then `a` starts a search for `la`, then `b` completes it |
 | `/` or Ctrl+F | Start a fresh query, ignoring any earlier movement |
+| Ctrl+P | Open pinned projects only |
+| Ctrl+T | Search files in the selected session's starting folder (Git root if present) |
 | Shift+X, then a separate y | Delete the selected session after checking the name. Any other answer cancels. |
 | Esc or Ctrl+C | Close |
 
@@ -48,6 +50,9 @@ can select a block immediately, so check which screen is visible.
 | Type lowercase | Filter open sessions (●) and folders. Lowercase also finds capitals. |
 | Shift+J / Shift+K | Down / up. Arrows and Ctrl+J / Ctrl+K also work. |
 | Enter | Switch to a session or open the folder as a project |
+| Ctrl+P | Switch between normal search and pinned projects only |
+| Ctrl+G | Pin or unpin the highlighted project (or the session's starting folder) |
+| Ctrl+T | Search files in the highlighted project |
 | Esc or Ctrl+F | Back to blocks, or close if search opened directly |
 
 With no other session or too little space, search opens directly. Narrow views
@@ -70,12 +75,17 @@ are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
 - `j personal alex` changes **this shell** to a zoxide match, or opens the
   chooser. `fzd alex` always asks. Check `pwd` before running a risky command.
 - Search streams open sessions, zoxide results if installed, shallow folders
-  and deeper folders into fzf. On both profiles, fzf builds with path
+  and deeper folders into fzf. The bounded shallow pass recognizes .git
+  directory/file markers up to depth three (project roots up to depth two)
+  and puts their parent folders before ordinary shallow folders, after
+  history. There is no extra home scan or per-candidate Git command. On both profiles, fzf builds with path
   scoring favor matches after a slash (for example, `pro` favors
   `~/programming` over `~/Notes/File Provider`). Newer fzf builds also
   break equal-score ties in favor of the last folder name, not an ancestor.
-  Other ties retain the input order, so frequently used paths stay near the
-  top. For an exact ending, type `api$`; ordinary typing is still fuzzy.
+  Other ties retain the input order, so open sessions, frequently used paths
+  and shallow Git roots stay near the top without overriding better text
+  matches. Type multiple terms such as `x y m` to match `xxx-yyy-mmm` using
+  fzf's normal extended search. For an exact ending, type `api$`; ordinary typing is still fuzzy.
   Older fzf builds retain their existing input-order fallback. A query and Enter
   read together at the blocks wait for the scan to finish before choosing.
   Normal interactive selection can finish earlier.
@@ -92,6 +102,47 @@ are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
   becomes the session name. Periods and colons become underscores. Linux also
   normalizes other punctuation and spaces. If `api/src` owns `src`, then
   `web/src` becomes `web_src`. Symlinks can give one folder different paths.
+
+### Pins and files (optional modes)
+
+See [design decisions and sources](PICKER_DESIGN.md) and [prefix hints](PREFIX_HINTS.md).
+
+- In projects, highlight a folder or session and press **Ctrl+G** to pin it.
+  Press the same key again to unpin it. This never opens or kills a session.
+  **Ctrl+P** opens the pins-only list; press it again to return to all projects.
+  From the block overview, Ctrl+P goes straight to pins. A pin is a folder,
+  not a session name: it stays available after the session closes or is
+  renamed. Missing folders are hidden until they exist again.
+- Your private list is `${XDG_STATE_HOME:-$HOME/.local/state}/tmux-sessionizer/pins`.
+  It is not committed to dotfiles. Pins do **not** alter normal search or zoxide
+  ranking. It is a small text file, with an atomic replacement and a lock to
+  prevent simultaneous writes. If a picker crashes leaving a stale `.lock`
+  directory beside it, remove that directory only after all pickers are closed.
+- **Ctrl+T** searches files in the highlighted project or session, using its
+  Git root if it is inside a repository. On a Git repository, Git lists
+  tracked and non-ignored untracked files. Otherwise the existing system
+  `find` scans just that directory. Git internals, dependency directories,
+  caches, symlink files and control-character filenames are excluded.
+  HOME and filesystem root are not file-search scopes.
+- Enter in file search opens the file in a **new Neovim window in the matching
+  tmux session** (or creates the project session if closed). It does not send
+  commands into another editor or replace an unsaved buffer. File paths are
+  passed as direct tmux command arguments, not an interpolated shell command.
+  Trailing semicolon names are refused because tmux can parse them as syntax.
+  Esc or Ctrl+T goes back. A second tmux client on the same session may see
+  the selected window change.
+- Additional commands: `tmux-sessionizer --pins`,
+  `tmux-sessionizer --files ~/projects/example`. They work without changing
+  the original Ctrl+F / Prefix f / ff routes. With old fzf lacking expected-key
+  support, these direct commands still open the optional modes, but toggling
+  modes/pins inside fzf requires an updated fzf. Missing Neovim only affects
+  opening a file, and changing directories with `--print` remains folder-only.
+
+Design sources: [fzf extended search and bindings](https://github.com/junegunn/fzf#search-syntax),
+[zoxide history](https://github.com/ajeetdsouza/zoxide/wiki/Algorithm),
+[fd ignore behavior](https://github.com/sharkdp/fd#hidden-and-ignored-files)
+and [tmux command arguments](https://man.openbsd.org/tmux.1). No new
+dependency, daemon, full-home file index or replacement folder finder.
 
 ### Search performance note
 
