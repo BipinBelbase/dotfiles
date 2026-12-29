@@ -305,6 +305,49 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         return b
     }
 
+    func resultRow(_ target: Target, at position: Int, row: Int) {
+        let name, action: String
+        let image: NSImage?
+        switch target {
+        case .desk(let n):
+            name = "Desktop \(n)"
+            action = "Go"
+            image = NSImage(systemSymbolName: "\(n).square.fill", accessibilityDescription: nil)
+        case .program(let program):
+            name = program.name
+            action = "Open"
+            image = NSWorkspace.shared.icon(forFile: program.url.path)
+        case .window(let window):
+            name = window.title.isEmpty ? window.app : "\(window.app)  ·  \(window.title)"
+            let state = (window.minimized ? " · minimized" : "") + (window.hidden ? " · hidden" : "")
+            action = "Focus · Desktop \(window.space)\(state)"
+            image = snapshot?.icons[window.pid] ?? NSImage(systemSymbolName: "macwindow", accessibilityDescription: nil)
+        }
+
+        let b = button("", position, NSRect(x: 3, y: 212 - row * 42, width: 744, height: 39))
+        b.toolTip = "\(action)   \(name)"
+        b.setAccessibilityLabel("\(action), \(name)")
+        let icon = NSImageView(frame: NSRect(x: 11, y: 6, width: 27, height: 27))
+        icon.image = image
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.contentTintColor = image?.isTemplate == true ? .controlAccentColor : nil
+        b.addSubview(icon)
+
+        let detail = NSTextField(labelWithString: action)
+        detail.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
+        detail.textColor = .secondaryLabelColor
+        detail.sizeToFit()
+        detail.setFrameOrigin(NSPoint(x: b.bounds.width - detail.frame.width - 14,
+                                      y: floor((b.bounds.height - detail.frame.height) / 2)))
+        b.addSubview(detail)
+        let title = NSTextField(labelWithString: name)
+        title.font = .systemFont(ofSize: 15, weight: .medium)
+        title.lineBreakMode = .byTruncatingTail
+        title.maximumNumberOfLines = 1
+        title.frame = NSRect(x: 48, y: 10, width: detail.frame.minX - 60, height: 20)
+        b.addSubview(title)
+    }
+
     func render() {
         body.subviews = []
         badge.stringValue = mode == .type ? "Search" : "Navigate"
@@ -353,18 +396,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             if results.isEmpty { display(searching ? "Searching…" : "No matches") }
             let start = index / 6 * 6
             for i in results.indices.dropFirst(start).prefix(6) {
-                let title: String
-                switch results[i] {
-                case .desk(let n): title = "Go      Desktop \(n)"
-                case .program(let p): title = "Open      \(p.name)"
-                case .window(let w):
-                    let state = (w.minimized ? " · minimized" : "") + (w.hidden ? " · hidden" : "")
-                    title = "Focus      \(w.app) · Desktop \(w.space)\(state)      \(w.title)"
-                }
-                let b = button("   " + title, i, NSRect(x: 3, y: 212 - (i - start) * 42,
-                                                       width: 744, height: 39))
-                b.alignment = .left
-                b.toolTip = title
+                resultRow(results[i], at: i, row: i - start)
             }
         }
     }

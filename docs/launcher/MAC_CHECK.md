@@ -17,7 +17,10 @@ on its usual branch. Pause at any failure and keep Raycast installed.
 
 ## Minutes 4–9 · Check targets
 
-1. Try Finder and Calculator. Launch a closed routed app and confirm placement.
+1. Try Finder and Calculator. Check the icons beside Open and Focus, the
+   desktop number beside Focus and the numbered symbol beside Go. Click an
+   icon to confirm it selects the same target as the row.
+   Launch a closed routed app and confirm placement.
    Search again and verify its PID stays the same. Move a disposable window,
    hide or minimize it and pick it by title. Check the actual window using
    `/opt/homebrew/bin/yabai -m query --windows --window`.

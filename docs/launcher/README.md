@@ -28,7 +28,10 @@ before assigning Cmd+D. You can also double-click the app in Finder.
 
 A check mark shows your current desktop. The outline shows your selection.
 Counts group windows of the same app. Type its name to pick an individual
-window. Results page six at a time. Existing windows stay where you put them.
+window. Results page six at a time. **Focus** shows the window’s app icon,
+title and desktop. **Open** uses the installed app’s icon and reuses an
+existing window when possible. **Go** shows a numbered desktop symbol.
+Existing windows stay where you put them.
 For a new app the launcher reads the named rules in
 `~/.config/yabai/yabairc`. To customize placement, follow the existing
 `bipin-desk-` format there. Reopen for a fresh snapshot. Keep the launcher
