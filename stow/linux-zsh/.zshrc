@@ -4,6 +4,16 @@
 [[ -r /etc/zsh/zshrc ]] && source /etc/zsh/zshrc
 
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.local/opt/nvim/bin:$PATH"
+# Auto-attach only at a real prompt. Leave a usable shell on startup failure.
+if [[ -t 0 && -t 1 && -o interactive &&
+      $ZSH_EVAL_CONTEXT != toplevel:* && -z ${ZSH_EXECUTION_STRING:-} &&
+      -z ${TMUX:-} && -z ${NO_TMUX:-} ]] && command -v tmux >/dev/null 2>&1; then
+  if tmux new-session -A -s "$USER"; then
+    exit 0
+  fi
+  print -u2 'tmux failed. Continuing in zsh.'
+fi
+
 export EDITOR="${DOTFILES_EDITOR:-$(command -v nvim || command -v vim || command -v nano || printf vi)}"
 export VISUAL="$EDITOR"
 
@@ -68,10 +78,21 @@ if command -v tmux >/dev/null 2>&1; then
   alias reloadtm='tmux source-file ~/.tmux.conf'
   alias tma='tmux attach'
   alias tls='tmux ls'
+  alias tas='tmux attach -t'
+  unalias tks 2>/dev/null
+  function tks() {
+    # tmux normally accepts abbreviations, even for destructive commands.
+    if (( $# != 1 )) || [[ -z $1 || $1 == *:* ]]; then
+      print -u2 'Usage: tks FULL_SESSION_NAME'
+      return 2
+    fi
+    tmux kill-session -t "=$1"
+  }
+  alias trs='tmux rename-session -t'
   tm() {
     local session_name=${1:-bipinbelbase}
     if [[ -n "$TMUX" ]]; then
-      if tmux has-session -t "$session_name" 2>/dev/null; then
+      if tmux has-session -t="$session_name" 2>/dev/null; then
         tmux switch-client -t "$session_name"
       else
         tmux new-session -d -s "$session_name" && tmux switch-client -t "$session_name"
@@ -86,29 +107,64 @@ if command -v zoxide >/dev/null 2>&1; then
   eval "$(zoxide init zsh)"
 fi
 
+# Shift+J and Shift+K move down and up in every fuzzy list. Lower case still types,
+# and a lower-case search also finds capitals.
+[[ ${FZF_DEFAULT_OPTS:-} == *J:down* ]] ||
+  export FZF_DEFAULT_OPTS="--bind=J:down,K:up${FZF_DEFAULT_OPTS:+ $FZF_DEFAULT_OPTS}"
+
 if command -v fzf >/dev/null 2>&1; then
   for fzf_init in /usr/share/fzf/key-bindings.zsh /usr/share/fzf/shell/key-bindings.zsh /usr/share/doc/fzf/examples/key-bindings.zsh; do
     [[ -r "$fzf_init" ]] && source "$fzf_init" && break
   done
 fi
 
-if command -v tmux-sessionizer >/dev/null 2>&1; then
-  tmux_sessionizer_widget() {
-    BUFFER=''
-    tmux-sessionizer
-    zle reset-prompt
-  }
-  zle -N tmux_sessionizer_widget
-  bindkey '^F' tmux_sessionizer_widget
-  ff() {
-    if [[ -n "$TMUX" ]]; then
-      tmux new-window "$HOME/.local/bin/tmux-sessionizer"
-    else
-      tmux-sessionizer
-    fi
-  }
-fi
+# Change this shell's directory. An empty selection must never become "cd".
+fzd() {
+  local dir
+  dir=$("$HOME/.local/bin/tmux-sessionizer" --print "$*") || return 1
+  [[ -n $dir && -d $dir ]] || return 0
+  cd "$dir"
+}
 
-if [[ -o interactive ]] && command -v tmux >/dev/null 2>&1 && [[ -z "$TMUX" ]]; then
-  tmux attach -t "$USER" 2>/dev/null || tmux new-session -s "$USER"
-fi
+j() {
+  local dir
+  if (( $# )) && command -v zoxide >/dev/null &&
+     dir=$(zoxide query -- "$@" 2>/dev/null) && [[ -d $dir ]]; then
+    cd "$dir"
+  else
+    fzd "$@"
+  fi
+}
+
+# Pass the query as a separate argument, never as shell code.
+ff() {
+  local picker="$HOME/.local/bin/tmux-sessionizer"
+  local -a args
+  if [[ ${1:-} == --keys ]]; then
+    shift
+    args=(--keys)
+    (($#)) && args+=("$*")
+  else
+    args=("$*")
+  fi
+  if [[ -n $TMUX ]]; then
+    tmux new-window "$picker" "${args[@]}"
+  else
+    "$picker" "${args[@]}"
+  fi
+}
+
+tmux_sessionizer_widget() {
+  # Restore an unfinished command when the picker returns.
+  if [[ -n $PREBUFFER ]]; then
+    zle -M 'Finish the multiline command before opening projects.'
+    return 0
+  fi
+  if [[ -n $BUFFER ]]; then
+    zle push-line || return 1
+  fi
+  BUFFER='ff'
+  zle accept-line
+}
+zle -N tmux_sessionizer_widget
+bindkey '^F' tmux_sessionizer_widget

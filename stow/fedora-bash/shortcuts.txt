@@ -1,0 +1,18 @@
+# Fedora-specific Bash profile; aliases conditional on installed tools.
+vi mode | Edit shell command with vi keys | vi
+.. / ... | Move up one/two directories | ..,...
+c / q | Clear terminal/exit shell | c,q
+python | Python 3 | python
+reload | Reload Bash config | reload
+update | Upgrade distro packages; review command before using | update
+vim file | Open Neovim if installed | vim
+reloadtm | Reload tmux config | reloadtm
+tma / tls | Attach/list sessions | tma,tls
+lg | Open Lazygit if installed | lg
+ai | Open Codex CLI if installed | ai
+ls / ll | List files/details | ls,ll
+cat / find | Display files/find paths | cat,find
+Ctrl+F | Run project picker if installed | \C-f
+ff | Open project picker |
+j | Change to a zoxide match |
+tm NAME | Open/create tmux session |

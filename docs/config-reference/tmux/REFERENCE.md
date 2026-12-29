@@ -1,110 +1,183 @@
-# tmux Reference
+# Terminal field guide
 
-tmux manages terminal sessions, windows, and panes inside Ghostty.
+Use the [Mac trial](SHORTCUT_MENU_REPORT.md#mac-trial) to check Ghostty and
+macOS keyboard shortcuts in disposable sessions.
 
-The active configuration is:
+## the 7 keys to learn first
 
-`stow/tmux/.tmux.conf`
+**Prefix** means Ctrl+Space together, release, then the next key. Uppercase means Shift.
 
-The tmux prefix is:
-
-`Ctrl + Space`
-
-Press the prefix, release it, then press the next key.
-
-## General settings
-
-- Windows and panes start at number 1.
-- Windows are renumbered after one is closed.
-- Extended keyboard keys and focus events are enabled.
-- Repeated pane movement is supported.
-- Mouse support is enabled.
-- Scrollback history is set to 20,000 lines.
-- Terminal color support is configured for Ghostty.
-- The status bar is enabled and shows the session, window name/number, and date/time.
-- The active pane has a bright border; inactive panes use a dark border.
-
-## Panes
-
-| Shortcut | Action |
+| Keys | Use |
 |---|---|
-| `Prefix`, then `\` | Split left/right |
-| `Prefix`, then `-` | Split top/bottom |
-| `Prefix`, then `h/j/k/l` | Move to the left/down/up/right pane |
-| `Prefix`, then `e` | Kill all other panes, keeping the current pane |
-| `Ctrl + [` | Enter vi copy mode |
-| `v` in copy mode | Start a selection |
-| `y` in copy mode | Copy the selection to the macOS clipboard and exit copy mode |
+| Ctrl+F | Pick a project. Enter returns to the selected session. |
+| Prefix Tab | Toggle between the last two projects without opening a list. |
+| `vim` Enter | Start Neovim. Add a filename to edit it. |
+| `ZZ` | In Normal mode, save if changed and close the editor window. |
+| Ctrl+R | Recall a command at the prompt. Enter selects, another Enter runs. |
+| Prefix D | Detach. Save edits first. |
+| Prefix / or Prefix ? | Search for any shortcut you forgot. |
 
-tmux uses vi-style keys in copy mode.
+## Start, switch and return
 
-## Windows
+Cmd+Return is your configured way to open Ghostty. In a normal interactive login,
+zsh attaches to the session named after your username or creates it. Two fresh
+clients can show that same session. After detaching from a different project,
+use Ctrl+F to choose it again. Ctrl+F, Prefix f and `ff` open the same picker.
+Inside tmux, Ctrl+F takes precedence over Neovim and zsh bindings.
 
-| Shortcut | Action |
+With other sessions open, the picker shows blocks. The previous session comes
+first when known. The current session is last. The preview shows the active
+pane at the last redraw. Treat it as potentially private when sharing a screen.
+
+| At the blocks | Action |
 |---|---|
-| `Prefix`, then `1–9` | Jump to tmux window 1–9 |
+| Enter or 1–9 | Open the selection or that numbered block |
+| h j k l or arrows | Move left, down, up or right |
+| Type `lab` | `l` moves right, then `a` starts a search for `la`, then `b` completes it |
+| `/` or Ctrl+F | Start a fresh query, ignoring any earlier movement |
+| Shift+X, then a separate y | Delete the selected session after checking the name. Any other answer cancels. |
+| Esc or Ctrl+C | Close |
 
-Window and pane numbering starts at 1. Windows are renumbered when one is closed.
+Lowercase `q` and `x` now search. Use `/` first for a number, a name made
+entirely of movement keys, or after moving around. For example, type `/jk`.
+If the search is already open, just type `jk`. A name starting with a digit
+can select a block immediately, so check which screen is visible.
 
-## Sessions and projects
-
-Use one session per project/repository. Windows are activities inside that project:
-window 1 for code/Neovim, window 2 for AI/Codex, and window 3 for run/tests/server.
-This is a suggested workflow; these windows are not created automatically.
-Use panes for processes that should be visible simultaneously.
-
-| Shortcut | Action |
+| In project search | Action |
 |---|---|
-| `Prefix`, then `Tab` | Switch to the last session used by this client; press again to toggle back |
-| `Prefix`, then `n` | Next tmux session |
-| `Prefix`, then `p` | Previous tmux session |
-| `Prefix`, then `s` | Choose a tmux session |
-| `Prefix`, then `m` | Choose a tmux session |
-| `Prefix`, then `f` | Open the project picker in a new tmux window |
-| `Ctrl + F` | Open the project picker directly |
+| Type lowercase | Filter open sessions (●) and folders. Lowercase also finds capitals. |
+| Shift+J / Shift+K | Down / up. Arrows and Ctrl+J / Ctrl+K also work. |
+| Enter | Switch to a session or open the folder as a project |
+| Esc or Ctrl+F | Back to blocks, or close if search opened directly |
 
-`Prefix + Tab` needs a previously visited session that still exists.
-`n`/`p` navigate sessions in name order, not windows or visit history.
+With no other session or too little space, search opens directly. Narrow views
+use fewer columns. On tmux before 3.3 the picker uses a temporary window.
+At a plain zsh prompt Ctrl+F submits `ff` and restores an unfinished single
+line on return. Finish a multiline command first. Outside tmux, selecting a
+session attaches. With fzf missing use Prefix s, or select existing blocks.
 
-## How the project picker works
+### Open sessions only
 
-The project picker searches your home directory with `fzf`. It skips heavy or irrelevant directories such as Library, `.local`, `.npm`, `.cache`, `.oh-my-zsh`, and repository `.git` directories.
+Prefix d shows open session blocks even when there is just one. Use Enter,
+1–9, hjkl and arrows as in the project picker. `/` searches session names only;
+it never scans folders. Lowercase x asks before deleting a block. Other letters
+are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
 
-When you choose a folder:
+### One project, one session
 
-1. Its folder name becomes the tmux session name.
-2. Dots in the name become underscores.
-3. If the session does not exist, tmux creates it in that folder.
-4. If the session already exists, tmux reuses it.
-5. From outside tmux, it attaches to that session.
-6. From inside tmux, it switches to that session.
+- `ff personal alex` starts with both search terms filled in. Inside tmux
+  `ff` uses a temporary window so the original shell stays put.
+- `j personal alex` changes **this shell** to a zoxide match, or opens the
+  chooser. `fzd alex` always asks. Check `pwd` before running a risky command.
+- Search streams open sessions, zoxide results if installed, shallow folders
+  and deeper folders into fzf. Matching can reorder them. A query and Enter
+  read together at the blocks wait for the scan to finish before choosing.
+  Normal interactive selection can finish earlier.
+- The scan starts at HOME. It skips Git internals, dependency and cache trees,
+  including `.venv` and `node_modules`. The Mac profile also prunes Library,
+  Trash and the top-level Applications, Music and Movies folders. Spaces work.
+  Embedded newlines are unsupported.
+- A unique matching session starting directory wins even after a rename.
+  Multiple sessions started there use the name rules. The last folder name
+  becomes the session name. Periods and colons become underscores. Linux also
+  normalizes other punctuation and spaces. If `api/src` owns `src`, then
+  `web/src` becomes `web_src`. Symlinks can give one folder different paths.
 
-This means you can move to a project without manually typing `cd`, creating a session, or remembering the session name.
+## Edit and run
 
-## Other controls
+Use `vim notes.py` or `nvim notes.py`. The vim alias is set
+when Neovim is on PATH. On Mac, `cd file` still opens a file but returns
+failure because the directory stayed the same. That stops `cd file && run`.
 
-| Shortcut | Action |
+| In Neovim Normal mode | Result |
 |---|---|
-| `Prefix`, then `r` | Reload `~/.tmux.conf` |
-| `Prefix`, then `o` | Open the current pane directory in Finder |
-| `Prefix`, then `C-Space` | Send the tmux prefix to a nested tmux session |
+| `:w` Enter / `:wa` Enter | Save one / all writable buffers. Check errors. |
+| `ZZ` | Save the current file if modified and close this window |
+| `:q` Enter or configured Ctrl+Q | Request a normal close. A modified buffer can block it. |
+| Space q q | Quit all editor windows. Allow up to one second between keys. Unsaved edits can block quitting. |
+| Ctrl+F inside tmux | Switch project without closing the editor |
 
-## Useful mental workflow
+Use window 1 for editing and Prefix c to start a shell for tests. Both new
+windows and splits inherit the **pane's current directory**. Neovim has
+`autochdir` enabled here, so this can be the file's subdirectory. Check `pwd`.
+At a prompt Ctrl+R uses fzf when its shell bindings load. Review recalled
+commands before running them. Without the bindings, zsh's own history keys apply.
 
-1. Open Ghostty with `Cmd + Return`.
-2. Press `Ctrl + F` and choose a project.
-3. Use `Prefix`, then `1`, `2`, or `3` to select an activity window.
-4. Split panes with `Prefix`, then `\` or `-` when processes need to stay visible together; move with `h/j/k/l` after the prefix.
-5. Choose another project with `Ctrl + F`, then use `Prefix + Tab` to toggle between the two sessions. Use `Prefix + s` or `m` to choose any session.
+## Keys after Prefix
 
-## Reloading
+| Key | Result |
+|---|---|
+| `\` or `-` | Split left and right or top and bottom |
+| h j k l | Move between panes. Repeat the prefix for each move. |
+| c / , / 1–9 | New window / rename window / choose window |
+| [ | Enter copy mode. Move, press v, extend with hjkl, then y. q cancels. |
+| ] | Paste the latest tmux buffer. Check the destination first. |
+| s or m | Choose a session in the tmux tree. Check the highlighted item before using x. |
+| Tab / n / p | Last session / next / previous in name order |
+| $ | Rename the session |
+| d | Open sessions-only picker (even one session) |
+| D | Detach this client and leave jobs running |
+| x / Q / e | Confirm killing this session / all other sessions / other panes in this window |
+| f | Project picker |
+| / or ? | Read-only shortcut menu, including live tmux bindings |
+| o / r | Open the pane folder in Finder or Linux helper / reload tmux config |
+| Ctrl+Space | Forward the prefix to a nested client |
 
-Inside tmux:
+### Copy text in Ghostty on Mac
 
-`Prefix`, then `r`, or run `tmux source-file ~/.tmux.conf`.
+For visible text, hold Shift while dragging across the text, then press Cmd+C.
+Paste with Cmd+V. This uses Ghostty's selection and can cross pane boundaries.
+Selecting alone leaves the clipboard unchanged.
 
-Verify the binding with `tmux list-keys -T prefix | grep 'Tab'`;
-it should show `bind-key -T prefix Tab switch-client -l` (spacing may vary).
-Manual test: session A → session B → `Prefix + Tab` → A → `Prefix + Tab` → B.
+For older output or text in just one pane, press Prefix [ and move to the
+start. Press v, move to the end and press y. Paste with Cmd+V in a Mac app
+or Prefix ] in tmux. Both methods work independently of zsh vi mode.
 
-The tmux config is separate from yabai and skhd. Reloading tmux does not restart the window manager.
+Ctrl+[ also enters copy mode on tmux 3.5+ if the terminal distinguishes it
+from Escape. Prefix [ is the portable choice. Mac y sends the selection to
+`pbcopy`. Linux uses `dotfiles-copy`. On 3.3a the extra OSC 52 clipboard path
+is disabled to avoid a server crash. The helper and tmux buffer still work.
+
+### Find shortcuts
+
+Prefix / and Prefix ? open the same menu. Move with j/k or arrows, Enter opens
+a category; / searches every category. Within a category, / starts literal
+search (including j and k); Esc returns, Enter closes without running anything.
+`ff --keys rename session` starts a global search directly. The live tmux
+category lists actual prefix bindings. The catalog lives in
+`stow/shortcuts.index` and each package’s `shortcuts.txt`;
+`tests/shortcuts.bats` checks index coverage and literal bindings against these files.
+Both platforms show tmux, zsh, Neovim and Ghostty with the appropriate
+platform profiles. macOS adds desktop controls, IdeaVim and the repository
+VS Code snapshot. Linux adds Fedora Bash. For the entire Neovim inventory and
+context-specific bindings, see [its full reference](../../../stow/nvim/.config/nvim/REFERENCE.md)
+or use Space s k in Neovim. The menu never executes a selected command.
+Window and pane numbering starts at 1. Closing a window can renumber the rest.
+Mouse, focus events and extended keys are enabled. History holds 20,000 lines
+per pane. The bright border marks the active pane.
+
+## Leave safely and recover
+
+1. Save with `:wa` and check for errors in **each editor process**. Stop any
+   expensive jobs you no longer need. Prefix D keeps remaining processes alive.
+   A normal detach exits the waiting login shell. The Mac Ghostty config asks
+   the app to quit when its final window closes. A close warning is conditional.
+2. If only the terminal disappeared, reopen it and check Prefix s. If the
+   server is still running, select the project. If the server died or the Mac
+   restarted, recreate the session with Ctrl+F and restart jobs yourself.
+3. For an interrupted file, check for another running editor first. Run
+   `nvim -r` to list swap files or `vim -r notes.py` to recover a named file.
+   Write `:w notes.recovered.py`, compare it with the original and keep the
+   swap until you verify the result. Recent changes may be missing. Recovery
+   data can contain sensitive text. Use `vim -n file` to opt out for a file.
+
+`q` Enter exits a zsh shell. The last pane can close its window and session.
+Killing a session can discard unsaved work for other attached clients too.
+With `detach-on-destroy off`, tmux normally moves to another surviving session.
+`tks api` immediately kills the exact session named `api`. The Mac legacy
+`tksa` still destroys the whole server without confirmation. Avoid it.
+
+Other shell commands are `tls` (list), `tm api` (open or create), `tma`
+(attach), `tas api` (attach by name), `trs old new` (rename) and `reloadtm`.
+Use `NO_TMUX=1 zsh -l` from a plain shell to bypass auto-attach, or `/bin/zsh -f`
+to bypass normal startup. [See the isolated Mac check and review report](HANDOFF.md).

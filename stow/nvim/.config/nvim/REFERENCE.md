@@ -60,7 +60,7 @@ Reviewed against Neovim 0.12.5 and the locally installed LazyVim revision `99970
 | Neovim splits | `Ctrl+w`, then `h/j/k/l` |
 | Neovim files | `Space f f`, `Space ,`, or `Space 1–5` |
 
-Your custom **Ctrl+k opens signature help**, so use **Ctrl+w k** to focus the upper Neovim split. macOS/skhd also captures **Cmd+f** for window zoom; use `/` or **Space /** to search in Neovim.
+Your custom **Ctrl+k opens signature help**, so use **Ctrl+w k** to focus the upper Neovim split. macOS/skhd uses **Option+Shift+f** for window zoom. Use `/` or **Space /** to search in Neovim.
 
 ## When a shortcut seems different
 

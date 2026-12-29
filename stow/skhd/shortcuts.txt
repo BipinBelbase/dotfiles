@@ -1,0 +1,22 @@
+Cmd+Return | Open Ghostty on Space 3 | cmd - return
+Cmd+Shift+Return | Open Zen on Space 2 | cmd + shift - return
+Cmd+Shift+e | BSP layout | cmd + shift - e
+Cmd+Shift+Space | Float and center window | cmd + shift - space
+Cmd+Shift+s | Stack layout | cmd + shift - s
+Cmd+h/j/k/l | Focus windows by direction | cmd - h,cmd - j,cmd - k,cmd - l
+Cmd+Shift+h/j/k/l | Move windows by direction | cmd + shift - h,cmd + shift - j,cmd + shift - k,cmd + shift - l
+Alt+Shift+f | Toggle zoom fullscreen | alt + shift - f
+Cmd+Space | Focus first window | cmd - space
+Cmd+1-9/0 | Focus Space 1 to 10 | cmd - 1,cmd - 2,cmd - 3,cmd - 4,cmd - 5,cmd - 6,cmd - 7,cmd - 8,cmd - 9,cmd - 0
+Ctrl+Tab | Focus recent Space | ctrl - tab
+Alt+[ / Alt+] | Adjacent Spaces | alt - 0x21,alt - 0x1E
+Cmd+Shift+1-9/0 | Send window to Space without following | cmd + shift - 1,cmd + shift - 2,cmd + shift - 3,cmd + shift - 4,cmd + shift - 5,cmd + shift - 6,cmd + shift - 7,cmd + shift - 8,cmd + shift - 9,cmd + shift - 0
+Cmd+Ctrl+1-9/0 | Send window and follow | cmd + ctrl - 1,cmd + ctrl - 2,cmd + ctrl - 3,cmd + ctrl - 4,cmd + ctrl - 5,cmd + ctrl - 6,cmd + ctrl - 7,cmd + ctrl - 8,cmd + ctrl - 9,cmd + ctrl - 0
+Cmd+Shift+r | Restart and check window manager | cmd + shift - r
+Cmd+Shift+arrows | Resize window | cmd + shift - left,cmd + shift - right,cmd + shift - up,cmd + shift - down
+Cmd+D | Raycast configured locally until TenDesks trial and explicit cutover |
+Cmd+Tab | Switch macOS apps (system default) |
+Cmd+M | Minimize current window (system default) |
+Option+mouse drag | Move or resize eligible tiled window (yabai) |
+Cmd+. | Open primary ChatGPT Dot panel if enabled; app shortcut |
+Ctrl+Cmd+T | Start Claude Duet voice call if available; app shortcut |
