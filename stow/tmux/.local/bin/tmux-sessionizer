@@ -1,28 +1,452 @@
 #!/usr/bin/env bash
+# Go to a project. Open sessions are blocks; everything else is one search away.
+#
+#   tmux-sessionizer              blocks, or search when nothing else is open
+#   tmux-sessionizer QUERY        search with the query filled in
+#   tmux-sessionizer --print [Q]  print the chosen folder instead of opening it
+#   tmux-sessionizer --sessions   open sessions only, even when there is just one
+#   tmux-sessionizer --keys [Q]   searchable shortcut guide
+#
+# The macOS and Linux profiles hold the same file (tests/sessionizer.bats checks).
+# It must run on macOS's own bash 3.2: no associative arrays, no mapfile and no
+# fractional `read -t`.
+set -u
 
-selected=$(find "$HOME" \
-    -type d -name '.git' -prune -o \
-    -type d -name 'Library' -prune -o \
-    -type d -name '.local' -prune -o \
-    -type d -name 'raycast' -prune -o \
-    -type d -name '.npm' -prune -o \
-    -type d -name '.cache' -prune -o \
-    -type d -name '.DS_Store' -prune -o \
-    -type d -name '.oh-my-zsh' -prune -o \
-    -type d -print | fzf) || exit 0
+# ---------------------------------------------------------------- shortcut guide
 
-# tmux turns '.' and ':' into '_' in session names; match it so the
-# has-session and switch-client lookups below find the session again.
-selected_name=$(basename "$selected" | tr '.:' '__')
-
-if [[ -z $TMUX ]]; then
-    # Outside tmux: attach or create
-    tmux new-session -A -s "$selected_name" -c "$selected"
-else
-    # Inside tmux: create the session if not exists
-    if ! tmux has-session -t="$selected_name" 2>/dev/null; then
-        tmux new-session -ds "$selected_name" -c "$selected"
+# Resolve the installed symlink, not the live shell's project directory.
+show_keys() {
+  local source=${BASH_SOURCE[0]} target root hops=0
+  while [[ -L $source ]]; do
+    ((++hops <= 20)) || break
+    target=$(readlink "$source") || break
+    if [[ $target == /* ]]; then source=$target
+    else source=$(dirname "$source")/$target
     fi
-    # Open a new window and attach to the session using nested tmux
-    tmux switch-client -t "$selected_name"
+  done
+  root=$(cd -- "$(dirname "$source")/../../../.." 2>/dev/null && pwd -P) || root=''
+  if [[ ! -f $root/stow/shortcuts.index ]]; then root=$HOME/dotfiles; fi
+  if [[ ! -f $root/stow/shortcuts.index ]]; then
+    printf 'Shortcut index missing (stow/shortcuts.index).\n' >&2
+    return 1
+  fi
+  exec "$root/tools/shortcuts" "$@"
+}
+
+# -------------------------------------------------------------- opening a target
+
+# Replaces this process: switch inside tmux, attach outside it.
+open_session() {
+  leave_screen
+  if [[ -n ${TMUX:-} ]]; then
+    exec tmux switch-client -t "$1"
+  fi
+  exec tmux attach-session -t "$1"
+}
+
+# tmux does not allow '.' or ':' in session names. Linux also avoids the rest.
+session_name() {
+  local name=${1##*/}
+  name=${name//[.:]/_}
+  [[ $OSTYPE == darwin* ]] || name=${name//[^[:alnum:]_-]/_}
+  printf '%s' "${name:-home}"
+}
+
+# One session per folder. When another folder already owns the name, add the
+# parent's name, then its parent's, so api/src and web/src stay apart.
+open_folder() {
+  local folder=$1 parent=$1 name owner id match=''
+  # A rename changes the label, not the project. Use the session's starting
+  # directory, never the current pane's (an editor may have changed it).
+  # If several sessions started here, fall back to the normal name rules.
+  while IFS=: read -r id owner; do
+    [[ $owner == "$folder" ]] || continue
+    if [[ -n $match ]]; then match=''; break; fi
+    match=$id
+  done < <(tmux list-sessions -F '#{session_id}:#{session_path}' 2>/dev/null)
+  command -v zoxide >/dev/null 2>&1 && zoxide add "$folder" 2>/dev/null
+  [[ -z $match ]] || open_session "$match"
+
+  name=$(session_name "$folder")
+  while tmux has-session -t "=$name" 2>/dev/null; do
+    owner=$(tmux display-message -p -t "=$name:" '#{session_path}' 2>/dev/null)
+    [[ -z $owner || $owner == "$folder" ]] && break
+    parent=${parent%/*}
+    [[ -n $parent ]] || break
+    name=$(session_name "$parent")_$name
+  done
+
+  if [[ -z ${TMUX:-} ]]; then
+    leave_screen
+    exec tmux new-session -A -s "$name" -c "$folder"
+  fi
+  if ! tmux has-session -t "=$name" 2>/dev/null; then
+    tmux new-session -ds "$name" -c "$folder" || return 1
+  fi
+  open_session "=$name"
+}
+
+# ------------------------------------------------------------------------ search
+
+# Every folder under HOME except the ones nobody opens as a project.
+walk() {
+  local skip_mac=()
+  [[ $OSTYPE == darwin* ]] && skip_mac=(-o -name Library -o -name raycast -o -name .DS_Store
+    -o -name .Trash -o -path "$HOME/Applications" -o -path "$HOME/Movies" -o -path "$HOME/Music")
+  find "$HOME" "$@" -type d \( -name .git -o -name node_modules -o -name .cache \
+    -o -name .local -o -name .oh-my-zsh -o -name .tmux -o -name .venv \
+    -o -name .npm -o -name __pycache__ ${skip_mac[@]+"${skip_mac[@]}"} \) -prune -o \
+    -type d -print 2>/dev/null
+}
+
+# Most used folders first (zoxide), then shallow ones, then the deep rest.
+# Prints HOME as ~, because the same long prefix on every line hides the names.
+list_folders() {
+  {
+    zoxide query -l 2>/dev/null
+    walk -maxdepth 3
+    walk
+  } | awk -v home="$HOME" '
+    seen[$0]++ { next }
+    { if ($0 == home) $0 = "~"
+      else if (index($0, home "/") == 1) $0 = "~" substr($0, length(home) + 1)
+      print
+      if (++printed < 50 || printed % 50 == 0) fflush() }'
+}
+
+list_sessions() {
+  local i
+  for ((i = 0; i < ${#ids[@]}; i++)); do
+    printf '● %s\n' "${names[i]}"
+  done
+}
+
+# search QUERY: opens what is picked. Returns when cancelled.
+# The list comes through <( ) and not a pipe, so picking never waits for find.
+search() {
+  local picked status query=$1 bindings='J:down,K:up,ctrl-f:abort'
+  # dd may have consumed Enter along with a fast query. Replay it only
+  # after the list is complete, never against a partial set of matches.
+  if [[ -n $saved_stty && $query == *$'\r' && ${#query} -gt 1 && ${query%?} != *[[:cntrl:]]* ]]; then
+    bindings+=',load:accept'
+  fi
+  query=${query//[[:cntrl:]]/}
+  if ! command -v fzf >/dev/null 2>&1; then
+    message='Search needs fzf: brew install fzf'
+    [[ -n $saved_stty ]] || { printf 'tmux-sessionizer requires fzf.\n' >&2; exit 1; }
+    return 0
+  fi
+  picked=$(fzf --layout=reverse --no-multi --tiebreak=index --prompt='Go to > ' \
+    --header="$header" --query="$query" --bind="$bindings" \
+    < <($print_only || list_sessions; $sessions_only || list_folders))
+  status=$?
+  if ((status != 0)); then
+    # No match (1) and Esc (130) are normal. Anything else is a real fzf error.
+    ((status == 1 || status == 130)) && return 0
+    message="fzf failed (status $status)."
+    [[ -n $saved_stty ]] || { printf '%s\n' "$message" >&2; exit "$status"; }
+    return 0
+  fi
+
+  case $picked in
+    '● '*) open_session "=${picked#● }" ;;
+    '~') picked=$HOME ;;
+    [~]/*) picked=$HOME/${picked#'~/'} ;;
+  esac
+  $sessions_only && return 0
+  [[ -n $picked && -d $picked ]] || return 0
+  if $print_only; then
+    printf '%s\n' "$picked"
+    exit 0
+  fi
+  open_folder "$picked"
+}
+
+# ------------------------------------------------------------------------ blocks
+
+# Fills ids, names, infos and folders: last used first, this session at the end.
+load_sessions() {
+  local line now stamp id windows name command folder here='' previous=''
+  local first='' others='' current=''
+  ids=() names=() infos=() folders=() counts=()
+  if [[ -n ${TMUX:-} ]]; then
+    IFS=: read -r here previous < <(tmux display-message -p '#{session_id}:#{client_last_session}' 2>/dev/null)
+  fi
+  # A name never holds ':', so it separates the fields. The path comes last.
+  while IFS= read -r line; do
+    IFS=: read -r stamp id windows name command folder <<<"$line"
+    if [[ $id == "$here" ]]; then current=$line
+    elif [[ $name == "$previous" ]]; then first=$line
+    else others+=$line$'\n'
+    fi
+  done < <(tmux list-sessions -F '#{session_last_attached}:#{session_id}:#{session_windows}:#{session_name}:#{pane_current_command}:#{pane_current_path}' 2>/dev/null | sort -t: -k1,1rn)
+
+  now=$(date +%s)
+  while IFS=: read -r stamp id windows name command folder; do
+    [[ -n $id ]] || continue
+    ids+=("$id") names+=("$name") counts+=("$windows")
+    [[ $folder == "$HOME" || $folder == "$HOME"/* ]] && folder="~${folder#"$HOME"}"
+    folders+=("$folder")
+    line=$command
+    ((windows > 1)) && line+=" · $windows windows"
+    if [[ $id == "$here" ]]; then line+=' · you are here'
+    else line+=" · $(ago "$stamp" "$now")"
+    fi
+    infos+=("$line")
+  done <<<"$first"$'\n'"$others$current"
+  others_open=${#ids[@]}
+  [[ -n $current ]] && others_open=$((others_open - 1))
+}
+
+ago() {
+  local seconds
+  [[ -n $1 ]] || { printf 'not opened yet'; return; }
+  seconds=$(($2 - $1))
+  if ((seconds < 60)); then printf 'now'
+  elif ((seconds < 3600)); then printf '%dm ago' $((seconds / 60))
+  elif ((seconds < 86400)); then printf '%dh ago' $((seconds / 3600))
+  else printf '%dd ago' $((seconds / 86400))
+  fi
+}
+
+enter_screen() {
+  saved_stty=$(stty -g)
+  # -isig: bash 3.2 would hold back Ctrl+C until the next key, so read it as one.
+  stty -echo -icanon -isig -icrnl min 1 time 0
+  printf '\033[?1049h\033[?25l\033[?7l' # own screen, no cursor, no line wrap
+}
+
+leave_screen() {
+  [[ -n $saved_stty ]] || return 0
+  stty "$saved_stty" 2>/dev/null
+  saved_stty=''
+  printf '\033[?7h\033[?25h\033[?1049l'
+}
+
+# Sizes for the current popup: at most 3 blocks a row, and 4 sessions as 2 x 2.
+measure() {
+  local count=${#ids[@]} row
+  read -r rows cols < <(stty size)
+  per_row=3
+  ((count == 2 || count == 4)) && per_row=2
+  ((count == 1)) && per_row=1
+  while ((per_row > 1 && (cols - 2) / per_row < 22)); do per_row=$((per_row - 1)); done
+  width=$(((cols - 2) / per_row))
+  ((width > 40)) && width=40
+  left=$(((cols - width * per_row) / 2 + 1))
+  # Each block is 5 lines. Two lines above and two below are for text.
+  visible=$(((rows - 4) / 5))
+  ((visible > 0)) || visible=1
+  row=$((selected / per_row))
+  ((row < top)) && top=$row
+  ((row >= top + visible)) && top=$((row - visible + 1))
+  return 0
+}
+
+at() { printf '\033[%d;%dH' "$1" "$2"; }
+
+# Shortens from the right, or from the left for paths, whose end says the most.
+# They answer in `fitted`: a $( ) for each text would make every move slower.
+fit() { fitted=$1; ((${#1} > $2)) && fitted="${1:0:$2-1}…"; return 0; }
+fit_end() { fitted=$1; ((${#1} > $2)) && fitted="…${1:${#1}-$2+1}"; return 0; }
+
+# draw_block INDEX LINE COLUMN
+draw_block() {
+  local i=$1 line=$2 column=$3 inner=$((width - 6)) edge=$DIM title=$BOLD label bar fitted
+  label="$((i + 1)) ${names[i]}"
+  ((i > 8)) && label=${names[i]}
+  if ((i == selected)); then edge=$ACCENT$BOLD title=$ACCENT$BOLD$REVERSE; fi
+  # Text first and borders after it, so a wide character can't push a border.
+  fit "$label" "$inner"
+  at $((line + 1)) $((column + 2)); printf '%s %s %s' "$title" "$fitted" "$RESET"
+  fit "${infos[i]}" "$inner"
+  at $((line + 2)) $((column + 3)); printf '%s' "$fitted"
+  fit_end "${folders[i]}" "$inner"
+  at $((line + 3)) $((column + 3)); printf '%s%s%s' "$DIM" "$fitted" "$RESET"
+  printf -v bar '%*s' $((width - 3)) ''
+  bar=${bar// /─}
+  printf '%s' "$edge"
+  at "$line" "$column"; printf '╭%s╮' "$bar"
+  for label in 1 2 3; do
+    at $((line + label)) "$column"; printf '│'
+    at $((line + label)) $((column + width - 2)); printf '│ '
+  done
+  at $((line + 4)) "$column"; printf '╰%s╯%s' "$bar" "$RESET"
+}
+
+# The last lines of the selected session fill the space under the blocks.
+draw_preview() {
+  local line=$1 room=$((rows - 2 - $1)) text fitted
+  ((room >= 5)) || return 0
+  fit "${names[selected]}" 40
+  at "$line" "$left"; printf '%s%s, right now%s' "$BOLD" "$fitted" "$RESET"
+  text=$(tmux capture-pane -p -t "${ids[selected]}:" 2>/dev/null)
+  while IFS= read -r text; do
+    line=$((line + 1))
+    at "$line" $((left + 2)); printf '%s%s%s' "$DIM" "$text" "$RESET"
+  done < <(printf '%s\n' "$text" | tail -n $((room - 1)))
+}
+
+# Sends each picture in one piece, so a half-drawn one never shows.
+draw() {
+  local frame
+  measure
+  frame=$(draw_frame)
+  printf '%s' "$frame"
+  message=''
+}
+
+draw_frame() {
+  local i shown first_shown
+  printf '\033[H\033[2J'
+  first_shown=$((top * per_row))
+  shown=$((first_shown + visible * per_row))
+  ((shown > ${#ids[@]})) && shown=${#ids[@]}
+  at 1 "$left"; printf '%sOpen sessions%s' "$BOLD" "$RESET"
+  ((shown - first_shown < ${#ids[@]})) &&
+    printf '   %s%d to %d of %d%s' "$DIM" $((first_shown + 1)) "$shown" ${#ids[@]} "$RESET"
+  for ((i = first_shown; i < shown; i++)); do
+    draw_block "$i" $((3 + (i / per_row - top) * 5)) $((left + (i % per_row) * width))
+  done
+  draw_preview $((3 + ((shown - 1) / per_row - top + 1) * 5 + 1))
+  at "$rows" "$left"
+  if [[ -n $message ]]; then
+    printf '%s%s%s' "$YELLOW" "$message" "$RESET"
+  elif $sessions_only; then
+    printf '%sEnter%s open  %shjkl%s move  %s/%s search  %sx%s delete  %sEsc%s close' \
+      "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET"
+  elif ((cols < 64)); then
+    printf '%sEnter%s open  %stype%s to search' "$BOLD" "$RESET" "$BOLD" "$RESET"
+  else
+    printf '%sEnter%s open  %shjkl%s move  %stype%s to search  %sX%s delete  %sEsc%s close' \
+      "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET"
+  fi
+}
+
+# Puts what was typed in `typed`. dd returns an arrow key's three bytes at once,
+# where bash 3.2's `read` would need a full second to recognise a lone Esc.
+read_keys() {
+  local more
+  typed=$(dd bs=64 count=1 2>/dev/null; printf .)
+  typed=${typed%.}
+  if [[ $typed == $'\033' ]]; then
+    # Over ssh the rest of an arrow key can arrive a moment later.
+    stty min 0 time 1
+    more=$(dd bs=64 count=1 2>/dev/null; printf .)
+    stty min 1 time 0
+    typed+=${more%.}
+  fi
+  [[ -n $typed ]] # nothing at all means that the terminal is gone
+}
+
+# Returns 1 when there is nothing left to show.
+delete_selected() {
+  local what="${names[selected]}"
+  ((counts[selected] > 1)) && what+=" and its ${counts[selected]} windows"
+  message="Delete $what? y = yes, any other key = no"
+  draw
+  read_keys || return 1
+  if [[ $typed == [yY] ]]; then
+    tmux kill-session -t "${ids[selected]}" 2>/dev/null
+    load_sessions
+    ((selected >= ${#ids[@]})) && selected=$((${#ids[@]} - 1))
+  fi
+  typed=''
+  ((${#ids[@]} > 0))
+}
+
+move() {
+  local next=$((selected + $1)) count=${#ids[@]}
+  # Down into a shorter last row lands on its last block.
+  if ((next >= count && $1 > 1 && selected / per_row < (count - 1) / per_row)); then
+    next=$((count - 1))
+  fi
+  ((next >= 0 && next < count)) && selected=$next
+  return 0
+}
+
+blocks() {
+  local typed='' key prefix=''
+  trap leave_screen EXIT
+  trap 'exit 130' HUP TERM
+  enter_screen
+  while :; do
+    [[ -n $typed ]] || { draw; read_keys || return 0; }
+    key=${typed:0:1}
+    typed=${typed:1}
+    # Move immediately, but keep leading letters in case this is a name.
+    # Arrows and / start fresh. Enter always acts on the selected block.
+    case $key in
+      [hjklHJKL]) prefix+=$key ;;
+    esac
+    if [[ $key == $'\033' && -n $typed ]]; then
+      prefix=''
+      case $typed in
+        '[A'* | OA*) key=k ;;
+        '[B'* | OB*) key=j ;;
+        '[C'* | OC*) key=l ;;
+        '[D'* | OD*) key=h ;;
+        *) typed=''; continue ;; # another special key
+      esac
+      typed=${typed:2}
+    fi
+    case $key in
+      h | H) move -1 ;;
+      l | L) move 1 ;;
+      k | K) move "-$per_row" ;;
+      j | J) move "$per_row" ;;
+      $'\r' | $'\n') open_session "${ids[selected]}" ;;
+      [1-9]) ((key <= ${#ids[@]})) && open_session "${ids[key - 1]}" ;;
+      X) if ! $sessions_only; then prefix=''; delete_selected || return 0; fi ;;
+      x) if $sessions_only; then prefix=''; delete_selected || return 0
+         else search "$prefix$key$typed"; typed='' prefix=''; fi ;;
+      $'\003' | $'\033') return 0 ;;
+      / | $'\006') search "$typed"; typed='' prefix='' ;;
+      [[:cntrl:]]) ;;
+      *) if ! $sessions_only; then search "$prefix$key$typed"; typed='' prefix=''; fi ;;
+    esac
+  done
+}
+
+# -------------------------------------------------------------------------- main
+
+BOLD=$'\033[1m' DIM=$'\033[2m' REVERSE=$'\033[7m' RESET=$'\033[0m'
+ACCENT=$'\033[36m' YELLOW=$'\033[33m'
+ids=() names=() infos=() folders=() counts=()
+print_only=false sessions_only=false saved_stty='' message='' others_open=0
+selected=0 top=0 per_row=1 rows=0 cols=0
+header='● = open session   Enter = go   Shift+J/K = down/up   Esc = back'
+
+case ${1:-} in
+  --keys)
+    shift
+    show_keys "$@"
+    exit $?
+    ;;
+  --sessions)
+    sessions_only=true
+    header='● = open session   Enter = go   Esc = back'
+    shift
+    ;;
+  --print)
+    print_only=true
+    header='Enter = choose   Shift+J/K = down/up   Esc = cancel'
+    search "${2:-}"
+    exit 0
+    ;;
+esac
+
+load_sessions
+# Project blocks need another session; sessions-only blocks can show just one.
+if $sessions_only && ((${#ids[@]} == 0)); then
+  printf 'No open sessions.\n'
+  exit 0
 fi
+if [[ -z ${1:-} && -t 0 && -t 1 ]] && { $sessions_only || ((others_open > 0)); }; then
+  read -r rows cols < <(stty size)
+  if ((rows >= 10 && cols >= 30)); then
+    blocks
+    exit 0
+  fi
+fi
+search "${1:-}"

@@ -1,0 +1,36 @@
+# PyCharm IdeaVim configured mappings; IDE actions depend on context.
+H / L (N) | Previous/next editor tab | nmap:H,nmap:L
+Space h/j/k/l (N) | Focus editor splits | nnoremap:<leader>h,nnoremap:<leader>j,nnoremap:<leader>k,nnoremap:<leader>l
+Space Space (N) | Disabled | nnoremap:<leader><leader>
+n / N (N) | Center next/previous search match | nnoremap:n,nnoremap:N
+J (N) | Join next line and preserve cursor | nnoremap:J
+Ctrl+d / Ctrl+u (N) | Centered half-page down/up | nnoremap:<C-d>,nnoremap:<C-u>
+Enter / Backspace (N) | Half-page down/up | nnoremap:<CR>,nnoremap:<BS>
+Enter (V) | Half-page down | vnoremap:<CR>
+J / K (V) | Move/reindent selected lines | vnoremap:J,vnoremap:K
+Ctrl+q (N) | Close editor | nnoremap:<C-q>
+Cmd+s (N) | Save | nnoremap:<D-s>
+Space Y (N) | Yank line to clipboard | nnoremap:<leader>Y
+Space y (N/V) | Yank to clipboard | nnoremap:<leader>y,vnoremap:<leader>y
+Space p (N/V) | Disabled as standalone | nnoremap:<leader>p,vnoremap:<leader>p
+Space p p (N/V) | Paste clipboard | nnoremap:<leader>pp,vnoremap:<leader>pp
+Space p n (V) | Paste without overwriting register | xnoremap:<leader>pn
+Space d (N/V) | Delete without replacing register | nnoremap:<leader>d,vnoremap:<leader>d
+Space e | Toggle project tree | nnoremap:<leader>e,NERDTreeMapQuit:<Space>e
+Space f f | Find project file | nmap:<leader>ff
+Space comma / Space f R | Recent files | nmap:<leader>comma,nmap:<leader>fR
+Space / | Find in path | nmap:<leader>/
+Space p v | Activate project tool window | nnoremap:<leader>pv
+Space j/k | Next/previous error | nnoremap:<leader>j,nnoremap:<leader>k
+Space c b | Show intention actions | nnoremap:<leader>cb
+Space e e | Open Problems | nnoremap:<leader>ee
+Space f r | Replace in path | nnoremap:<leader>fr
+Q | Disabled Ex mode | nnoremap:Q
+Space t t / Ctrl+f | Open IDE terminal tool window | nnoremap:<leader>tt,nnoremap:<C-f>
+Space Enter | Run notebook cell and advance | nmap:<leader><CR>
+Space r r | Run notebook/current editor context | nnoremap:<leader>rr
+Space r d / Space r s | Debug/stop | nnoremap:<leader>rd,nnoremap:<leader>rs
+Ctrl+h/j/k/l | Navigate editor splits | nnoremap:<C-h>,nnoremap:<C-j>,nnoremap:<C-k>,nnoremap:<C-l>
+Space w h / Space w v | Split horizontally/vertically | nnoremap:<leader>wh,nnoremap:<leader>wv
+Space w q / Space w o | Close content/unsplit all | nnoremap:<leader>wq,nnoremap:<leader>wo
+Ctrl+arrows | Resize split | nnoremap:<C-Up>,nnoremap:<C-Down>,nnoremap:<C-Left>,nnoremap:<C-Right>

@@ -71,7 +71,11 @@ the left mouse button to move a window or the right button to resize it.
 - Project picker: `Ctrl + F`.
 - Last project session (toggle back): Prefix, then `Tab`.
 - Next / previous project session: Prefix, then `n` / `p`.
-- Choose a session: Prefix, then `s` or `m`.
+- Open running sessions only: Prefix, then `d`.
+- Choose a session in the tmux tree: Prefix, then `s` or `m`.
+- Detach without ending work: Prefix, then Shift+D.
+- Close current session with confirmation: Prefix, then `x`.
+- Search all configured tool shortcuts: Prefix, then `/` or `?`.
 - Activity window inside the project: Prefix, then `1–9`.
 - Move between panes: Prefix, then `h/j/k/l`.
 - Split panes: Prefix, then `\` or `-`.
@@ -82,8 +86,11 @@ visible simultaneously. `n`/`p` navigate sessions, not windows.
 
 ## Find a setting or shortcut
 
-Search this page with `Cmd + F` in a browser. For a full list, follow the
-guide links. The files in the last column are the maintained sources.
+Search this page with `Cmd + F` in a browser, or use the terminal shortcut
+menu with Prefix / or Prefix ?. The menu reads [the shared index](../../stow/shortcuts.index)
+and uses a short, searchable guide for each tool. All repository-declared
+keys are distinct from inherited and external app keys. For full detail, follow
+the guide links. The files in the last column are the maintained sources.
 
 | Area | Guide or quick example | Configuration |
 |---|---|---|

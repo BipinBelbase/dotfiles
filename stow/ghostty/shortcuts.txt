@@ -1,0 +1,9 @@
+Cmd+n | New window (Ghostty default) |
+Cmd+t | New tab (Ghostty default) |
+Cmd+w | Close surface (Ghostty default) |
+Shift+drag then Cmd+C | Copy visible text over tmux mouse mode. Cmd+V pastes |
+Cmd+q | Quit app (Ghostty default) |
+Cmd+Shift+comma | Reload config (Ghostty default) |
+Cmd+f | Search scrollback (Ghostty 1.3+) |
+Cmd+Up / Cmd+Down | Jump between prompts (Ghostty 1.4+) |
+ghostty +list-keybinds | List effective Ghostty keybindings |

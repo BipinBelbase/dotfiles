@@ -3,12 +3,10 @@
 #############################
 # Suppress warnings by setting instant prompt to quiet (this avoids early console output issues):
 # this below is for the remembering 
-# j <CR> = find the directory and open
-# ff <CR> find dirctory and open new tmux session
+# j [query] changes directory here. ff [query] opens a project session.
 # jo <CR> find fild and open in the vim
 
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
-echo "......"
 # Set VI mode (this must be early)
 set -o vi
 
@@ -41,7 +39,7 @@ plugins=(
 )
 
 # Source Oh My Zsh (this will load plugins, themes, etc.)
-source $ZSH/oh-my-zsh.sh
+[[ -r $ZSH/oh-my-zsh.sh ]] && source "$ZSH/oh-my-zsh.sh"
 
 # Wrapper function to update Brewfile after brew install/uninstall
 function brew() {
@@ -64,16 +62,12 @@ function brew() {
 # ——————————————————————————————
 
 
-function nvim() {
-  :
-  echo "Please vim command"
-}
-
-# Detect OS and alias vim accordingly
-if [[ "$OSTYPE" == "linux-gnu"* ]]; then
-  alias vim='/usr/bin/nvim'       # Linux typical path
-elif [[ "$OSTYPE" == "darwin"* ]]; then
-  alias vim="$HOMEBREW_PREFIX/bin/nvim"  # macOS Homebrew path
+# Use PATH so both Homebrew and version managers work. Keep system vim
+# available when Neovim is missing.
+if (( $+commands[nvim] )); then
+  alias vim='nvim'
+  export EDITOR="${EDITOR:-nvim}"
+  export VISUAL="${VISUAL:-$EDITOR}"
 fi
 alias ..='cd ..'
 alias python='python3'
@@ -152,27 +146,18 @@ function mkd() {
 	cd "$1"
 }
 function cd() {
-	# Try a normal cd
-	builtin cd "$@" 2> /dev/null
-	if [ $? = 0 ]; then
-		# If we get here cd was successful so do a ls,
-		# but only in a real terminal: eza can hang in scripts
-		if [[ -t 1 ]]; then ls; fi
-	else
-		# If we get here, cd was not successful
-		if [ -f "$1" ]; then
-			# If there is a file there, try and open it in vim
-			# ToDo: smarter open so it will open in zathura if it's a pdf for
-			# example
-			# `command` skips the nvim() function below, which only prints a
-			# reminder; with no $EDITOR set, the old line ran the file itself.
-			command "${EDITOR:-nvim}" "$1"
-		else
-			# Otherwise fail clearly
-			echo "Can't cd"
-		fi
-	fi
-	#updatePath
+  if builtin cd "$@" 2>/dev/null; then
+    # A listing is optional. Its exit status must not decide whether cd worked.
+    if [[ -t 1 ]]; then ls; fi
+    return 0
+  fi
+  if (( $# == 1 )) && [[ -f $1 ]]; then
+    command "${EDITOR:-nvim}" -- "$1"
+  else
+    print -u2 -r -- "Can't cd to $*"
+  fi
+  # Even a successful editor visit must stop 'cd target && run' here.
+  return 1
 }
 
 
@@ -204,29 +189,42 @@ jo() {
   ) && vim "$dir"
 }
 
+# Change this shell's directory. An empty selection must never become "cd".
 fzd() {
   local dir
-  dir=$(
-    fd --type d --hidden --exclude .git --exclude .tmux --exclude .local --exclude .oh-my-zsh --exclude .Trash --exclude Applications --exclude Library --exclude .cache --exclude  .npm --exclude  Movies --exclude  Music '' "$HOME" 2> /dev/null \
-    | fzf --height 60% --layout=reverse --border
-  ) && cd "$dir"
+  dir=$("$HOME/.local/bin/tmux-sessionizer" --print "$*") || return 1
+  [[ -n $dir && -d $dir ]] || return 0
+  cd "$dir"
 }
+
 j() {
-  if [ "$#" -eq 0 ]; then
-      fzd
+  local dir
+  if (( $# )) && command -v zoxide >/dev/null &&
+     dir=$(zoxide query -- "$@" 2>/dev/null) && [[ -d $dir ]]; then
+    cd "$dir"
   else
-    local target
-    target=$(zoxide query "$*")
-    if [ $? -eq 0 ]; then
-      cd "$target"
-    else
-      cd "$(zoxide query -l | fzd)"
-    fi
+    fzd "$@"
   fi
 }
 
+# Pass the query as a separate argument, never as shell code.
+ff() {
+  local picker="$HOME/.local/bin/tmux-sessionizer"
+  local -a args
+  if [[ ${1:-} == --keys ]]; then
+    shift
+    args=(--keys)
+    (($#)) && args+=("$*")
+  else
+    args=("$*")
+  fi
+  if [[ -n $TMUX ]]; then
+    tmux new-window "$picker" "${args[@]}"
+  else
+    "$picker" "${args[@]}"
+  fi
+}
 
-#good
 tm() {
   local default_name="bipinbelbase"
   local session_name="${1:-$default_name}"
@@ -239,15 +237,16 @@ tm() {
   if [ -z "$TMUX" ]; then
     # Outside tmux: Start a new tmux session (interactive)
     echo "🚀 Launching tmux session: $session_name"
-    tmux new -s "$session_name"
+    tmux new-session -A -s "$session_name"
   else
     # Inside tmux: Create a new session in background
-    if tmux has-session -t "$session_name" 2>/dev/null; then
+    if tmux has-session -t="$session_name" 2>/dev/null; then
       echo "⚠️ Session '$session_name' already exists. Switching to it..."
       tmux switch-client -t "$session_name"
     else
       echo "✨ Creating new tmux session: $session_name"
-      tmux new-session -d -s "$session_name" && echo "✅ Created session: $session_name"
+      tmux new-session -d -s "$session_name" || return 1
+      echo "✅ Created session: $session_name"
       tmux switch-client -t "$session_name"
     fi
   fi
@@ -255,7 +254,15 @@ tm() {
 
 alias tma='tmux a'
 alias tas='tmux attach -t'
-alias tks='tmux kill-session -t'
+unalias tks 2>/dev/null
+function tks() {
+  # tmux normally accepts abbreviations, even for destructive commands.
+  if (( $# != 1 )) || [[ -z $1 || $1 == *:* ]]; then
+    print -u2 'Usage: tks FULL_SESSION_NAME'
+    return 2
+  fi
+  tmux kill-session -t "=$1"
+}
 alias tksa='tmux kill-server'
 alias trs='tmux rename-session -t'
 alias tls='tmux ls'
@@ -263,12 +270,12 @@ alias tls='tmux ls'
 # Additional Tools: Powerlevel10k & Plugins
 #############################
 # Load Powerlevel10k theme (installed via Homebrew)
-source "$HOMEBREW_PREFIX/share/powerlevel10k/powerlevel10k.zsh-theme"
-
-source "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
-source "$HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
-
-#############################
+for plugin in powerlevel10k/powerlevel10k.zsh-theme \
+              zsh-autosuggestions/zsh-autosuggestions.zsh \
+              zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+  [[ -r "$HOMEBREW_PREFIX/share/$plugin" ]] && source "$HOMEBREW_PREFIX/share/$plugin"
+done
+unset plugin
 # #############################
 # Load Powerlevel10k Custom Config (if available)
 #############################
@@ -289,23 +296,24 @@ if [[ -d "$HOMEBREW_PREFIX/opt/rustup/bin" ]]; then
   export PATH="$HOMEBREW_PREFIX/opt/rustup/bin:$PATH"
 fi
 
-# Define a function named "ff"
-ff() {
-    if [ -n "$TMUX" ]; then
-        # Inside tmux
-        tmux new-window "$HOME/.local/bin/tmux-sessionizer"
-    else
-        # Outside tmux
-        "$HOME/.local/bin/tmux-sessionizer"
-    fi
-}
+# Shift+J and Shift+K move down and up in every fuzzy list. Lower case still types,
+# and a lower-case search also finds capitals.
+[[ ${FZF_DEFAULT_OPTS:-} == *J:down* ]] ||
+  export FZF_DEFAULT_OPTS="--bind=J:down,K:up${FZF_DEFAULT_OPTS:+ $FZF_DEFAULT_OPTS}"
 
-# ───────────────────────────────────────────────────────
 # Bind Ctrl+F to your tmux‑sessionizer script via a ZLE widget
 # ───────────────────────────────────────────────────────
 # Submit through zsh so tmux can attach using the interactive terminal.
 tmux_sessionizer_widget() {
-  BUFFER='~/.local/bin/tmux-sessionizer'
+  # Restore an unfinished command when the picker returns.
+  if [[ -n $PREBUFFER ]]; then
+    zle -M 'Finish the multiline command before opening projects.'
+    return 0
+  fi
+  if [[ -n $BUFFER ]]; then
+    zle push-line || return 1
+  fi
+  BUFFER='ff'
   zle accept-line
 }
 # 2) Register it as a ZLE widget
@@ -314,13 +322,25 @@ zle -N tmux_sessionizer_widget
 #    resets key bindings at the first prompt, so bindings made directly here
 #    were lost (Ctrl+F moved the cursor and Ctrl+Y yanked instead).
 zvm_after_init() {
+  # Ctrl+R searches old commands, Ctrl+T files and Alt+C folders. Tab stays as it was.
+  local fzf_keys="$HOMEBREW_PREFIX/opt/fzf/shell/key-bindings.zsh"
+  # zsh-vi-mode declares a local "commands" array while running this hook.
+  if [[ -r $fzf_keys ]] && command -v fzf >/dev/null 2>&1; then
+    source "$fzf_keys"
+  fi
   bindkey '^F' tmux_sessionizer_widget
-  bindkey '^Y' autosuggest-accept
+  if (( $+widgets[autosuggest-accept] || $+functions[_zsh_autosuggest_start] )); then
+    bindkey '^Y' autosuggest-accept
+  fi
 }
+# Bare vi mode never calls the plugin hook. Bind the same keys immediately.
+(( $+functions[zvm_init] )) || zvm_after_init
 
 # Enable menu-style completions
 zstyle ':completion:*' menu select
-eval "$(zoxide init zsh)"
+if command -v zoxide >/dev/null; then
+  eval "$(zoxide init zsh)"
+fi
 
 
 
