@@ -15,12 +15,12 @@ final class ResultButton: NSButton {
 
 @MainActor
 final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
-    let panel = Panel(contentRect: NSRect(x: 0, y: 0, width: 790, height: 390),
+    let panel = Panel(contentRect: NSRect(origin: .zero, size: DesktopTileLayout.panelSize),
                       styleMask: [.borderless], backing: .buffered, defer: false)
-    let input = NSTextField(frame: NSRect(x: 56, y: 340, width: 580, height: 30))
+    let input = NSTextField(frame: DesktopTileLayout.searchFrame)
     let badge = NSTextField(labelWithString: "")
     let hint = NSTextField(labelWithString: "")
-    let body = NSView(frame: NSRect(x: 20, y: 54, width: 750, height: 252))
+    let body = NSView(frame: DesktopTileLayout.bodyFrame)
     var snapshot: Snapshot?
     var mode = Mode.type
     var index = 0
@@ -57,13 +57,13 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         surface.layer?.masksToBounds = true
         panel.contentView = surface
 
-        let icon = NSImageView(frame: NSRect(x: 24, y: 344, width: 23, height: 23))
+        let icon = NSImageView(frame: DesktopTileLayout.searchIconFrame)
         icon.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.contentTintColor = .secondaryLabelColor
         surface.addSubview(icon)
-        for y in [318, 45] {
-            let line = NSBox(frame: NSRect(x: 0, y: y, width: 790, height: 1))
+        for y in [CGFloat(374), 45] {
+            let line = NSBox(frame: NSRect(x: 0, y: y, width: DesktopTileLayout.panelSize.width, height: 1))
             line.boxType = .separator
             surface.addSubview(line)
         }
@@ -74,12 +74,14 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         input.isBezeled = false
         input.drawsBackground = false
         input.delegate = self
-        badge.frame = NSRect(x: 646, y: 344, width: 120, height: 22)
+        badge.frame = DesktopTileLayout.modeFrame
         badge.alignment = .right
         badge.font = .systemFont(ofSize: 13, weight: .semibold)
         badge.textColor = .secondaryLabelColor
         hint.textColor = .secondaryLabelColor
-        hint.frame = NSRect(x: 25, y: 10, width: 740, height: 22)
+        hint.font = .systemFont(ofSize: 13)
+        hint.lineBreakMode = .byTruncatingTail
+        hint.frame = DesktopTileLayout.hintFrame
         for view in [input, badge, hint, body] { panel.contentView?.addSubview(view) }
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             self?.handle(event) == true ? nil : event
@@ -123,7 +125,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         index = 0
         render()
         if let rect = NSScreen.main?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: rect.midX - 395, y: rect.midY - 195))
+            panel.setFrameOrigin(NSPoint(x: rect.midX - panel.frame.width / 2, y: rect.midY - panel.frame.height / 2))
         }
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
@@ -291,7 +293,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         b.lineBreakMode = .byTruncatingTail
         b.wantsLayer = true
         body.addSubview(b)
-        b.layer?.cornerRadius = grid ? 14 : 9
+        b.layer?.cornerRadius = grid ? 16 : 10
         b.layer?.cornerCurve = .continuous
         b.effectiveAppearance.performAsCurrentDrawingAppearance {
             if position == index {
@@ -299,7 +301,9 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 b.layer?.borderWidth = 2
                 b.layer?.borderColor = NSColor.controlAccentColor.cgColor
             } else if grid {
-                b.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
+                b.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.055).cgColor
+                b.layer?.borderWidth = 1
+                b.layer?.borderColor = NSColor.separatorColor.withAlphaComponent(0.65).cgColor
             }
         }
         return b
@@ -324,28 +328,98 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             image = snapshot?.icons[window.pid] ?? NSImage(systemSymbolName: "macwindow", accessibilityDescription: nil)
         }
 
-        let b = button("", position, NSRect(x: 3, y: 212 - row * 42, width: 744, height: 39))
+        let b = button("", position, DesktopTileLayout.result(row))
         b.toolTip = "\(action)   \(name)"
         b.setAccessibilityLabel("\(action), \(name)")
-        let icon = NSImageView(frame: NSRect(x: 11, y: 6, width: 27, height: 27))
+        let icon = NSImageView(frame: NSRect(x: 12, y: 7, width: 32, height: 32))
         icon.image = image
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.contentTintColor = image?.isTemplate == true ? .controlAccentColor : nil
+        icon.setAccessibilityElement(false)
         b.addSubview(icon)
 
         let detail = NSTextField(labelWithString: action)
-        detail.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
+        detail.font = .systemFont(ofSize: 12, weight: .medium)
         detail.textColor = .secondaryLabelColor
+        detail.lineBreakMode = .byTruncatingTail
+        detail.maximumNumberOfLines = 1
+        detail.alignment = .right
         detail.sizeToFit()
-        detail.setFrameOrigin(NSPoint(x: b.bounds.width - detail.frame.width - 14,
-                                      y: floor((b.bounds.height - detail.frame.height) / 2)))
+        let detailWidth = min(detail.frame.width, 300)
+        detail.frame = NSRect(x: b.bounds.width - detailWidth - 14, y: 14,
+                              width: detailWidth, height: 18)
+        detail.setAccessibilityElement(false)
         b.addSubview(detail)
         let title = NSTextField(labelWithString: name)
         title.font = .systemFont(ofSize: 15, weight: .medium)
         title.lineBreakMode = .byTruncatingTail
         title.maximumNumberOfLines = 1
-        title.frame = NSRect(x: 48, y: 10, width: detail.frame.minX - 60, height: 20)
+        title.frame = NSRect(x: 56, y: 13, width: detail.frame.minX - 68, height: 20)
+        title.setAccessibilityElement(false)
         b.addSubview(title)
+    }
+
+    func tileLabel(_ text: String, frame: CGRect, font: NSFont,
+                   color: NSColor = .secondaryLabelColor,
+                   alignment: NSTextAlignment = .center) -> NSTextField {
+        let label = NSTextField(labelWithString: text)
+        label.frame = frame
+        label.font = font
+        label.textColor = color
+        label.alignment = alignment
+        label.maximumNumberOfLines = 1
+        label.lineBreakMode = .byTruncatingTail
+        label.setAccessibilityElement(false)
+        return label
+    }
+
+    func desktopTile(_ position: Int) {
+        let number = position + 1
+        let current = snapshot?.current == number
+        let content = DesktopTileContent(windows: snapshot?.windows?.filter { $0.space == number } ?? [])
+        let b = button("", position, DesktopTileLayout.tile(position))
+        let heading = number == 10 ? "10 (0)" : "\(number)"
+        b.addSubview(tileLabel(heading, frame: DesktopTileLayout.numberFrame,
+                               font: .monospacedDigitSystemFont(ofSize: 19, weight: .semibold),
+                               color: .labelColor, alignment: .left))
+        if current {
+            b.addSubview(tileLabel("✓ Current", frame: DesktopTileLayout.currentFrame,
+                                   font: .systemFont(ofSize: 11, weight: .semibold),
+                                   color: .controlAccentColor, alignment: .right))
+        }
+
+        let status: String
+        if snapshot == nil { status = "Loading…" }
+        else if snapshot?.windows == nil { status = "Unavailable" }
+        else { status = content.summary }
+        if content.visible.isEmpty {
+            b.addSubview(tileLabel(status, frame: DesktopTileLayout.emptyFrame,
+                                   font: .systemFont(ofSize: 14, weight: .medium)))
+        } else {
+            let frames = DesktopTileLayout.icons(content.visible.count)
+            for (group, frame) in zip(content.visible, frames) {
+                let image = group.windows.lazy.compactMap { self.snapshot?.icons[$0.pid] }.first
+                    ?? NSImage(systemSymbolName: "app", accessibilityDescription: nil)
+                let icon = NSImageView(frame: frame)
+                icon.image = image
+                icon.imageScaling = .scaleProportionallyUpOrDown
+                icon.contentTintColor = image?.isTemplate == true ? .secondaryLabelColor : nil
+                icon.setAccessibilityElement(false)
+                b.addSubview(icon)
+                if group.windows.count > 1 {
+                    b.addSubview(tileLabel("×\(group.windows.count)", frame: DesktopTileLayout.count(under: frame),
+                                           font: .monospacedDigitSystemFont(ofSize: 12, weight: .medium)))
+                }
+            }
+            b.addSubview(tileLabel(status, frame: DesktopTileLayout.summaryFrame,
+                                   font: .systemFont(ofSize: 11, weight: .medium)))
+        }
+
+        let context = ["Desktop \(number)", current ? "current" : nil,
+                       position == index ? "selected" : nil, status,
+                       content.details.isEmpty ? nil : content.details].compactMap { $0 }
+        b.setAccessibilityLabel(context.joined(separator: ", "))
+        b.toolTip = context.joined(separator: " · ")
     }
 
     func render() {
@@ -361,37 +435,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         if !message.isEmpty { hint.stringValue = message }
         if asking { display("Press Return to ask Apple’s on-device model. Esc cancels."); return }
         if grid {
-            for i in 0..<10 {
-                let frame = NSRect(x: (i % 5) * 150 + 3, y: (1 - i / 5) * 126 + 3,
-                                   width: 144, height: 120)
-                let number = i == 9 ? "10  (0)" : "\(i + 1)"
-                let current = snapshot?.current == i + 1 ? "  ✓ Now" : ""
-                let windows = (snapshot?.windows ?? []).filter { $0.space == i + 1 }
-                let groups = Dictionary(grouping: windows, by: { $0.app })
-                let extra = groups.count > 3 ? " +\(groups.count - 3)" : ""
-                let b = button("", i, frame)
-                let caption = number + current + extra
-                b.setAccessibilityLabel("Desktop " + caption)
-                let heading = NSTextField(labelWithString: caption)
-                heading.font = .boldSystemFont(ofSize: 16)
-                heading.alignment = .center
-                heading.frame = NSRect(x: 4, y: 82, width: 136, height: 23)
-                b.addSubview(heading)
-                b.toolTip = windows.map { $0.app }.joined(separator: ", ")
-                for (slot, name) in groups.keys.sorted().prefix(3).enumerated() {
-                    guard let group = groups[name], let first = group.first else { continue }
-                    let x = 54 + (slot * 2 - min(3, groups.count) + 1) * 22
-                    let icon = NSImageView(frame: NSRect(x: x, y: 35, width: 36, height: 36))
-                    icon.image = snapshot?.icons[first.pid]
-                    b.addSubview(icon)
-                    if group.count > 1 {
-                        let count = NSTextField(labelWithString: "×\(group.count)")
-                        count.alignment = .center
-                        count.frame = NSRect(x: x, y: 12, width: 38, height: 18)
-                        b.addSubview(count)
-                    }
-                }
-            }
+            for i in 0..<10 { desktopTile(i) }
         } else {
             if results.isEmpty { display(searching ? "Searching…" : "No matches") }
             let start = index / 6 * 6

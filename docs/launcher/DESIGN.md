@@ -2,7 +2,14 @@
 
 The home screen answers “where are my windows?” before asking for a query.
 Ten stable positions preserve spatial memory. A check mark identifies the
-current desktop independently of the selection ring. Search gets the first
+current desktop independently of the selection ring. The number occupies
+the upper-left corner, while a separate upper-right Current label leaves the
+middle for the apps. One or two apps use 56-point icons; three use 46-point
+icons, with fixed gaps, a per-app duplicate count, and a short overflow/window
+summary. Empty, loading, and unavailable desktops are distinct. Full app names
+and counts remain available to assistive technology and in the tile tooltip.
+Pure Swift layout tests cover the two-row grid and all icon-count cases.
+Search gets the first
 keystroke. Esc on an empty field deliberately changes how letters behave.
 
 Launch Services reopens one accessory app. skhd stays the only global key

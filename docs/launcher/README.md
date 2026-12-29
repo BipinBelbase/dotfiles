@@ -26,8 +26,12 @@ before assigning Cmd+D. You can also double-click the app in Finder.
 | Resume typing | i or / in navigation. Esc in navigation closes. |
 | Ask | Type `? your question` and press Return. Select text to copy. Esc cancels. |
 
-A check mark shows your current desktop. The outline shows your selection.
-Counts group windows of the same app. Type its name to pick an individual
+Desktop numbers appear in the upper-left. A separate Current label and check
+mark show your actual desktop; the outline shows your selection. Larger app
+icons occupy the center of each tile. Empty desktops are labeled, and crowded
+desktops show up to three app groups plus a small overflow/window summary.
+A count below an icon groups windows of the same app. Hover over a tile for
+its complete app list. Type its name to pick an individual
 window. Results page six at a time. **Focus** shows the window’s app icon,
 title and desktop. **Open** uses the installed app’s icon and reuses an
 existing window when possible. **Go** shows a numbered desktop symbol.

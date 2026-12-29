@@ -70,6 +70,58 @@ struct Checks {
         precondition(search("gh", windows: [], programs: [app, app]).count == 1)
         precondition(search("長", windows: many, programs: []).count == 40)
         precondition(search("0", windows: [], programs: []).count == 1)
+        // Home layout: every tile, header and result stays within the panel,
+        // and larger icons cannot overlap one another or the tile labels.
+        func disjoint(_ rects: [CGRect]) -> Bool {
+            for i in rects.indices {
+                for j in rects.indices where j > i {
+                    if rects[i].intersects(rects[j]) { return false }
+                }
+            }
+            return true
+        }
+        let panel = CGRect(origin: .zero, size: DesktopTileLayout.panelSize)
+        let regions = [DesktopTileLayout.searchIconFrame, DesktopTileLayout.searchFrame,
+                       DesktopTileLayout.modeFrame, DesktopTileLayout.bodyFrame, DesktopTileLayout.hintFrame]
+        precondition(regions.allSatisfy { panel.contains($0) } && disjoint(regions))
+        let body = CGRect(origin: .zero, size: DesktopTileLayout.bodyFrame.size)
+        let tiles = (0..<10).map(DesktopTileLayout.tile)
+        precondition(tiles.allSatisfy { body.contains($0) } && disjoint(tiles))
+        precondition(tiles[0].minY > tiles[5].minY && tiles[4].maxX == body.maxX)
+        precondition(tiles[5].minY == 0 && tiles[0].minX == 0)
+        let rows = (0..<6).map(DesktopTileLayout.result)
+        precondition(rows.allSatisfy { body.contains($0) } && disjoint(rows))
+        let tile = CGRect(origin: .zero, size: DesktopTileLayout.tileSize)
+        for count in [0, 1, 2, 3, 40] {
+            let icons = DesktopTileLayout.icons(count)
+            precondition(icons.count == min(count, 3))
+            precondition(icons.allSatisfy { $0.width >= 46 && $0.width == $0.height })
+            let footer = icons.isEmpty ? [DesktopTileLayout.emptyFrame]
+                : [DesktopTileLayout.summaryFrame] + icons + icons.map { DesktopTileLayout.count(under: $0) }
+            let regions = [DesktopTileLayout.numberFrame, DesktopTileLayout.currentFrame] + footer
+            precondition(regions.allSatisfy { tile.contains($0) } && disjoint(regions))
+            if let first = icons.first, let last = icons.last {
+                precondition(first.minX == tile.width - last.maxX)
+            }
+        }
+        let empty = DesktopTileContent(windows: [])
+        precondition(empty.visible.isEmpty && empty.summary == "Empty" && empty.details.isEmpty)
+        let one = DesktopTileContent(windows: [window(1)])
+        precondition(one.visible.count == 1 && one.summary == "1 app · 1 window")
+        let repeated = DesktopTileContent(windows: many)
+        precondition(repeated.visible.count == 1 && repeated.visible[0].windows.count == 40)
+        precondition(repeated.summary == "1 app · 40 windows")
+        let distinct = (1...40).map { n in
+            Window(id: n, pid: n, space: 7, app: "App \(n % 5)", title: "Window \(n)",
+                   hidden: false, minimized: false)
+        }
+        let crowded = DesktopTileContent(windows: distinct)
+        precondition(crowded.groups.count == 5 && crowded.visible.count == 3 && crowded.overflow == 2)
+        precondition(crowded.summary == "+2 more · 40 windows" && crowded.details.contains("App 4 (8)"))
+        let longName = String(repeating: "長", count: 500)
+        let longGroup = DesktopTileContent(windows: [Window(id: 1, pid: 11, space: 1, app: longName,
+                                                             title: longName, hidden: false, minimized: false)])
+        precondition(longGroup.details == longName + " (1)")
         let json = #"{"id":1,"pid":11,"space":7,"app":"Ghostty","title":"Test","is-hidden":true,"is-minimized":true}"#
         let decoded = try JSONDecoder().decode(Window.self, from: Data(json.utf8))
         precondition(decoded.hidden && decoded.minimized && decoded.space == 7)

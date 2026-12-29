@@ -11,6 +11,83 @@ struct Window: Decodable {
     }
 }
 
+// Layout stays independent of AppKit so its bounds can be tested on Linux.
+enum DesktopTileLayout {
+    static let tileSize = CGSize(width: 168, height: 146)
+    static let gap: CGFloat = 12
+    static let bodyFrame = CGRect(x: 24, y: 56, width: 5 * tileSize.width + 4 * gap,
+                                  height: 2 * tileSize.height + gap)
+    static let panelSize = CGSize(width: bodyFrame.width + 48, height: 454)
+    static let searchFrame = CGRect(x: 56, y: 405, width: panelSize.width - 206, height: 30)
+    static let searchIconFrame = CGRect(x: 24, y: 408, width: 23, height: 23)
+    static let modeFrame = CGRect(x: panelSize.width - 136, y: 408, width: 112, height: 22)
+    static let hintFrame = CGRect(x: 24, y: 10, width: bodyFrame.width, height: 22)
+    static let numberFrame = CGRect(x: 12, y: 114, width: 72, height: 24)
+    static let currentFrame = CGRect(x: 88, y: 115, width: 68, height: 20)
+    static let summaryFrame = CGRect(x: 10, y: 8, width: 148, height: 19)
+    static let emptyFrame = CGRect(x: 10, y: 51, width: 148, height: 28)
+
+    static func tile(_ index: Int) -> CGRect {
+        CGRect(x: CGFloat(index % 5) * (tileSize.width + gap),
+               y: CGFloat(1 - index / 5) * (tileSize.height + gap),
+               width: tileSize.width, height: tileSize.height)
+    }
+
+    static func icons(_ count: Int) -> [CGRect] {
+        let n = min(max(count, 0), 3)
+        guard n > 0 else { return [] }
+        let size: CGFloat = n == 3 ? 46 : 56
+        let spacing: CGFloat = n == 3 ? 6 : 12
+        let total = CGFloat(n) * size + CGFloat(n - 1) * spacing
+        let left = (tileSize.width - total) / 2
+        return (0..<n).map { slot in
+            CGRect(x: left + CGFloat(slot) * (size + spacing),
+                   y: 53 + (56 - size) / 2, width: size, height: size)
+        }
+    }
+
+    static func count(under icon: CGRect) -> CGRect {
+        CGRect(x: icon.minX, y: 32, width: icon.width, height: 18)
+    }
+
+    static func result(_ row: Int) -> CGRect {
+        CGRect(x: 0, y: bodyFrame.height - CGFloat(row + 1) * 50 + 4,
+               width: bodyFrame.width, height: 46)
+    }
+}
+
+struct DesktopAppGroup {
+    let name: String
+    let windows: [Window]
+}
+
+struct DesktopTileContent {
+    let groups: [DesktopAppGroup]
+    let windowCount: Int
+
+    init(windows: [Window]) {
+        windowCount = windows.count
+        let byName = Dictionary(grouping: windows, by: { $0.app })
+        groups = byName.keys.sorted().compactMap { name in
+            byName[name].map { DesktopAppGroup(name: name, windows: $0) }
+        }
+    }
+
+    var visible: [DesktopAppGroup] { Array(groups.prefix(3)) }
+    var overflow: Int { max(0, groups.count - visible.count) }
+    var summary: String {
+        let apps = "\(groups.count) app" + (groups.count == 1 ? "" : "s")
+        let windows = "\(windowCount) window" + (windowCount == 1 ? "" : "s")
+        if windowCount == 0 { return "Empty" }
+        return overflow > 0 ? "+\(overflow) more · " + windows : apps + " · " + windows
+    }
+
+    // Names and counts remain available even when only three icons fit.
+    var details: String {
+        groups.map { "\($0.name) (\($0.windows.count))" }.joined(separator: ", ")
+    }
+}
+
 struct Program {
     let name, identifier: String
     let url: URL
