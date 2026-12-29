@@ -36,7 +36,7 @@ On a test Mac, `~/.config/nvim` should point to `~/dotfiles/stow/nvim/.config/nv
 | Cursor margin | 8 lines above/below where possible |
 | Mapping timeout | 100 ms for ambiguous key sequences; a very short pause allowance |
 | Update time | 200 ms in inspected startup state, inherited |
-| Swap / undo | Swap files off; persistent undo on |
+| Swap / undo | Swap files enabled by default for crash recovery. Use `vim -n file` to opt out. Persistent undo is on. |
 | Cursor line | Off |
 | Line numbers | Absolute current line and relative surrounding lines; custom shaded number column |
 | Number / fold / sign columns | Number width 1, fold column 0, sign column always present |

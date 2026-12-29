@@ -7,10 +7,11 @@ Ctrl+Space then Tab for the last project. That second route skips the picker
 and directory scan entirely. Use `vim` to start Neovim, `ZZ` to finish a file
 and Prefix D when you plan to return.
 
-**NOT TESTED ON MAC** applies to macOS, Ghostty, clipboard delivery, the live
-Homebrew and LazyVim setup, and keyboard routing. No new runtime dependency.
-No changes to Ghostty settings, desktop controls, launcher, installers or CI.
-This PR targets `feat/terminal-workflow`. Nothing was merged into main.
+Sections 2–5 record the earlier terminal work. See the [current field guide](REFERENCE.md)
+and [Mac verification](SHORTCUT_MENU_REPORT.md#mac-verification) for `feat/shortcut-menu`.
+The current branch uses `vim` or `nvim`, P d for sessions, P D to detach,
+P x to confirm closing a session, and P / or P ? for shortcuts. Compared
+with main, Ghostty now requests exit after the last window closes.
 
 ## 2. A day before and after
 
@@ -18,7 +19,7 @@ The baseline is `69e9819` on `feat/terminal-workflow`. **P** means Ctrl+Space.
 Each chord counts once, including Shift. Counts assume a named writable file,
 Normal mode, two projects for the blocks, no extra prompts and a unique match.
 Examples count the actual letters shown. Command runtime and app launch time
-are separate. The [field guide](https://github.com/BipinBelbase/dotfiles/blob/feat/terminal-daily/docs/config-reference/tmux/REFERENCE.md) covers the exceptions.
+are separate. The [field guide](REFERENCE.md) covers the exceptions.
 
 | Step | Old keys | New keys | Count |
 |---|---|---|---|
@@ -190,7 +191,7 @@ git fetch origin
 review=$(mktemp -d /tmp/terminal-review.XXXXXX)
 git worktree add --detach "$review" origin/feat/shortcut-menu
 cd "$review"
-git diff --check origin/feat/terminal-workflow...HEAD
+git diff --check origin/main...HEAD
 tmux -V
 fzf --version
 nvim --version | head -1
@@ -237,7 +238,7 @@ git worktree add --detach "$adjust" origin/feat/shortcut-menu
 cd "$adjust"
 git revert --no-commit ae4f62c e0025fa
 git diff --cached --stat
-git commit -m "Restore default tmux window directory"
+git commit -m "Restore default tmux window directory [skip ci]"
 tests/run.sh --print-output-on-failure
 git push origin HEAD:refs/heads/feat/shortcut-menu
 ```

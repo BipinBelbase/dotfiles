@@ -1,6 +1,7 @@
 # Terminal field guide
 
-**NOT TESTED ON MAC.** These are the repository bindings. Check Ghostty, macOS input sources and your plugins on the real keyboard.
+[Mac terminal checks](SHORTCUT_MENU_REPORT.md#mac-verification) used private tmux servers.
+Check Ghostty and macOS input sources on the physical keyboard.
 
 ## the 7 keys to learn first
 
@@ -133,9 +134,9 @@ search (including j and k); Esc returns, Enter closes without running anything.
 category lists actual prefix bindings. The catalog lives in
 `stow/shortcuts.index` and each package’s `shortcuts.txt`;
 `tests/shortcuts.bats` checks index coverage and literal bindings against these files.
-The menu includes macOS desktop controls, the two zsh profiles, Ghostty,
-Neovim custom and common inherited keys, IdeaVim, the repository VS Code
-snapshot and the Fedora Bash profile. For the entire Neovim inventory and
+Both platforms show tmux, zsh, Neovim and Ghostty with the appropriate
+platform profiles. macOS adds desktop controls, IdeaVim and the repository
+VS Code snapshot. Linux adds Fedora Bash. For the entire Neovim inventory and
 context-specific bindings, see [its full reference](../../../stow/nvim/.config/nvim/REFERENCE.md)
 or use Space s k in Neovim. The menu never executes a selected command.
 Window and pane numbering starts at 1. Closing a window can renumber the rest.

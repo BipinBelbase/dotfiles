@@ -87,6 +87,26 @@ press_keys_with_fzf() {
   done
 }
 
+@test "zsh: Ctrl+R loads fzf when zsh-vi-mode dispatches the startup hook" {
+  command -v zsh >/dev/null || skip "zsh not installed"
+  stub fzf
+  export PATH="$STUB_BIN:$PATH"
+  mkdir -p "$HOME/opt/fzf/shell"
+  echo "zle -N fzf-history-widget; bindkey '^R' fzf-history-widget" >"$HOME/opt/fzf/shell/key-bindings.zsh"
+  run env HOMEBREW_PREFIX="$HOME" zsh -fic '
+    # The plugin defers the hook and shadows the special commands table.
+    zvm_init() { :; }
+    zvm_exec_commands() { local commands=(); zvm_after_init; }
+    source stow/zsh/.zshrc
+    zvm_exec_commands
+    bindkey -M viins "^R"
+    bindkey -M viins "^F"
+  '
+  assert_status 0
+  assert_output_contains '"^R" fzf-history-widget'
+  assert_output_contains '"^F" tmux_sessionizer_widget'
+}
+
 @test "zsh: both profiles move with Shift+J and Shift+K in every fuzzy list" {
   command -v zsh >/dev/null || skip "zsh not installed"
   for rc in stow/zsh/.zshrc stow/linux-zsh/.zshrc; do

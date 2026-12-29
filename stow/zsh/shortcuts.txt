@@ -23,7 +23,9 @@ trs OLD NEW | Rename session | trs
 tls | List sessions | tls
 Ctrl+F | Open project picker | ^F
 Ctrl+Y | Accept autosuggestion when installed | ^Y
-Ctrl+R | Search command history; Enter recalls, Enter runs |
+Ctrl+R | Search history with fzf when available. Enter recalls, another Enter runs |
+Ctrl+T | Insert selected file paths when fzf shell bindings load |
+Alt+C | Change directory with fzf when its shell bindings load |
 ff personal api | Search projects with a query |
 ff --keys rename | Search all shortcuts |
 j personal api | Change folder using zoxide or fuzzy search |

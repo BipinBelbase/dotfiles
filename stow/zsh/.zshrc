@@ -324,7 +324,8 @@ zle -N tmux_sessionizer_widget
 zvm_after_init() {
   # Ctrl+R searches old commands, Ctrl+T files and Alt+C folders. Tab stays as it was.
   local fzf_keys="$HOMEBREW_PREFIX/opt/fzf/shell/key-bindings.zsh"
-  if (( $+commands[fzf] )) && [[ -r $fzf_keys ]]; then
+  # zsh-vi-mode declares a local "commands" array while running this hook.
+  if [[ -r $fzf_keys ]] && command -v fzf >/dev/null 2>&1; then
     source "$fzf_keys"
   fi
   bindkey '^F' tmux_sessionizer_widget
