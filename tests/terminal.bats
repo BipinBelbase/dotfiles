@@ -5,7 +5,7 @@ setup() {
   setup_sandbox
   cd "$REPO_ROOT" || return 1
   export PATH="$STUB_BIN:$PATH"
-  unset TMUX NO_TMUX
+  unset TMUX NO_TMUX GHOSTTY_RESOURCES_DIR SSH_CONNECTION
   mkdir -p "$HOME/.local/bin" "$HOME/Projects/Personal/My API"
   stub tmux
 }
@@ -97,7 +97,7 @@ for source in ("stow/zsh/.zprofile", "stow/linux-zsh/.zshrc"):
     ]:
         log = pathlib.Path(os.environ["CALLS"])
         log.write_text("")
-        env = dict(os.environ, ZDOTDIR=str(home), USER="demo", **extra)
+        env = dict(os.environ, ZDOTDIR=str(home), USER="demo", TERM_PROGRAM="Apple_Terminal", **extra)
         master, slave = pty.openpty()
         try:
             subprocess.run(["zsh", "-di"], stdin=slave, stdout=slave,

@@ -263,7 +263,18 @@ function tks() {
   fi
   tmux kill-session -t "=$1"
 }
-alias tksa='tmux kill-server'
+unalias tksa 2>/dev/null
+function tksa() {
+  local answer
+  if (( $# != 0 )) || [[ ! -t 0 || ! -t 1 ]]; then
+    print -u2 'Run tksa without arguments in an interactive terminal.'
+    return 2
+  fi
+  print -u2 'This ends ALL sessions and their running programs. Save your work first.'
+  read -r "answer?End all tmux sessions? [y/N] " || return 1
+  [[ $answer == [yY] ]] || return 1
+  tmux kill-server
+}
 alias trs='tmux rename-session -t'
 alias tls='tmux ls'
 #############################
