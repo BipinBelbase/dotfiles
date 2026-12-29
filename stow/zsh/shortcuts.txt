@@ -18,7 +18,7 @@ reload | Reload zsh config | reload
 back | Previous directory | back
 q | Exit current shell | q
 tma / tas NAME | Attach a tmux session | tma,tas
-tksa | Immediately kills entire tmux server; avoid | tksa
+tksa | Confirm ending all tmux sessions and jobs | tksa
 trs OLD NEW | Rename session | trs
 tls | List sessions | tls
 Ctrl+F | Open project picker | ^F
@@ -31,13 +31,13 @@ ff --keys rename | Search all shortcuts |
 j personal api | Change folder using zoxide or fuzzy search |
 fzd | Choose folder and change directory |
 tm NAME | Open/create session |
-tks NAME | Immediately close exact session; use with care |
+tks NAME | Immediately close exact session; use with care | tks
 yabaireload | Menu for window manager status, restart, upgrade repair and permissions |
-mkd DIR | Make directory and enter it |
-cd PATH | Change directory; on a file, open in editor and return failure |
+mkd DIR | Make directory and enter it | mkd
+cd PATH | Change directory; on a file, open in editor and return failure | cd
 size PATH | Display file or directory size |
 catr START END FILE | Print a range of lines |
 jo | Fuzzy-find a file under home and open it in Vim |
-brew install/uninstall | Homebrew wrapper updates desired package list |
+brew install/uninstall | Homebrew wrapper updates desired package list | brew
 appledock SECONDS | Change Dock delay and restart Dock; changes settings |
 NO_TMUX=1 zsh -l | Start a shell without auto-attaching to tmux |

@@ -91,7 +91,7 @@ a latency target.
 | Bind a global one-chord session toggle | 1 | H | H | L | Risks taking a key from zsh or Neovim. |
 | Auto-save on focus loss or force-quit | 1–3 | H | H | M | Can write unfinished edits or discard them. |
 | Disable Ghostty close confirmation | at most 1 | M | H | L | Removes a useful warning. |
-| Add an alias for kill-server on Linux | variable | L | H | L | The Mac legacy `tksa` already shows why an unconfirmed shortcut is risky. |
+| Add an alias for kill-server on Linux | variable | L | H | L | The former unconfirmed Mac `tksa` showed why this shortcut is risky; it now asks before killing the server. |
 
 Open questions for the Mac check are whether Ctrl+Space reaches tmux, whether
 Ghostty distinguishes Ctrl+[ from Esc, and whether following the editor's

@@ -6,10 +6,17 @@ fi
 
 VIM="nvim"
 
-# Auto-attach only at a real prompt. Leave a usable shell on startup failure.
+# Auto-attach only at a real prompt. Ghostty owns the tmux client lifetime.
 if [[ -t 0 && -t 1 && -o interactive &&
       $ZSH_EVAL_CONTEXT != toplevel:* && -z ${ZSH_EXECUTION_STRING:-} &&
       -z ${TMUX:-} && -z ${NO_TMUX:-} ]] && command -v tmux >/dev/null 2>&1; then
+  # No waiting outer shell in Ghostty: a detach or server exit closes
+  # the terminal even when tmux exits with a nonzero status.
+  if [[ -z ${SSH_CONNECTION:-} &&
+        ( ${TERM_PROGRAM:-} == ghostty || -n ${GHOSTTY_RESOURCES_DIR:-} ) ]]; then
+    exec tmux new-session -A -s "$USER"
+  fi
+  # Other terminals retain the recovery shell if startup fails.
   if tmux new-session -A -s "$USER"; then
     exit 0
   fi
