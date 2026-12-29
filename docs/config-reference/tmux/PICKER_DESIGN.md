@@ -47,9 +47,9 @@ wrong file or silently creating a replacement.
 
 The user already knows Neovim, tmux and fzf. Keep the key guide discoverable
 without replacing the native prefix key or adding a long-lived helper process.
-See [the prefix hint](PREFIX_HINTS.md) for the chosen implementation and why
-an automatic timeout was rejected. A real GUI/key timing trial is required
-before merging.
+Use [the guide on demand](PREFIX_HINTS.md); the original status bar stays
+unchanged and no timer or automatic hint is needed. A real GUI/key timing
+trial is required before merging.
 
 ## What we learned from upstream projects
 
@@ -62,7 +62,7 @@ before merging.
 | [tmux-sessionizer](https://github.com/ThePrimeagen/tmux-sessionizer) | Fast project switching and bounded roots | Keep the established session naming and avoid global file scanning by default. |
 | [Harpoon](https://github.com/ThePrimeagen/harpoon/blob/master/README.md) | A small manually maintained list of frequently revisited items | Persistent project bookmarks, isolated from ordinary ranking. |
 | [Snacks picker defaults](https://github.com/folke/snacks.nvim/blob/main/lua/snacks/picker/config/defaults.lua) | Filename bonus, optional frecency, independent candidate sources | Rank names sensibly; reject unmeasured, expensive scoring additions. |
-| [tmux formats](https://github.com/tmux/tmux/wiki/Formats) | Built-in client and status state | Favor native hints rather than a prefix-intercepting background process. |
+| [tmux formats](https://github.com/tmux/tmux/wiki/Formats) | Built-in client and status state | Keep the normal status format; no prefix-intercepting process. |
 
 ## Acceptance and boundaries
 
@@ -133,8 +133,8 @@ the real Mac UI or approves a merge.
 4. Highlight that project and press Ctrl+T. Select `hello world.py`.
    Confirm a new Neovim window opens in the intended project and an existing
    modified buffer is undisturbed. Esc should back out without opening a
-   file. Try Prefix Tab, Prefix d, and Prefix /; check the
-   [prefix hint](PREFIX_HINTS.md) on the private server. Check normal
+   file. Try Prefix Tab, Prefix d, and both Prefix / and Prefix ?; confirm
+   the [original status bar and on-demand guide](PREFIX_HINTS.md) on the private server. Check normal
    typing, Shift+J/K, arrows and rapid query-plus-Enter as before.
 5. Run `tools/launcher/install.sh --check` on the Mac, then follow the
    [TenDesks trial](../../launcher/MAC_CHECK.md). Leave Raycast installed.

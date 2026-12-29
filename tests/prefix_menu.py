@@ -1,18 +1,14 @@
-"""Check prefix hints with a real tmux client, away from the user's sessions."""
+"""Check normal status and prefix behavior in an isolated real tmux client."""
 
 import fcntl
 import os
 from pathlib import Path
 import pty
-import select
 import struct
 import subprocess
 import tempfile
 import termios
 import time
-
-HINT = b"PREFIX / keys  f find  d sessions"
-
 
 def check(config, folder):
     home = Path(folder) / "home"
@@ -63,17 +59,14 @@ def check(config, folder):
         normal = status()
         assert "PREFIX" not in normal and "|" in normal, normal
         # Press Ctrl+Space by sending its terminal encoding (NUL). No second
-        # key yet: both the client state and actual terminal render must change.
+        # key yet: the native prefix state changes, but the status stays normal.
         os.write(master, b"\x00")
         wait(lambda: prefix() == "1")
-        assert HINT.decode() in status(), status()
-        data = b""
-        deadline = time.monotonic() + 5
-        while HINT not in data and time.monotonic() < deadline:
-            if select.select([master], [], [], 0.1)[0]:
-                data += os.read(master, 8192)
-        assert HINT in data, f"{config}: hint missing from terminal: {data[-300:]!r}"
-        # Esc dismisses without switching sessions. The original clock comes back.
+        assert "PREFIX" not in status() and "|" in status(), status()
+        for key in ("/", "?"):
+            binding = tmux("list-keys", "-T", "prefix", key)
+            assert "--keys" in binding, binding
+        # Esc cancels without switching sessions or changing the normal status format.
         os.write(master, b"\x1b")
         wait(lambda: prefix() == "0")
         assert "PREFIX" not in status() and "|" in status()

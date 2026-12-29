@@ -105,7 +105,7 @@ are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
 
 ### Pins and files (optional modes)
 
-See [design decisions and sources](PICKER_DESIGN.md) and [prefix hints](PREFIX_HINTS.md).
+See [design decisions and sources](PICKER_DESIGN.md) and [on-demand key guide](PREFIX_HINTS.md).
 
 - In projects, highlight a folder or session and press **Ctrl+G** to pin it.
   Press the same key again to unpin it. The header confirms the change.
