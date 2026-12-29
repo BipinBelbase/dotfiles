@@ -53,33 +53,86 @@ press_keys_with_fzf() {
 @test "switcher: the search lists used folders first, then shallow ones, each once" {
   stub fzf 'cat >"$CALLS.list"; exit 130'
   export PATH="$STUB_BIN:$PATH"
-  mkdir -p "$HOME/a/b/c/d/deep" "$HOME/z/used" "$HOME/a/node_modules/x" "$HOME/Library/x" "$HOME/Music"
-  stub zoxide "echo $HOME/z/used; echo /elsewhere; echo $HOME/Library/x; echo $HOME/Music; echo $HOME/a/node_modules/x"
+  mkdir -p "$HOME/a/b/c/d/deep" "$HOME/z/used" "$HOME/a/node_modules/x" "$HOME/Library/x" "$HOME/Music" "$SANDBOX/external"
+  stub zoxide "echo $HOME/z/used; echo $HOME/z/used/; echo $SANDBOX/external; echo $SANDBOX/missing; echo $HOME/Library/x; echo $HOME/Music; echo $HOME/a/node_modules/x"
 
   # bash takes OSTYPE from the environment, so this checks the Mac's list too.
   OSTYPE=darwin25 "$PICKER" --print
-  [ "$(head -3 "$CALLS.list" | tr '\n' ' ')" = "$TILDE/z/used /elsewhere $TILDE " ]
+  [ "$(head -3 "$CALLS.list" | tr '\n' ' ')" = "$TILDE/z/used $SANDBOX/external $TILDE " ]
   [ "$(tail -2 "$CALLS.list" | tr '\n' ' ')" = "$TILDE/a/b/c/d $TILDE/a/b/c/d/deep " ]
   [ -z "$(sort "$CALLS.list" | uniq -d)" ]
-  run grep -E 'node_modules|Library|Music' "$CALLS.list"
+  run grep -E 'node_modules|Library|Music|/missing$' "$CALLS.list"
   assert_status 1
 
   OSTYPE=linux-gnu "$PICKER" --print
   grep -Fx "$TILDE/Music" "$CALLS.list"
 }
 
-@test "switcher: pro prefers a project path over words inside longer folder names" {
+@test "switcher: a large tree returns every allowed deep project once with spaces preserved" {
+  stub fzf 'cat >"$CALLS.list"; exit 130'
+  stub zoxide 'exit 0'
+  export PATH="$STUB_BIN:$PATH"
+  for i in $(seq 1 70); do
+    mkdir -p "$HOME/a/b/project $i/deep/actual"
+  done
+  mkdir -p "$HOME/a/b/project 1/node_modules/x" "$HOME/a/b/project 2/Library/x"
+  mkdir -p "$HOME/a/b/project 3/.cache/x" "$HOME/a/b/.git/no"
+  OSTYPE=darwin25 "$PICKER" --print
+  [ "$(grep -Ec '/deep/actual$' "$CALLS.list")" = 70 ]
+  [ -z "$(sort "$CALLS.list" | uniq -d)" ]
+  run grep -E 'node_modules|Library|/\.cache|/\.git' "$CALLS.list"
+  assert_status 1
+}
+
+@test "switcher: path prefixes outrank words inside longer folder names" {
   command -v fzf >/dev/null || skip "fzf not installed"
-  export REAL_FZF="$(command -v fzf)"
-  stub fzf '"$REAL_FZF" "$@" | head -n 1'
+  REAL_FZF="$(command -v fzf)"
+  export REAL_FZF
+  help_text="$("$REAL_FZF" --help)"
+  [[ $help_text == *--scheme* ]] || skip "fzf lacks path scoring"
+  stub fzf 'if [ "$1" = --help ]; then exec "$REAL_FZF" "$@"; fi; "$REAL_FZF" "$@" | head -n 1'
   mkdir -p "$HOME/Notes/File Provider" "$HOME/programming" "$HOME/projects"
   stub zoxide 'echo "$HOME/Notes/File Provider"; echo "$HOME/programming"; echo "$HOME/projects"'
   export PATH="$STUB_BIN:$PATH"
-  for query in pro programming; do
-    run env OSTYPE=darwin25 FZF_DEFAULT_OPTS="--filter=$query" "$PICKER" --print
+  for ostype in darwin25 linux-gnu; do
+    run env OSTYPE="$ostype" FZF_DEFAULT_OPTS="--filter=pro" "$PICKER" --print
+    assert_status 0
+    [ "$output" = "$HOME/programming" ]
+    run env OSTYPE="$ostype" FZF_DEFAULT_OPTS="--filter=programming" "$PICKER" --print
     assert_status 0
     [ "$output" = "$HOME/programming" ]
   done
+}
+
+@test "switcher: basename ties beat an incidental ancestor and preserve history" {
+  command -v fzf >/dev/null || skip "fzf not installed"
+  REAL_FZF="$(command -v fzf)"
+  export REAL_FZF
+  help_text="$("$REAL_FZF" --help)"
+  [[ $help_text == *'|pathname|'* ]] || skip "fzf lacks pathname tie-break"
+  stub fzf 'if [ "$1" = --help ]; then exec "$REAL_FZF" "$@"; fi; "$REAL_FZF" "$@" | head -n 1'
+  mkdir -p "$HOME/file/apiold" "$HOME/Notes/api/src" "$HOME/deep/a/api" "$HOME/alpha/api"
+  stub zoxide 'echo "$HOME/Notes/api/src"; echo "$HOME/deep/a/api"; echo "$HOME/alpha/api"; echo "$HOME/file/apiold"'
+  export PATH="$STUB_BIN:$PATH"
+  run env OSTYPE=darwin25 FZF_DEFAULT_OPTS="--filter=api" "$PICKER" --print
+  assert_status 0
+  [ "$output" = "$HOME/deep/a/api" ]
+  # Fzf's native suffix operator makes an exact terminal folder name explicit.
+  run env OSTYPE=darwin25 FZF_DEFAULT_OPTS="--filter=api$" "$PICKER" --print
+  assert_status 0
+  [ "$output" = "$HOME/deep/a/api" ]
+}
+
+@test "switcher: older fzf builds fall back without unknown ranking options" {
+  stub zoxide 'exit 0'
+  stub fzf 'if [ "$1" = --help ]; then echo "${HELP:-Usage}"; else cat >/dev/null; exit 130; fi'
+  export PATH="$STUB_BIN:$PATH"
+  HELP='Usage --scheme=SCHEME' OSTYPE=linux-gnu "$PICKER" --print
+  grep -F 'fzf --scheme=path --layout=reverse --no-multi --tiebreak=index' "$CALLS"
+  : >"$CALLS"
+  HELP='Usage' OSTYPE=linux-gnu "$PICKER" --print
+  grep -F 'fzf --layout=reverse --no-multi --tiebreak=index' "$CALLS"
+  ! grep -F -- '--scheme=path' "$CALLS"
 }
 
 @test "zsh: Ctrl+R loads fzf's keys on the Mac, and a missing file changes nothing" {

@@ -70,21 +70,40 @@ are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
 - `j personal alex` changes **this shell** to a zoxide match, or opens the
   chooser. `fzd alex` always asks. Check `pwd` before running a risky command.
 - Search streams open sessions, zoxide results if installed, shallow folders
-  and deeper folders into fzf. Mac project search favors matches after a
-  slash. For example, `pro` favors `~/programming` over `~/Notes/File Provider`.
-  Tied scores keep input order. A query and Enter
+  and deeper folders into fzf. On both profiles, fzf builds with path
+  scoring favor matches after a slash (for example, `pro` favors
+  `~/programming` over `~/Notes/File Provider`). Newer fzf builds also
+  break equal-score ties in favor of the last folder name, not an ancestor.
+  Other ties retain the input order, so frequently used paths stay near the
+  top. For an exact ending, type `api$`; ordinary typing is still fuzzy.
+  Older fzf builds retain their existing input-order fallback. A query and Enter
   read together at the blocks wait for the scan to finish before choosing.
   Normal interactive selection can finish earlier.
 - The scan starts at HOME. It skips Git internals, dependency and cache trees,
   including `.venv` and `node_modules`. The Mac profile also prunes Library,
   Trash and the top-level Applications, Music and Movies folders. The same
-  exclusions apply to zoxide history under HOME. Spaces work.
-  Embedded newlines are unsupported.
+  exclusions apply to zoxide history under HOME. Deleted history folders
+  are omitted, repeated paths with trailing slashes are deduplicated, and
+  valid external locations from history are retained. Spaces work.
+  Embedded newlines are unsupported. No persistent index or background
+  scanner is needed.
 - A unique matching session starting directory wins even after a rename.
   Multiple sessions started there use the name rules. The last folder name
   becomes the session name. Periods and colons become underscores. Linux also
   normalizes other punctuation and spaces. If `api/src` owns `src`, then
   `web/src` becomes `web_src`. Symlinks can give one folder different paths.
+
+### Search performance note
+
+On a synthetic 28,441-directory candidate set in the Linux development
+environment, two alternatives to the original shallow/deep streaming scan
+were tried and rejected: a per-directory Bash frontier loop (877 ms versus
+268 ms median) and an awk/xargs frontier pass (269 ms versus 247 ms). Five
+warm alternating runs of the final candidate and original measured about
+278 ms and 336 ms respectively with a fake fzf sink. These noisy scan-only
+measurements are not Mac timings or proof of a universal speedup. Keep the
+simple streaming scan; measure real interactive latency on the Mac before
+claiming performance gains.
 
 ## Edit and run
 

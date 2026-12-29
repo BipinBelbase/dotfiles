@@ -103,8 +103,11 @@ walk() {
 # Prints HOME as ~, because the same long prefix on every line hides the names.
 list_folders() {
   {
-    # History can reintroduce directories pruned by walk. Keep external roots.
+    # History may contain deleted folders or reintroduce directories pruned
+    # by walk. Normalize trailing slashes before deduping; keep valid external roots.
     zoxide query -l 2>/dev/null | while IFS= read -r folder; do
+      while [[ $folder != / && $folder == */ ]]; do folder=${folder%/}; done
+      [[ $folder == /* && -d $folder ]] || continue
       if [[ $folder == "$HOME/"* ]]; then
         case /${folder#"$HOME/"}/ in
           */.git/*|*/node_modules/*|*/.cache/*|*/.local/*|*/.oh-my-zsh/*|*/.tmux/*|*/.venv/*|*/.npm/*|*/__pycache__/*) continue ;;
@@ -146,10 +149,19 @@ search() {
     [[ -n $saved_stty ]] || { printf 'tmux-sessionizer requires fzf.\n' >&2; exit 1; }
     return 0
   fi
-  # Prefer path boundaries over word breaks, preserving usage order on ties.
-  local scoring=()
-  if ! $sessions_only && [[ $OSTYPE == darwin* ]]; then scoring=(--scheme=path); fi
-  picked=$(fzf ${scoring[@]+"${scoring[@]}"} --layout=reverse --no-multi --tiebreak=index --prompt='Go to > ' \
+  # Use fzf itself for ranking. New versions can prefer basename matches;
+  # input order (sessions/history) still breaks ties among them.
+  # Probe once per search, not once per keystroke. Keep older distro
+  # builds usable and leave sessions-only ranking unchanged.
+  local scoring=() tie=index help_text
+  if ! $sessions_only; then
+    help_text=$(FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --help </dev/null 2>/dev/null) || help_text=''
+    if [[ $help_text == *--scheme* ]]; then
+      scoring=(--scheme=path)
+      if [[ $help_text == *'|pathname|'* ]]; then tie=pathname,index; fi
+    fi
+  fi
+  picked=$(fzf ${scoring[@]+"${scoring[@]}"} --layout=reverse --no-multi --tiebreak="$tie" --prompt='Go to > ' \
     --header="$header" --query="$query" --bind="$bindings" \
     < <($print_only || list_sessions; $sessions_only || list_folders))
   status=$?
