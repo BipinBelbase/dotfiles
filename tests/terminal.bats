@@ -36,6 +36,13 @@ setup() {
     run "stow/${prefix}tmux/.local/bin/tmux-sessionizer" --keys
     assert_status 0
     grep -F 'Prefix X' "$CALLS.guide"
+    grep -F 'Prefix [ / v / y' "$CALLS.guide"
+    grep -F 'v file / v -r file' "$CALLS.guide"
+    grep -F -- '--bind=J:down,K:up' "$CALLS"
+    guide="$REPO_ROOT/docs/config-reference/tmux/REFERENCE.md"
+    awk '/^## / { first = ($0 == "## the 7 keys to learn first") }
+         first && /^\| / && !/^\| Keys / { rows++ }
+         END { exit rows != 7 }' "$guide"
     grep -F 'Prefix $' "$CALLS.guide"
     [ -z "$output" ]
     if grep -Eq '^(tmux|find) ' "$CALLS"; then return 1; fi
@@ -148,7 +155,7 @@ PY
 @test "interactive Ctrl+F restores a pending line and manual reload skips auto-attach" {
   command -v zsh >/dev/null || skip "zsh missing"
   python3 - <<'PY'
-import os, pathlib, pty, select, subprocess, time
+import errno, os, pathlib, pty, select, signal, time
 
 home = pathlib.Path(os.environ["HOME"])
 for profile in ("zsh", "linux-zsh"):
@@ -163,29 +170,86 @@ zle -N tmux_sessionizer_widget
 bindkey -v
 bindkey '^F' tmux_sessionizer_widget
 ff() { print PICKED >> "$HOME/events" }
-PROMPT='READY> '
+integer ready_count=0
+zle-line-init() { print -rn -- "ZLE_READY$((++ready_count));" > /dev/tty }
+zle -N zle-line-init
+PROMPT='> '
 """)
     events = home / "events"
     events.write_text("")
-    master, slave = pty.openpty()
+    # Give zsh a controlling terminal. Wait for the actual line editor
+    # before each input, including the line restored by push-line.
     env = dict(os.environ, ZDOTDIR=str(home), TERM="xterm", USER="demo")
-    proc = subprocess.Popen(["zsh", "-di"], env=env, stdin=slave, stdout=slave, stderr=slave)
+    pid, master = pty.fork()
+    if pid == 0:
+        os.execvpe("zsh", ["zsh", "-di"], env)
+
+    transcript = bytearray()
+    cursor = 0
+    ready = 0
+    eof = False
+
+    def read_terminal():
+        # Continue draining the PTY even while waiting for process exit:
+        # terminal redraws must not block the child on a full output queue.
+        if not eof and select.select([master], [], [], 0.1)[0]:
+            try:
+                data = os.read(master, 4096)
+            except OSError as exc:
+                if exc.errno != errno.EIO:  # Linux reports PTY hangup as EIO.
+                    raise
+                data = b""
+            transcript.extend(data)
+            return not data
+        if eof:
+            time.sleep(0.02)
+        return eof
+
+    def wait_for_input(expected_events):
+        global cursor, ready, eof
+        ready += 1
+        marker = f"ZLE_READY{ready};".encode()
+        deadline = time.monotonic() + 10
+        while True:
+            pos = transcript.find(marker, cursor)
+            if pos >= 0 and events.read_text() == expected_events:
+                cursor = pos + len(marker)
+                return
+            assert not eof and time.monotonic() < deadline, (
+                profile, marker, expected_events, events.read_text(), bytes(transcript)
+            )
+            eof = read_terminal()
+
     try:
-        data = b""
-        deadline = time.monotonic() + 5
-        while b"READY>" not in data:
-            assert time.monotonic() < deadline, data
-            if select.select([master], [], [], 0.1)[0]:
-                data += os.read(master, 4096)
-        os.write(master, b'source "$HOME/reload"\rprint PRE\x06SERVED >> "$HOME/events"\rexit\r')
-        assert proc.wait(timeout=5) == 0
+        wait_for_input("")
+        os.write(master, b'source "$HOME/reload"\r')
+        wait_for_input("")
+        assert not pathlib.Path(os.environ["CALLS"]).read_text()
+        os.write(master, b'print PRE\x06')
+        wait_for_input("PICKED\n")
+        os.write(master, b'SERVED >> "$HOME/events"\r')
+        wait_for_input("PICKED\nPRESERVED\n")
+        os.write(master, b'exit\r')
+        deadline = time.monotonic() + 10
+        while True:
+            child, status = os.waitpid(pid, os.WNOHANG)
+            if child:
+                pid = None
+                assert status == 0, (status, profile, bytes(transcript))
+                break
+            assert time.monotonic() < deadline, (
+                "zsh did not exit", profile, events.read_text(), bytes(transcript)
+            )
+            eof = read_terminal()
         assert events.read_text() == "PICKED\nPRESERVED\n", events.read_text()
         assert not pathlib.Path(os.environ["CALLS"]).read_text()
     finally:
-        if proc.poll() is None:
-            proc.terminate()
-            proc.wait(timeout=5)
         os.close(master)
-        os.close(slave)
+        if pid:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            os.waitpid(pid, 0)
 PY
 }

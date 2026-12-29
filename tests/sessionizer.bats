@@ -30,7 +30,7 @@ press_keys_with_fzf() {
 @test "switcher: the Linux profile opens the same blocks" { press_keys linux-tmux layout; }
 @test "switcher: hjkl, Shift and arrows move, and edges hold still" { press_keys tmux moving; }
 @test "switcher: a digit opens its block" { press_keys tmux numbers; }
-@test "switcher: x deletes only after a separate y" { press_keys tmux delete; }
+@test "switcher: X deletes only after a separate y" { press_keys tmux delete; }
 @test "switcher: deleting the session you are in moves you on" { press_keys tmux delete_here; }
 @test "switcher: Enter right after Ctrl+F never reaches the shell" { press_keys tmux type_ahead; }
 @test "switcher: odd session names stay inside their blocks" { press_keys tmux odd_names; }
@@ -43,9 +43,11 @@ press_keys_with_fzf() {
 @test "switcher: without fzf the blocks still work" { press_keys tmux no_fzf; }
 
 @test "switcher: typing searches and Esc returns to the blocks" { press_keys_with_fzf tmux typing; }
+@test "switcher: Enter typed together with a query is preserved" { press_keys_with_fzf tmux burst; }
 @test "switcher: Shift+J and Shift+K move in the search" { press_keys_with_fzf tmux search_moves; }
 @test "switcher: with one session the search opens at once" { press_keys_with_fzf tmux only_session; }
 @test "switcher: folders with the same name get their own sessions" { press_keys_with_fzf tmux same_name; }
+@test "switcher: reopening a folder respects session renames" { press_keys_with_fzf tmux renamed; }
 @test "switcher: a tiny window gets the search" { press_keys_with_fzf tmux tiny; }
 
 @test "switcher: the search lists used folders first, then shallow ones, each once" {
@@ -68,6 +70,8 @@ press_keys_with_fzf() {
 
 @test "zsh: Ctrl+R loads fzf's keys on the Mac, and a missing file changes nothing" {
   command -v zsh >/dev/null || skip "zsh not installed"
+  stub fzf
+  export PATH="$STUB_BIN:$PATH"
   mkdir -p "$SANDBOX/brew/opt/fzf/shell"
   echo "zle -N found; bindkey '^R' found" >"$SANDBOX/brew/opt/fzf/shell/key-bindings.zsh"
   sed -n '/^zvm_after_init() {/,/^}/p' stow/zsh/.zshrc >"$SANDBOX/hook"
@@ -92,4 +96,19 @@ press_keys_with_fzf() {
     assert_status 0
     [ "$output" = "--bind=J:down,K:up --cycle" ]
   done
+}
+
+@test "bare vi zsh keeps Ctrl+F without plugins and ignores orphaned fzf keys" {
+  command -v zsh >/dev/null || skip "zsh missing"
+  mkdir -p "$HOME/opt/fzf/shell"
+  echo "bindkey '^R' broken" >"$HOME/opt/fzf/shell/key-bindings.zsh"
+  run env PATH="$STUB_BIN" HOMEBREW_PREFIX="$HOME" "$(command -v zsh)" -fic '
+    source stow/zsh/.zshrc
+    bindkey -M viins "^F"
+    bindkey -M viins "^R"
+  '
+  assert_status 0
+  assert_output_contains '"^F" tmux_sessionizer_widget'
+  refute_output_contains 'broken'
+  refute_output_contains 'no such file'
 }

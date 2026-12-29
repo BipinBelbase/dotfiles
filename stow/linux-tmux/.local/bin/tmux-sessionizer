@@ -15,14 +15,14 @@ set -u
 
 # Only displays text. Never send a selection from here to the shell.
 show_keys() {
-  fzf --layout=reverse --prompt='Keys > ' --header='Prefix = Ctrl+Space, then release. Esc or Enter closes help.' \
+  fzf --layout=reverse --bind='J:down,K:up' --prompt='Keys > ' --header='Prefix = Ctrl+Space, then release. Esc or Enter closes help.' \
     --query="${1:-}" >/dev/null <<'KEYS'
 Ctrl+F / Prefix f / ff    Open sessions as blocks, the last one already selected
   Enter                   Blocks: open the selected session
   h j k l / arrows        Blocks: move left, down, up, right
   1-9                     Blocks: open that block directly
-  any other letter or /   Blocks: search sessions and every folder
-  x, then y               Blocks: delete the selected session
+  / or type a name        Blocks: search sessions and folders; / starts fresh
+  X, then y               Blocks: delete the selected session
   Shift+J / Shift+K       Search: down / up (also Ctrl+J / Ctrl+K and arrows)
   Esc                     Search: back to the blocks. Blocks: close
 ff personal api           Search projects with a query
@@ -38,13 +38,17 @@ Prefix $                  Rename current session
 Prefix d                  Detach and keep work running
 Prefix X                  Delete current session after confirmation
 Prefix Q                  Delete all OTHER sessions after confirmation
-Prefix c / Prefix 1-9     Create window / select window
+Prefix c / Prefix 1-9     New window here / select window
 Prefix ,                  Rename window
 Prefix \ / Prefix -       Split left-right / top-bottom
 Prefix h j k l            Focus pane left down up right
+Prefix [ / v / y          Copy mode / select / copy and leave
+Prefix ]                  Paste the latest tmux buffer
+Prefix o                  Open the current folder
 Prefix e                  Delete other panes after confirmation
 Prefix r                  Reload ~/.tmux.conf
 q + Enter                 Exit current zsh shell
+v file / v -r file        Neovim open / recover from swap
 :w / :wa / ZZ             Neovim save / save all / save if changed and close
 KEYS
 }
@@ -71,7 +75,18 @@ session_name() {
 # One session per folder. When another folder already owns the name, add the
 # parent's name, then its parent's, so api/src and web/src stay apart.
 open_folder() {
-  local folder=$1 parent=$1 name owner
+  local folder=$1 parent=$1 name owner id match=''
+  # A rename changes the label, not the project. Use the session's starting
+  # directory, never the current pane's (an editor may have changed it).
+  # If several sessions started here, fall back to the normal name rules.
+  while IFS=: read -r id owner; do
+    [[ $owner == "$folder" ]] || continue
+    if [[ -n $match ]]; then match=''; break; fi
+    match=$id
+  done < <(tmux list-sessions -F '#{session_id}:#{session_path}' 2>/dev/null)
+  command -v zoxide >/dev/null 2>&1 && zoxide add "$folder" 2>/dev/null
+  [[ -z $match ]] || open_session "$match"
+
   name=$(session_name "$folder")
   while tmux has-session -t "=$name" 2>/dev/null; do
     owner=$(tmux display-message -p -t "=$name:" '#{session_path}' 2>/dev/null)
@@ -80,14 +95,15 @@ open_folder() {
     [[ -n $parent ]] || break
     name=$(session_name "$parent")_$name
   done
-  command -v zoxide >/dev/null 2>&1 && zoxide add "$folder" 2>/dev/null
 
   if [[ -z ${TMUX:-} ]]; then
     leave_screen
     exec tmux new-session -A -s "$name" -c "$folder"
   fi
-  tmux has-session -t "=$name" 2>/dev/null || tmux new-session -ds "$name" -c "$folder"
-  open_session "$name"
+  if ! tmux has-session -t "=$name" 2>/dev/null; then
+    tmux new-session -ds "$name" -c "$folder" || return 1
+  fi
+  open_session "=$name"
 }
 
 # ------------------------------------------------------------------------ search
@@ -128,14 +144,20 @@ list_sessions() {
 # search QUERY: opens what is picked. Returns when cancelled.
 # The list comes through <( ) and not a pipe, so picking never waits for find.
 search() {
-  local picked status
+  local picked status query=$1 bindings='J:down,K:up,ctrl-f:abort'
+  # dd may have consumed Enter along with a fast query. Replay it only
+  # after the list is complete, never against a partial set of matches.
+  if [[ -n $saved_stty && $query == *$'\r' && ${#query} -gt 1 && ${query%?} != *[[:cntrl:]]* ]]; then
+    bindings+=',load:accept'
+  fi
+  query=${query//[[:cntrl:]]/}
   if ! command -v fzf >/dev/null 2>&1; then
     message='Search needs fzf: brew install fzf'
     [[ -n $saved_stty ]] || { printf 'tmux-sessionizer requires fzf.\n' >&2; exit 1; }
     return 0
   fi
   picked=$(fzf --layout=reverse --no-multi --tiebreak=index --prompt='Go to > ' \
-    --header="$header" --query="$1" --bind='J:down,K:up,ctrl-f:abort' \
+    --header="$header" --query="$query" --bind="$bindings" \
     < <($print_only || list_sessions; list_folders))
   status=$?
   if ((status != 0)); then
@@ -312,7 +334,7 @@ draw_frame() {
   elif ((cols < 64)); then
     printf '%sEnter%s open  %stype%s to search' "$BOLD" "$RESET" "$BOLD" "$RESET"
   else
-    printf '%sEnter%s open  %shjkl%s move  %stype%s to search  %sx%s delete  %sEsc%s close' \
+    printf '%sEnter%s open  %shjkl%s move  %stype%s to search  %sX%s delete  %sEsc%s close' \
       "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET"
   fi
 }
@@ -360,7 +382,7 @@ move() {
 }
 
 blocks() {
-  local typed='' key
+  local typed='' key prefix=''
   trap leave_screen EXIT
   trap 'exit 130' HUP TERM
   enter_screen
@@ -368,7 +390,13 @@ blocks() {
     [[ -n $typed ]] || { draw; read_keys || return 0; }
     key=${typed:0:1}
     typed=${typed:1}
+    # Move immediately, but keep leading letters in case this is a name.
+    # Arrows and / start fresh. Enter always acts on the selected block.
+    case $key in
+      [hjklHJKL]) prefix+=$key ;;
+    esac
     if [[ $key == $'\033' && -n $typed ]]; then
+      prefix=''
       case $typed in
         '[A'* | OA*) key=k ;;
         '[B'* | OB*) key=j ;;
@@ -385,11 +413,11 @@ blocks() {
       j | J) move "$per_row" ;;
       $'\r' | $'\n') open_session "${ids[selected]}" ;;
       [1-9]) ((key <= ${#ids[@]})) && open_session "${ids[key - 1]}" ;;
-      x | X) delete_selected || return 0 ;;
-      q | $'\003' | $'\033') return 0 ;;
-      / | $'\006') search "${typed//[[:cntrl:]]/}"; typed='' ;; # Ctrl+F again
+      X) prefix=''; delete_selected || return 0 ;;
+      $'\003' | $'\033') return 0 ;;
+      / | $'\006') search "$typed"; typed='' prefix='' ;;
       [[:cntrl:]]) ;;
-      *) search "$key${typed//[[:cntrl:]]/}"; typed='' ;;
+      *) search "$prefix$key$typed"; typed='' prefix='' ;;
     esac
   done
 }

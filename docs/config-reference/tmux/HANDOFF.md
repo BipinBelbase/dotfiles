@@ -1,388 +1,280 @@
-# Review the terminal changes on the real machine
+# Terminal workflow review
 
-**NOT TESTED ON MAC** applies to every macOS, Ghostty, yabai and skhd statement
-and check in this handoff. The Linux tests cannot verify your installed programs,
-local overrides, keyboard routing or GUI. Record observations before making changes.
+## 1. Verdict
 
-This page was written for `feat/terminal-workflow`. `feat/session-blocks` builds on
-it and replaces the folder-only picker with the blocks in the field guide, so on
-that branch Ctrl+F opens a popup and Prefix K does too. The rest still applies.
+**Ready for a five-minute Mac check.** Keep Ctrl+F for discovery and use
+Ctrl+Space then Tab for the last project. That second route skips the picker
+and directory scan entirely. Use `v` to start Neovim, `ZZ` to finish a file
+and Prefix d when you plan to return.
 
-Start with the [field guide](REFERENCE.md) for the actual keys. The review branch
-is `feat/terminal-workflow`. It starts at `833045404db8e8fc61a3fb688d4d3924370f442a`.
-The maintained checkout may already be linked into your home directory.
-Switching that checkout to the review branch can change live behavior immediately.
+**NOT TESTED ON MAC** applies to macOS, Ghostty, clipboard delivery, the live
+Homebrew and LazyVim setup, and keyboard routing. No new runtime dependency.
+No changes to Ghostty settings, desktop controls, launcher, installers or CI.
+This PR targets `feat/terminal-workflow`. Nothing was merged into main.
 
-## 1. Bring the branch home without activating it
+## 2. A day before and after
 
-From your existing terminal, inspect the live checkout first.
+The baseline is `69e9819` on `feat/terminal-workflow`. **P** means Ctrl+Space.
+Each chord counts once, including Shift. Counts assume a named writable file,
+Normal mode, two projects for the blocks, no extra prompts and a unique match.
+Examples count the actual letters shown. Command runtime and app launch time
+are separate. The [field guide](https://github.com/BipinBelbase/dotfiles/blob/feat/terminal-daily/docs/config-reference/tmux/REFERENCE.md) covers the exceptions.
+
+| Step | Old keys | New keys | Count |
+|---|---|---|---|
+| Open Ghostty | Cmd+Return | same | 1 → 1 |
+| Find alex from blocks | Ctrl+F alex Enter | same | 6 → 6 |
+| Search literally for lab, query or xyz | Ctrl+F / lab Enter | Ctrl+F lab Enter | 6 → 5 for lab |
+| Edit file a | vim a Enter | v a Enter | 6 → 4 |
+| Save and close editor window | ZZ | same | 2 → 2 |
+| Run tests from a shell | pytest Enter | same | 7 → 7 |
+| Switch to previous project | P Tab or Ctrl+F Enter | P Tab or Ctrl+F Enter | 2 → 2 |
+| Recall and run a command | Ctrl+R test Enter Enter | same | 7 → 7 |
+| New shell from src, session started one level up | P c, cd src Enter | P c | 9 → 2 |
+| Split and move back | P - then P k | same | 4 → 4 |
+| Copy two characters at cursor | P [ v l y | same | 5 → 5 |
+| Save a file, leave jobs running | :w Enter P d | same | 5 → 5 |
+| Reopen, choose previous project if first | Cmd+Return Ctrl+F Enter | same | 3 → 3 |
+| Recover file a after a crash | vim -r a Enter, no swap by default | v -r a Enter if swap exists | 9 → 7 |
+| Close blocks / delete selected session | q / x then y | Esc / Shift+X then y | 1 → 1 / 2 → 2 |
+| Finish a shell / quit Ghostty | q Enter / Cmd+Q | same | 2 → 2 / 1 → 1 |
+| End two sessions after saving and stopping jobs | P Q y then P X y | same | 6 → 6 |
+
+The counts cover the listed paths. A full session name for `tks` can take
+more letters than an abbreviation. Use P X y for the current session.
+Shift+X adds a modifier if counting physical fingers. Ghostty may prompt.
+When you need a shell at the session root after changing directory, P c
+now follows the pane. Use an existing root shell or `cd` back.
+
+## 3. What earned a place
+
+Savings are examples per use. Frequency, risk and upkeep are judgments for
+this workflow. H, M and L mean high, medium and low. Risk includes a change
+to familiar behavior. Commit IDs are the individual rollback handles.
+
+| Commit and decision | Keys saved | Use | Risk | Upkeep | Reason and source |
+|---|---:|:---:|:---:|:---:|---|
+| `6347db0` Fix Mac cd status | 0 | H | L | L | A failed change or file visit used to allow the next command after && to run in the old folder. [zsh builtins](https://zsh.sourceforge.io/Doc/Release/Shell-Builtin-Commands.html) |
+| `2d33bb4` Add v and restore nvim | 2 | H | L | L | nvim printed a reminder. vim and v now use the available binary. Existing EDITOR and VISUAL choices survive. [Neovim startup](https://neovim.io/doc/user/starting/) |
+| `f74eeca` Restore default swap behavior | 0 | L | M | L | A dead editor can leave a recoverable draft. Swap may contain private text. `v -n file` opts out. [Recovery](https://neovim.io/doc/user/recover/) |
+| `c6ac51c` Keep keys without plugins | 0 | H | L | L | Bind after vi-mode initialization or immediately if absent. Skip missing plugin files and remove startup dots. [vi-mode](https://github.com/jeffreytse/zsh-vi-mode) and [fzf](https://github.com/junegunn/fzf#key-bindings-for-command-line) |
+| `e0025fa` New windows follow the pane | 7 in src | H | M | L | Matches the existing split behavior. [tmux new-window](https://man.openbsd.org/tmux.1#new-window) |
+| `9a90daa` Reuse a renamed project | 0 | M | L | L | Match a unique session starting path, then use exact names. Multiple sessions sharing a path fall back to naming rules. [tmux formats](https://man.openbsd.org/tmux.1#FORMATS) |
+| `2e8378e` Keep the full typed query | 0–1 | H | M | M | Lowercase q and x search. Esc closes. Shift+X asks before deletion. Leading hjkl still move and become part of a search once another letter follows. A buffered Enter waits for fzf to finish loading. [fzf events](https://github.com/junegunn/fzf/blob/master/man/man1/fzf.1) |
+| `f57a463` Protect Escape and copy | 0 | H | L | L | Gate Ctrl+[ at 3.5 on Mac. Disable the extra OSC 52 copy on 3.3a only after reproducing a server crash. P [ and explicit clipboard helpers still work. [Key handling](https://github.com/tmux/tmux/blob/master/CHANGES) and [clipboard](https://github.com/tmux/tmux/wiki/Clipboard) |
+| `600d793` Quote P o directory paths | 0 | M | L | L | Finder and the Linux helper receive one literal path, including quotes and dollar signs. [tmux quoting](https://man.openbsd.org/tmux.1#FORMATS) |
+| `953c4f8` Make tks exact | 0 for full name | L | M | L | Reject missing and abbreviated names. It still kills immediately. [tmux targets](https://man.openbsd.org/tmux.1#COMMANDS) |
+| `e322083` Update the guide and P K | 0 | H | L | L | Search copy, paste, opening and recovery without leaving the terminal. [zsh line editor](https://zsh.sourceforge.io/Doc/Release/Zsh-Line-Editor.html) |
+
+## 4. Alternatives considered
+
+The existing blocks earn their place for numbered sessions and previews. For
+two projects, P Tab is simpler. The picker does no folder scan until search.
+A full HOME scan can still take time. I did not measure your Mac or invent
+a latency target.
+
+| Decision | Keys saved | Use | Risk | Upkeep | Reason |
+|---|---:|:---:|:---:|:---:|---|
+| Keep [zoxide](https://github.com/ajeetdsouza/zoxide) plus folder search | variable | H | L | L | Known folders appear early and unknown ones remain reachable. |
+| Keep Ghostty's existing close policy | 0 | H | L | L | It already requests last-window exit and leaves confirmation enabled by default. [Ghostty](https://ghostty.org/docs/config/reference#quit-after-last-window-closed) |
+| Replace blocks with [sessionizer](https://github.com/ThePrimeagen/tmux-sessionizer) | 0 for last project | H | M | L | Loses direct numbered picks. |
+| Add [sesh](https://github.com/joshmedeski/sesh) or [sessionx](https://github.com/omerxx/tmux-sessionx) | 0 for common paths | H | M | M | Another session manager duplicates search and preview. |
+| Import [Oh my tmux](https://github.com/gpakosz/.tmux) or [thoughtbot's dotfiles](https://github.com/thoughtbot/dotfiles) | 0 demonstrated | H | H | H | Broad defaults would hide ownership of your bindings. |
+| Move splits into Ghostty and drop tmux | 0 demonstrated | H | H | M | [Bower's case for fewer layers](https://bower.sh/you-might-not-need-tmux) is persuasive for simple tabs. [Best's return to tmux](https://jamesbest.uk/blog/2026-03-starting-again/) highlights why persistent jobs matter here. |
+| Add [Atuin](https://github.com/atuinsh/atuin) | 0 for Ctrl+R | H | M | M | Current history search already lets you review before running. |
+| Restore layouts with [resurrect](https://github.com/tmux-plugins/tmux-resurrect) or [persistence.nvim](https://github.com/folke/persistence.nvim) | variable | L | M | M | Layout restoration cannot restore arbitrary process memory. |
+| Automatically resume the last active project | up to 2 | H | M | L | A second window could open the wrong client's work. |
+| Start an editor and three windows automatically | up to 6 | M | M | M | Many visits only need one command. |
+| Cache every folder or watch HOME | 0 | H | M | H | Stale paths and background work need a measured benefit first. |
+| Restrict search to Git roots | 0 | H | M | L | Would hide coursework and scratch folders. |
+| Bind a global one-chord session toggle | 1 | H | H | L | Risks taking a key from zsh or Neovim. |
+| Auto-save on focus loss or force-quit | 1–3 | H | H | M | Can write unfinished edits or discard them. |
+| Disable Ghostty close confirmation | at most 1 | M | H | L | Removes a useful warning. |
+| Add an alias for kill-server on Linux | variable | L | H | L | The Mac legacy `tksa` already shows why an unconfirmed shortcut is risky. |
+
+Open questions for the Mac check are whether Ctrl+Space reaches tmux, whether
+Ghostty distinguishes Ctrl+[ from Esc, and whether following the editor's
+current subdirectory suits your usual tests. No OS shortcut or service changes.
+
+## 5. Verification
+
+| Linux checks | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Untouched first run in host | 107 | 22 | 1 |
+| Untouched after rerunning blocked cases in the guest, unique cases | 130 | 0 | 0 |
+| Final host group | 109 | 0 | 0 |
+| Final guest group | 31 | 0 | 0 |
+| Final unique cases | **140** | **0** | **0** |
+
+The host blocks Unix sockets. The 22 initial failures were tmux startup
+errors. The initial skip was the root refusal test because the host runs as
+a normal user. I ran that case as root in a disposable offline Linux guest.
+The final groups use complementary filters on `tests/run.sh`. The guest
+covers switcher tests, real tmux, both config loads and root refusal.
+I reran affected checks separately after changes to help and test timing.
+The host covers everything else. Test tools stayed in the container.
+
+- Linux used Bats 1.11.1, zsh 5.9, tmux 3.5a, fzf 0.60 and Neovim 0.11.5.
+  I also exercised layout, search, rapid Enter and renamed sessions with
+  GNU Bash 3.2.57 and tmux 3.3a. Copy, folder opening, windows and splits
+  passed on both tmux releases. Clipboard and folder helpers recorded their
+  inputs. The GUI apps were absent.
+- A real vi-mode zsh with zsh-vi-mode, autosuggestions and fzf restored
+  partially typed input on Ctrl+F cancellation. Ctrl+R waited for the second
+  Enter. The pseudo-terminal used full-height fzf. A separate tmux and zsh
+  run kept a Neovim draft through P Tab twice, detach and reattach, then
+  verified the file after ZZ and the remaining session after shell exit.
+- The crash test flushed a draft with `:preserve`, stopped the disposable
+  Neovim process, recovered to another file and checked both contents.
+  There is no guarantee for unflushed changes or restarted processes.
+- **NOT TESTED ON MAC.** Ghostty launch and quit, input sources, live
+  plugins, physical clipboard, Finder and post-reboot behavior remain local
+  checks. The Ghostty test checks configuration text only.
+
+**GitHub Actions is separate from the 140 Linux cases.** The [first hosted
+run](https://github.com/BipinBelbase/dotfiles/actions/runs/52312471688)
+caught two test timing issues. Ubuntu saw the new window before its shell
+entered the directory. Commit `ae4f62c` waits for both. The macOS runner
+timed out after the prompt appeared. Commit `b45c476` gives zsh a controlling
+terminal and waits for line editor readiness. Both tests keep their original
+assertions about the resulting path or command. The [PR checks](https://github.com/BipinBelbase/dotfiles/pull/12/checks)
+show the latest hosted results. In the first run, Ubuntu skipped 13 cases
+without Expect, seven without fzf, one without Neovim and one requiring root.
+The macOS runner skipped 17 Linux installer cases, seven without fzf and
+one without Neovim. The Linux setup above exercised all of them.
+
+## 6. Five-minute Mac check
+
+Run the setup below first. Use only the disposable sessions.
+
+1. **Minute 1.** Confirm `tmux display -p '#{socket_path} #S'` shows the
+   temporary server. Ctrl+F from the only session should open search.
+   Type `lab` and Enter. Check `pwd`.
+2. **Minute 2.** Ctrl+F, type `query` and Enter. Check that `pwd` ends in
+   `query`. P Tab twice should toggle.
+   Ctrl+F then `xyz` should search. Esc backs out. At the blocks try Shift+X
+   then n. Verify no session disappeared.
+3. **Minute 3.** Run `v --clean notes`, insert a line, Esc, ZZ. Verify the file
+   with `command cat notes`. Run `echo marker`. Ctrl+R, type
+   `marker` and press Enter once. Check that it waits. Ctrl+C cancels.
+4. **Minute 4.** In `query` run `cd src`. Use P c and check `pwd`. Try P -
+   and P k. P [ then v, move with l and press y. Paste into an empty document
+   to verify the Mac clipboard. Check P K and search `recover`.
+5. **Minute 5.** Open `v --clean notes`, type a disposable line, Esc, P d.
+   Reattach from the same outer shell with `tmux -S "$lab/server" attach -t query`.
+   Check the line, ZZ, then P d. Leave the actual last-window quit test until
+   the intended Ghostty config is active and real work is saved. Close one
+   of two windows, then the last, and confirm the app exits. Reopen and
+   check Prefix s. A worktree alone cannot change Ghostty's active config.
+
+## 7. Commands
+
+### Try the branch without switching the live checkout
+
+Use a plain shell outside tmux. Stop if the remote is unexpected, a command
+fails or `TMUX` is set. Keep this shell for cleanup. This trial uses a
+temporary HOME, a private socket, a stand-in for TPM and clean Neovim. It
+does not install anything. The full suite is separate from the five minutes.
 
 ```sh
 cd ~/dotfiles
-git status --short --branch
-git remote -v
-git diff --stat
-git diff --cached --stat
-ls -ld ~/.zprofile ~/.zshrc ~/.tmux.conf ~/.local/bin/tmux-sessionizer ~/.config/ghostty
-ls -l ~/.config/ghostty/config
-ls -la "$HOME/Library/Application Support/com.mitchellh.ghostty" 2>/dev/null
-```
-
-Verify origin is BipinBelbase/dotfiles. Preserve any local changes, including
-uncommitted X/Q bindings. Do not post credentials or personal terminal output.
-Use a separate worktree, a second checkout sharing the same Git history.
-
-```sh
-git fetch origin feat/terminal-workflow
-review=$(mktemp -d "$HOME/dotfiles-review.XXXXXX")
-git worktree add --detach "$review" FETCH_HEAD
+git status -sb
+git remote get-url origin
+git fetch origin
+review=$(mktemp -d /tmp/terminal-review.XXXXXX)
+git worktree add --detach "$review" origin/feat/terminal-daily
 cd "$review"
-git log --format='%h %an %s' 833045404db8e8fc61a3fb688d4d3924370f442a..HEAD
-git diff --check 833045404db8e8fc61a3fb688d4d3924370f442a HEAD
-git diff --stat 833045404db8e8fc61a3fb688d4d3924370f442a HEAD
-cat AGENTS.md
-cat docs/config-reference/tmux/REFERENCE.md
-```
-
-Stop on unexpected identity, missing branch or failed checkout. If your original
-checkout has local edits, review their differences separately. Avoid copying
-entire files over them. Do not run the installer, replace links, restart services
-or change system settings for this review.
-
-Run the automated suite separately from the five-minute interactive check.
-
-```sh
-for tool in bats python3 zsh tmux fzf shellcheck lua luac; do
-  command -v "$tool" || printf 'Missing %s\n' "$tool"
-done
+git diff --check origin/feat/terminal-workflow...HEAD
 tmux -V
-zsh --version
 fzf --version
-tests/run.sh --print-output-on-failure
+nvim --version | head -1
+printf 'Outer terminal should say plain: %s\n' "${TMUX:-plain}"
+lab=$(mktemp -d /tmp/terminal-home.XXXXXX)
+mkdir -p "$lab/.local/bin" "$lab/.tmux/plugins/tpm" \
+  "$lab/Projects/lab" "$lab/Projects/query/src" "$lab/Projects/xyz"
+ln -s "$review/stow/tmux/.local/bin/tmux-sessionizer" "$lab/.local/bin/tmux-sessionizer"
+ln -s "$review/stow/tmux/.tmux.conf" "$lab/.tmux.conf"
+ln -s "$review/stow/zsh/.zshrc" "$lab/.zshrc"
+printf '#!/bin/sh\nexit 0\n' > "$lab/.tmux/plugins/tpm/tpm"
+chmod +x "$lab/.tmux/plugins/tpm/tpm"
+test -z "${TMUX:-}" && HOME="$lab" ZDOTDIR="$lab" SHELL=/bin/zsh \
+  XDG_DATA_HOME="$lab/.local/share" XDG_STATE_HOME="$lab/.local/state" \
+  _ZO_DATA_DIR="$lab/.local/share/zoxide" \
+  tmux -S "$lab/server" -f "$lab/.tmux.conf" new -s trial -c "$lab"
 ```
 
-If Bats is missing, read tests/run.sh. Report unavailable tools before any installs.
-The repository's [tests workflow](https://github.com/BipinBelbase/dotfiles/actions/workflows/tests.yml)
-also supports **Run workflow**. Select `feat/terminal-workflow` in the branch menu.
-A feature push alone does not trigger this workflow. Hosted macOS tests still
-cannot verify your own shortcuts, kernel build, plugins or windows.
-
-## 2. Five-minute interactive check
-
-The first three minutes use disposable sessions. Save real work first. Start from
-a plain terminal outside all tmux clients, otherwise the outer client can intercept
-Ctrl+Space and Ctrl+F. For a plain shell, configure a one-off terminal command
-`/bin/zsh -f`. Check `echo "${TMUX:-plain}"`. Simply clearing TMUX inside a pane
-does not remove the outer client. Use the review directory from step 1.
-
-### Minute 1 — inspect what is running
+After detaching and saving anything you need, check the session list. Run
+the kill command only for the disposable server. Leave the temporary home
+for inspection. The review worktree can be removed once clean.
 
 ```sh
-ps -axo pid,ppid,command | grep -E '[t]mux|[z]sh|[G]hostty|[n]vim'
-tmux list-clients -F '#{client_pid} #{client_tty} #{session_name}'
-tmux show-options -gv prefix
-tmux show-options -gv detach-on-destroy
-tmux show-options -gv destroy-unattached
-tmux show-options -sv escape-time
-tmux list-keys -T prefix | grep -E 'confirm-before|Tab|sessionizer'
-tmux list-keys -T root | grep 'C-f'
-ghostty_bin=$(command -v ghostty || printf '%s' /Applications/Ghostty.app/Contents/MacOS/ghostty)
-"$ghostty_bin" +show-config | grep -E 'quit-after-last-window-closed|confirm-close-surface'
-```
-
-A server may not exist yet. Record that instead of starting the ordinary server
-just to inspect it. A default omitted from CLI output is inconclusive. Also
-check `"$ghostty_bin" +show-config --default --docs` and both config locations.
-Look for conflicting settings and include files. Record the installed values.
-
-### Minute 2 — run the proposed picker without changing live files
-
-In the review directory, use a temporary HOME and unique socket. The source
-config uses HOME for the picker and plugin manager. The test creates only a
-harmless plugin stub, sample directories and links inside this temporary home.
-
-```sh
-review=$PWD
-sandbox=$(mktemp -d /tmp/terminal-review.XXXXXX)
-mkdir -p "$sandbox/.local/bin" "$sandbox/.tmux/plugins/tpm" \
-  "$sandbox/Projects/Personal/My API" "$sandbox/Projects/Personal/Alexandria"
-ln -s "$review/stow/tmux/.local/bin/tmux-sessionizer" "$sandbox/.local/bin/tmux-sessionizer"
-ln -s "$review/stow/tmux/.tmux.conf" "$sandbox/.tmux.conf"
-printf '#!/bin/sh\nexit 0\n' > "$sandbox/.tmux/plugins/tpm/tpm"
-chmod +x "$sandbox/.tmux/plugins/tpm/tpm"
-HOME="$sandbox" SHELL=/bin/zsh tmux -S "$sandbox/server" -f "$sandbox/.tmux.conf" new-session -s review-home -c "$sandbox"
-```
-
-Inside **review-home**, try Ctrl+F and pick My API. Check `pwd`.
-Use Prefix f to pick Alexandria. Prefix Tab should return to My API.
-Use Prefix K and search for `delete`. Enter must only close help. Prefix ?
-should show the live bindings. If Escape freezes or enters copy mode in Neovim,
-inspect `tmux -V` and the Ctrl+[ mapping before changing the prefix.
-
-The temporary HOME intentionally excludes shell plugins. To try the branch's
-navigation functions alone in a test pane, run these commands **inside that pane**.
-
-```sh
-picker=$(readlink "$HOME/.local/bin/tmux-sessionizer")
-rc="${picker%/tmux/.local/bin/tmux-sessionizer}/zsh/.zshrc"
-source <(sed -n '/^fzd() {/,/^ff() {/p; /^ff() {/ ,/^}/ { /^ff() {/!p; }' "$rc")
-ff personal api
-```
-
-After returning to this pane try `fzd alex` and cancel. Verify `pwd` did not
-change. Run `j personal api` and check `pwd`. Try `ff --keys rename session`. Check that the guide opens with both words
-filled in and that pressing Enter does not rename anything. This is a function
-test. Repeat in a normal fresh shell after any approved activation to cover
-Oh My Zsh, zsh-vi-mode and zoxide.
-
-### Minute 3 — cancellation and survival
-
-Check `tmux display-message -p '#{socket_path} #S'`. Continue only if this is
-the private terminal-review socket and **every** listed session is disposable.
-
-1. Prefix X then n. Verify all three sessions remain with Prefix s.
-2. Prefix X then y. Verify one disappears and the client stays attached.
-3. Prefix Q then n. Verify both remaining sessions survive.
-4. Prefix Q then y. Verify only the current session remains.
-5. Open `nvim --clean`, run `:setlocal noswapfile`, type disposable text and
-   return to Normal mode. Prefix d should detach without closing Neovim.
-6. From the outer shell run `tmux -S "$sandbox/server" attach`. Confirm the
-   text remains. Discard only this disposable buffer with `:q!` and detach again.
-
-Back at the original plain shell, clean up the private server only.
-
-```sh
-if [[ $sandbox == /tmp/terminal-review.* && -S "$sandbox/server" ]]; then
-  tmux -S "$sandbox/server" kill-server
+tmux -S "$lab/server" list-sessions
+if [[ "$lab" == /tmp/terminal-home.* && -S "$lab/server" ]]; then
+  tmux -S "$lab/server" kill-server
 fi
+cd ~/dotfiles
+git worktree remove "$review"
 ```
 
-Inspect the temporary directory before removing it. Never use `tksa` for testing.
+### Drop one improvement before merging
 
-### Minute 4 — desktop and keyboard
+Example for new windows. The timing fix belongs to that test, so revert it
+together with the window change in one commit. For any other feature use
+only its ID from section 3. A separate worktree protects the live checkout.
+Review the diff and update the affected guide row before pushing to the PR.
 
-Check `yabai -m query --spaces --space` before and after Cmd+2 and Cmd+3.
-Verify the actual focused index. Cmd+Return requests Space 3 and activates
-Ghostty. Cmd+Shift+Return requests Space 2 and activates Zen. Restore the
-original Space. If Ctrl+Space changes language instead of showing tmux's prefix,
-inspect System Settings → Keyboard → Keyboard Shortcuts → Input Sources.
-Cmd+H already controls westward focus in skhd. Keep all these bindings unchanged.
-Inside your regular Neovim inspect `:verbose nmap <C-f>`, `:verbose nmap <C-q>`,
-`:setlocal swapfile?` and `:set undofile?`. Check `bindkey '^F'` at a plain zsh
-prompt. A tmux root binding normally intercepts Ctrl+F before either program.
+```sh
+cd ~/dotfiles
+git fetch origin
+adjust=$(mktemp -d /tmp/terminal-adjust.XXXXXX)
+git worktree add --detach "$adjust" origin/feat/terminal-daily
+cd "$adjust"
+git revert --no-commit ae4f62c e0025fa
+git diff --cached --stat
+git commit -m "Restore default tmux window directory"
+tests/run.sh --print-output-on-failure
+git push origin HEAD:refs/heads/feat/terminal-daily
+```
 
-After approved activation, use a fresh plain zsh with NO_TMUX=1 and no parent
-tmux client. Type `echo hello` without pressing Enter. Press Ctrl+F, cancel with
-Escape, and check that the unfinished line returns. Clear it with Ctrl+C.
-Exit that test shell. In an ordinary plain shell, a manual reload of the
-startup block must skip auto-attachment. Do not source the full live profile
-just to test this. The automated test exercises that block in isolation.
+### Merge later, only after review
 
-### Minute 5 — actual close behavior, only after approved activation
+These commands are for you. They have **not** been run. Use a clean main
+checkout. Review the entire feature branch because it includes earlier work.
+Keep merge commits so the rollback has a clear first parent. Stop on any
+failure, unexpected diff or pending check. The last push publishes main.
 
-The review worktree alone does not activate Ghostty settings. Record this step
-as pending until the intended files are live. Restart Ghostty only after saving.
-Open two normal windows. Run `tmux display-message -p '#{client_pid} #S'` in each.
-Expect distinct clients and the same username session on initial automatic startup.
-Switch one client to a project if independent views are needed. Close one window,
-accept any appropriate prompt and verify the app stays open. Close the last one.
-Check the Dock or Activity Monitor for application exit. Reopen with Cmd+Return.
-Choose the project again with Prefix s. Confirm its processes survived.
+```sh
+cd ~/dotfiles
+git status -sb
+gh pr merge feat/terminal-daily --merge
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git diff --stat HEAD...origin/feat/terminal-workflow
+git merge --no-ff origin/feat/terminal-workflow -m "Merge terminal workflow"
+terminal_merge=$(git rev-parse HEAD)
+printf 'Keep this merge ID: %s\n' "$terminal_merge"
+tests/run.sh --print-output-on-failure
+git push origin main
+```
 
-Also test Prefix d in a single fresh window. Record whether an extra zsh prompt
-appears, whether the window closes and whether Ghostty quits. If a prompt remains,
-inspect the client exit status and nested shells before changing any settings.
-For Zen or another app, compare the red close button with Cmd+Q while watching
-Activity Monitor. Verify locally whether that app has its own close preference.
+### Go back
 
-## 3. Why the changes work
+Before merging, cleanup of the isolated trial is enough. After merging,
+verify the printed merge ID in the same shell. This reverts the **whole**
+terminal workflow merge on main, preserving later history. To drop just one
+commit instead, use `git revert --no-edit f74eeca` for swap recovery or the matching ID above on
+clean main. Review and retest before pushing.
 
-### Startup and exit
+```sh
+cd ~/dotfiles
+git switch main
+git show -s --format='%h %p %s' "$terminal_merge"
+git revert -m 1 "$terminal_merge"
+tests/run.sh --print-output-on-failure
+git push origin main
+```
 
-Ghostty normally launches a login shell on macOS. The outer zsh reads .zprofile
-before .zshrc. Previously it ran attach, tried new when attach failed, then
-continued startup after the client returned. That explains the extra prompt.
-The Linux profile did the same at the end of .zshrc. Linux now checks earlier,
-before prompt plugins can temporarily redirect the terminal.
-
-Both profiles use `tmux new-session -A -s "$USER"`. A successful client return
-exits the waiting shell. A failed return prints a warning and continues into zsh.
-This leaves one waiting process during use. Plain `exec` would replace the shell
-entirely, removing its ability to resume after tmux itself fails. Missing tmux,
-noninteractive shells, redirected input or output, an existing TMUX value,
-a nonempty NO_TMUX or a nonempty zsh command string bypass automatic attachment.
-The policy applies to eligible interactive terminals, including remote logins.
-Set `NO_TMUX=1` in the launching environment to opt out. Use `NO_TMUX=1 zsh -l`
-from a plain shell to test it. Run `/bin/zsh -f` for recovery without ordinary
-user startup files. A config error can be nonfatal, so also inspect tmux messages.
-
-The terminal owns the outer shell's terminal connection. Outer zsh launches
-the client. The independent server manages sessions, windows and panes, which
-are logical objects. It starts pane shells. A pane shell can launch Neovim,
-a test runner or a server. Closing a client normally leaves that server running
-with destroy-unattached off. Ending the last shell in a pane usually closes
-that pane, then an empty window, then an empty session. Closing the last
-session ends the client. A nonzero return may deliberately leave a recovery
-prompt. Detaching at the end of a day is usually the simpler operation.
-
-### What changed and what stayed
-
-| File under stow | Earlier behavior | Review branch |
-|---|---|---|
-| zsh/.zprofile | Early Ctrl+F binding, attach or new and return to shell | Remove duplicate binding, attach or create with success exit and failure recovery |
-| zsh/.zshrc | j fallback used command substitution around a directory change | j changes this shell, fzd forces the chooser, ff accepts a query, tm can reattach |
-| linux-zsh/.zshrc | Late auto-start and separate widget | Early guarded startup, same navigation, query and Ctrl+F behavior, named aliases |
-| Both tmux profiles | Two chooser keys, unconfirmed pane cleanup | Keep s and m, confirm e/X/Q, stay attached when possible, add K, align Tab and direct picker windows |
-| Both tmux-sessionizer scripts | Different directory filters and cancellation handling | Keep platform naming, prune common large trees, accept a query, support print-only and help |
-| ghostty/.config/ghostty/config | No explicit last-window policy | Quit after the last surface, retain confirmation default |
-| linux-ghostty | Uses documented Linux default | No change |
-
-Mac tmux previously set escape-time to 1000 then 0. The second value remains.
-The earlier shell binding could be reset by zsh-vi-mode. The Mac widget stays
-in zvm_after_init. Inside tmux the root Ctrl+F mapping wins over both the shell
-and Neovim. The existing Neovim mapping is unchanged. Ctrl+Q there runs :q.
-Use Enter or Backspace for your configured editor scrolling. The picker
-bindings now use tmux's own new-window command instead of starting another
-tmux command through run-shell. Ctrl+F at a plain prompt saves pending single-line
-input with the zsh line editor and restores it on the next prompt. During a
-continuation prompt, finish the multiline command first. The startup guard
-checks the zsh evaluation context so manually sourcing the block from the
-prompt cannot start a new client and exit the shell on detach.
-
-The desktop mapping, swapfile setting, installer, services, OS shortcuts and
-plugins are unchanged. The existing Mac tksa is still dangerous. Linux does
-not gain a kill-server alias. Both platforms retain separate startup and
-clipboard files. The sessionizer must be linked at ~/.local/bin/tmux-sessionizer.
-The two project pickers still scan HOME on demand. No cache, new plugin or
-background watcher was added.
-
-### What to close
-
-| Intent | Action | Remaining work |
-|---|---|---|
-| Look up a reference | Cmd+2, then Cmd+3 | Editor and jobs stay live |
-| Save the current file | `:w` | Editor stays open |
-| Save all changed buffers | `:wa` and inspect errors | Unwritable or unnamed buffers need attention |
-| Finish an editor window | `ZZ` or `:wq` | Shell returns when the editor exits |
-| Leave this development environment | Prefix d after saving | Session remains under normal settings |
-| Finish one shell | `q` and Enter | Other panes normally continue |
-| Delete a session | Prefix X and y | Other sessions survive, unshared work in this one can be lost |
-| Quit only the front app | Cmd+Q | Independent tmux jobs can still consume resources |
-| End everything for a reboot | Save each editor, stop important jobs cleanly | On-disk files remain, live processes end |
-
-The red close button closes a window. The application decides whether to quit
-after the last one. The system preference “Close windows when quitting an
-application” controls reopening. It does not force every app to quit on close.
-For apps used every few minutes, switch desktops or use Cmd+Tab. Quit idle
-heavy apps with Cmd+Q. Keep Ghostty confirmation at its default true, which
-can warn depending on the process and shell integration. It is not a file save
-or an unconditional warning. Do not count on a prompt protecting unsaved edits.
-
-On the 24 GB laptop, check Activity Monitor → Memory. Compare Ghostty, Zen and
-its helpers, tmux, nvim, language servers and Python before and after detaching.
-Look at memory pressure, CPU and energy use. Green pressure usually needs no
-cleanup. Investigate sustained yellow or red. Avoid assuming any fixed RAM
-saving. A detached model server can use far more memory than its terminal.
-Stop it in its own pane when finished. Closing the terminal alone may achieve
-little. For a quick snapshot use `ps -axo pid,ppid,rss,comm`. Shared pages can
-make summed RSS misleading.
-
-Neovim options.lua disables swap files. Detaching keeps unsaved buffers only
-while the editor process remains alive. A crash, session kill or restart can
-lose them. Persistent undo, when enabled, is saved on writes. It cannot be
-relied on for changes since the last write. Review swap recovery separately
-if desired. Skip tmux-resurrect for now. Restoring layouts cannot recreate
-arbitrary process memory. The built-in chooser plus the existing directory
-picker covers ordinary project changes.
-
-### Count the actual input
-
-One chord counts as one keystroke. Physical counts include each modifier
-pressed separately. These examples assume a US layout, Normal mode, a named
-writable file, no extra prompts and a single relevant window.
-
-| Task | Old sequence | New sequence | Chords or keystrokes | Physical presses |
-|---|---|---|---|---|
-| List current sessions | tls Enter | Prefix s | 4 → 2 | 4 → 3 |
-| Delete current dotfiles session from shell | tks space dotfiles Enter | Prefix X y | 13 → 3 | 13 → 5 |
-| Delete all except current | tmux kill-session -a Enter | Prefix Q y | 21 → 3 | 21 → 5 |
-| Save and leave the screen | :wq Enter, q Enter, Cmd+Q | :w Enter, Prefix d | 7 → 5 | 9 → 7 |
-| Same with a second q Enter | As above plus outer exit | :w Enter, Prefix d | 9 → 5 | 11 → 7 |
-| Temporarily look away | Same seven-key exit sequence | Cmd+2 | 7 → 1 | 9 → 2 |
-
-Detaching and switching intentionally preserve more work than exiting. Add
-another chord to return from the browser. Session selection, additional prompts
-and file errors vary. The shortcut for previous session already took two strokes
-on the Mac. Linux gains the same shortcut.
-
-## 4. Results and release decision
-
-Linux cloud run with Bats 1.11.1 in a temporary tools directory. The original
-runner first stopped because Bats was missing. After provisioning Bats outside
-the repo, the same runner completed against a GitHub file snapshot containing
-the active configs, installers, package lists, scripts and tests. The frozen
-archive, personal exports and unrelated files were not all downloaded. Git
-inventory checks cover the local snapshot only.
-
-| Stage | Cases | Passed | Failed | Skipped |
-|---|---:|---:|---:|---:|
-| Before | 97 | 79 | 0 | 18 |
-| Terminal changes | 102 | 83 | 0 | 19 |
-| With Ghostty policy test | 103 | 84 | 0 | 19 |
-| Final keyboard and picker review | 106 | 87 | 0 | 19 |
-
-Skipped cases include missing expect, ShellCheck, Lua/luac, tmux and a root-only
-test. Real zsh ran in a pseudo-terminal against extracted startup logic and a
-fake tmux command. Picker tests used stand-ins for fzf and tmux. They exercised
-queries, cancellation, spaces, navigation and help. The final regression test
-sends a real Ctrl+F byte to a zsh line editor in vi mode using the extracted
-widget. It substitutes a harmless function for the actual picker and checks
-that the original partial command can be completed. Static checks read the
-bindings and Ghostty policy. They cannot demonstrate real keystrokes. The real
-client test uses a private socket with a disposable HOME and should run where
-tmux is installed. The graphical checks, real plugin interactions, browser
-behavior and memory readings remain pending.
-
-### Rollback
-
-Until activated, keep using the original checkout. Review `git worktree list`.
-When the review worktree is clean and no longer needed, return to ~/dotfiles
-and run `git worktree remove "$review"` from the shell where review was set.
-No forced cleanup. If the changes have been committed to an active branch,
-inspect `git log --oneline` first and revert just the relevant reviewed commit,
-newest first if undoing both. Preserve other work. Remove the added Ghostty
-last-window setting to return to the platform default.
-
-Reloading a file cannot remove stale tmux bindings by itself. If you confirmed
-X, Q and K were previously unbound, remove only these additions with
-`tmux unbind-key X`, `tmux unbind-key Q` and `tmux unbind-key K`. Restore the
-prior detach-on-destroy value (normally `tmux set -g detach-on-destroy on`),
-then source the original ~/.tmux.conf to restore e and the picker. On Linux
-also restore the former Tab binding, or unbind it if originally absent. Restore
-any local overrides from your recorded baseline. A fresh login tests the old
-startup behavior. Do not kill a live server to reload settings. Rollback
-cannot recover destroyed processes.
-
-### Paste this into Codex at home
-
-> Review BipinBelbase/dotfiles branch feat/terminal-workflow. Read AGENTS.md,
-> docs/CUTOVER_REPORT.md, docs/YABAI_TROUBLESHOOTING.md and both tmux guides.
-> Preserve my live ~/dotfiles checkout, local changes, symlinks and working sessions.
-> Use an isolated worktree and disposable server. Compare installed and proposed
-> files, show exact conflicts, run tests/run.sh, and report pass/fail/skip counts.
-> Check real zsh startup and failure recovery, Ctrl+F, Prefix f, ff with a query,
-> j, fzd, Prefix K and ?, confirmation cancellation, last-session exit and detach.
-> Verify actual keyboard focus, Ghostty config precedence and last-window exit
-> with me. Record what you could not test. Keep Ctrl+Space unless a real conflict
-> is demonstrated. Show me the smallest diff for any fix and a rollback path.
-> Ask before applying to the live checkout, installing tools, restarting services,
-> changing OS settings, merging or pushing. Never kill my normal server.
-
-### Primary references and workflow comparisons
-
-- [tmux manual](https://man.openbsd.org/tmux.1) and [default key bindings](https://github.com/tmux/tmux/blob/master/key-bindings.c)
-- [tmux getting started](https://github.com/tmux/tmux/wiki/Getting-Started), [sessionizer](https://github.com/ThePrimeagen/tmux-sessionizer) and [tmux-resurrect](https://github.com/tmux-plugins/tmux-resurrect)
-- [zsh startup files](https://zsh.sourceforge.io/Doc/Release/Files.html) and [exec semantics](https://zsh.sourceforge.io/Doc/Release/Shell-Grammar.html)
-- [Ghostty login shells](https://ghostty.org/docs/help/macos-login-shells) and [configuration](https://ghostty.org/docs/config/reference)
-- [Apple application quitting](https://support.apple.com/guide/mac-help/mchl834d18c2/mac), [keyboard shortcuts](https://support.apple.com/102650) and [Activity Monitor memory](https://support.apple.com/guide/activity-monitor/actmntr1004/mac)
-- [Neovim editing](https://neovim.io/doc/user/editing/), [recovery](https://neovim.io/doc/user/recover/) and [undo](https://neovim.io/doc/user/undo/)
+A fresh login and a fresh tmux server pick up the restored defaults. Reloading
+an old server can leave stale bindings. Save work and let sessions end normally.
+Never kill the live server to reload. A Git revert cannot recover a killed job.

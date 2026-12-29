@@ -49,7 +49,7 @@ run_isolated() {
   run env -i HOME="$HOME" CALLS="$CALLS" TMUX=/tmp/fake,1,0 PATH="$STUB_BIN" "$LINUX_BIN/tmux-sessionizer"
   assert_status 0
   grep -Fx "tmux new-session -ds my_project_v2 -c $HOME/code/my.project:v2" "$CALLS"
-  grep -Fx "tmux switch-client -t my_project_v2" "$CALLS"
+  grep -Fx "tmux switch-client -t =my_project_v2" "$CALLS"
 }
 
 @test "Linux sessionizer: a pick made before the directory scan finishes still opens" {
@@ -75,7 +75,7 @@ run_isolated() {
   run env -i HOME="$HOME" CALLS="$CALLS" TMUX=/tmp/fake,1,0 PATH="$STUB_BIN" "$MAC_SESSIONIZER"
   assert_status 0
   grep -Fx "tmux new-session -ds my_project_v2 -c $HOME/code/my.project:v2" "$CALLS"
-  grep -Fx "tmux switch-client -t my_project_v2" "$CALLS"
+  grep -Fx "tmux switch-client -t =my_project_v2" "$CALLS"
 }
 
 @test "Mac sessionizer: cancelling the picker does nothing" {

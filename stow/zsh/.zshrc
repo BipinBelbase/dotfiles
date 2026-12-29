@@ -7,7 +7,6 @@
 # jo <CR> find fild and open in the vim
 
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
-echo "......"
 # Set VI mode (this must be early)
 set -o vi
 
@@ -40,7 +39,7 @@ plugins=(
 )
 
 # Source Oh My Zsh (this will load plugins, themes, etc.)
-source $ZSH/oh-my-zsh.sh
+[[ -r $ZSH/oh-my-zsh.sh ]] && source "$ZSH/oh-my-zsh.sh"
 
 # Wrapper function to update Brewfile after brew install/uninstall
 function brew() {
@@ -63,16 +62,13 @@ function brew() {
 # ——————————————————————————————
 
 
-function nvim() {
-  :
-  echo "Please vim command"
-}
-
-# Detect OS and alias vim accordingly
-if [[ "$OSTYPE" == "linux-gnu"* ]]; then
-  alias vim='/usr/bin/nvim'       # Linux typical path
-elif [[ "$OSTYPE" == "darwin"* ]]; then
-  alias vim="$HOMEBREW_PREFIX/bin/nvim"  # macOS Homebrew path
+# Use PATH so both Homebrew and version managers work. Keep system vim
+# available when Neovim is missing.
+if (( $+commands[nvim] )); then
+  alias vim='nvim'
+  alias v='nvim'
+  export EDITOR="${EDITOR:-nvim}"
+  export VISUAL="${VISUAL:-$EDITOR}"
 fi
 alias ..='cd ..'
 alias python='python3'
@@ -151,27 +147,18 @@ function mkd() {
 	cd "$1"
 }
 function cd() {
-	# Try a normal cd
-	builtin cd "$@" 2> /dev/null
-	if [ $? = 0 ]; then
-		# If we get here cd was successful so do a ls,
-		# but only in a real terminal: eza can hang in scripts
-		if [[ -t 1 ]]; then ls; fi
-	else
-		# If we get here, cd was not successful
-		if [ -f "$1" ]; then
-			# If there is a file there, try and open it in vim
-			# ToDo: smarter open so it will open in zathura if it's a pdf for
-			# example
-			# `command` skips the nvim() function below, which only prints a
-			# reminder; with no $EDITOR set, the old line ran the file itself.
-			command "${EDITOR:-nvim}" "$1"
-		else
-			# Otherwise fail clearly
-			echo "Can't cd"
-		fi
-	fi
-	#updatePath
+  if builtin cd "$@" 2>/dev/null; then
+    # A listing is optional. Its exit status must not decide whether cd worked.
+    if [[ -t 1 ]]; then ls; fi
+    return 0
+  fi
+  if (( $# == 1 )) && [[ -f $1 ]]; then
+    command "${EDITOR:-nvim}" -- "$1"
+  else
+    print -u2 -r -- "Can't cd to $*"
+  fi
+  # Even a successful editor visit must stop 'cd target && run' here.
+  return 1
 }
 
 
@@ -267,7 +254,15 @@ tm() {
 
 alias tma='tmux a'
 alias tas='tmux attach -t'
-alias tks='tmux kill-session -t'
+unalias tks 2>/dev/null
+function tks() {
+  # tmux normally accepts abbreviations, even for destructive commands.
+  if (( $# != 1 )) || [[ -z $1 || $1 == *:* ]]; then
+    print -u2 'Usage: tks FULL_SESSION_NAME'
+    return 2
+  fi
+  tmux kill-session -t "=$1"
+}
 alias tksa='tmux kill-server'
 alias trs='tmux rename-session -t'
 alias tls='tmux ls'
@@ -275,12 +270,12 @@ alias tls='tmux ls'
 # Additional Tools: Powerlevel10k & Plugins
 #############################
 # Load Powerlevel10k theme (installed via Homebrew)
-source "$HOMEBREW_PREFIX/share/powerlevel10k/powerlevel10k.zsh-theme"
-
-source "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
-source "$HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
-
-#############################
+for plugin in powerlevel10k/powerlevel10k.zsh-theme \
+              zsh-autosuggestions/zsh-autosuggestions.zsh \
+              zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+  [[ -r "$HOMEBREW_PREFIX/share/$plugin" ]] && source "$HOMEBREW_PREFIX/share/$plugin"
+done
+unset plugin
 # #############################
 # Load Powerlevel10k Custom Config (if available)
 #############################
@@ -329,10 +324,16 @@ zle -N tmux_sessionizer_widget
 zvm_after_init() {
   # Ctrl+R searches old commands, Ctrl+T files and Alt+C folders. Tab stays as it was.
   local fzf_keys="$HOMEBREW_PREFIX/opt/fzf/shell/key-bindings.zsh"
-  [[ -r $fzf_keys ]] && source "$fzf_keys"
+  if (( $+commands[fzf] )) && [[ -r $fzf_keys ]]; then
+    source "$fzf_keys"
+  fi
   bindkey '^F' tmux_sessionizer_widget
-  bindkey '^Y' autosuggest-accept
+  if (( $+widgets[autosuggest-accept] || $+functions[_zsh_autosuggest_start] )); then
+    bindkey '^Y' autosuggest-accept
+  fi
 }
+# Bare vi mode never calls the plugin hook. Bind the same keys immediately.
+(( $+functions[zvm_init] )) || zvm_after_init
 
 # Enable menu-style completions
 zstyle ':completion:*' menu select
