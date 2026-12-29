@@ -1,0 +1,8 @@
+# category | path relative to stow | platform
+tmux | tmux/shortcuts.txt | all
+zsh | zsh/shortcuts.txt | mac
+zsh | linux-zsh/shortcuts.txt | linux
+neovim | nvim/shortcuts.txt | all
+desktop | skhd/shortcuts.txt | mac
+ghostty | ghostty/shortcuts.txt | mac
+ghostty | linux-ghostty/shortcuts.txt | linux

@@ -1,0 +1,22 @@
+vi mode | Edit shell command with vi keys | -v
+vim file / vim -r file | Open Neovim / recover from swap | vim
+.. / ... | Go up one or two folders | ..,...
+c | Clear terminal | c
+q | Exit current shell | q
+python | Run Python 3 | python
+reload | Reload zsh config | reload
+update | Update system packages for this distro | update
+ls / ll | List files / details | ls,ll
+cat / find | Display file / find paths | cat,find
+reloadtm | Reload tmux config | reloadtm
+tma / tas NAME | Attach a session | tma,tas
+tls | List sessions | tls
+trs OLD NEW | Rename a session | trs
+Ctrl+F | Project picker | ^F
+Ctrl+R | Search command history |
+ff personal api | Search projects with query |
+ff --keys rename | Search all shortcuts |
+j personal api | Change folder using zoxide/fuzzy search |
+fzd | Choose directory |
+tm NAME | Open/create session |
+tks NAME | Immediately close exact session; use with care |

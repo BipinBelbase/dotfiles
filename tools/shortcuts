@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Read-only, portable shortcut guide. A selection is always display text.
+set -u
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P) || exit 1
+index=$root/stow/shortcuts.index
+[[ -f $index ]] || { printf 'Shortcut index missing: %s\n' "$index" >&2; exit 1; }
+command -v fzf >/dev/null || { printf 'Shortcut menu requires fzf.\n' >&2; exit 1; }
+# Avoid unrelated user fzf bindings (including execute actions) in this guide.
+unset FZF_DEFAULT_OPTS FZF_DEFAULT_OPTS_FILE
+case $OSTYPE in darwin*) platform=mac ;; *) platform=linux ;; esac
+
+trim() { local v=$1; v="${v#"${v%%[![:space:]]*}"}"; v="${v%"${v##*[![:space:]]}"}"; printf '%s' "$v"; }
+categories=() files=()
+while IFS= read -r line || [[ -n $line ]]; do
+  line=$(trim "$line")
+  [[ -n $line && $line != \#* ]] || continue
+  IFS='|' read -r category file applies <<<"$line"
+  category=$(trim "$category"); file=$(trim "$file"); applies=$(trim "$applies")
+  [[ $applies == all || $applies == "$platform" ]] || continue
+  case $file in /*|../*|*/../*|*/..) printf 'Invalid shortcut file: %s\n' "$file" >&2; exit 1 ;; esac
+  [[ -f $root/stow/$file ]] || { printf 'Missing shortcut file: %s\n' "$file" >&2; exit 1; }
+  categories+=("$category"); files+=("$root/stow/$file")
+done < "$index"
+(("${#categories[@]}" > 0)) || { printf 'No shortcut categories.\n' >&2; exit 1; }
+
+entries() {
+  local i=$1 line keys meaning _names
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=$(trim "$line")
+    [[ -n $line && $line != \#* ]] || continue
+    IFS='|' read -r keys meaning _names <<<"$line"
+    printf '%-25s %s\n' "$(trim "$keys")" "$(trim "$meaning")"
+  done < "${files[i]}"
+}
+all_entries() {
+  local i
+  for ((i=0;i<${#categories[@]};i++)); do
+    entries "$i" | while IFS= read -r line; do printf '[%s] %s\n' "${categories[i]}" "$line"; done
+  done
+  if [[ -n ${TMUX:-} ]]; then tmux list-keys -T prefix 2>/dev/null | sed 's/^/[tmux live] /'; fi
+}
+safe_status() {
+  case $1 in 0|1|130) return 0 ;; *) printf 'fzf failed (status %s).\n' "$1" >&2; return "$1" ;; esac
+}
+# A query passed by ff --keys is an immediate global search, not a category.
+if (($#)); then
+  fzf --layout=reverse --no-multi --prompt='Shortcuts > ' --header='Enter or Esc closes; nothing runs.' \
+      --query="$*" --bind='J:down,K:up' < <(all_entries) >/dev/null
+  safe_status $?; exit $?
+fi
+
+while :; do
+  choice=$(
+    { printf '%s\n' "${categories[@]}"; [[ -z ${TMUX:-} ]] || printf 'tmux live\n'; } |
+      fzf --layout=reverse --no-multi --prompt='Shortcuts > ' \
+        --header='j/k or arrows move. Enter opens. / searches everything. Esc closes.' \
+        --expect=/ --bind='j:down,k:up,J:down,K:up,change:clear-query'
+  )
+  status=$?
+  if ((status != 0)); then safe_status "$status"; exit $?; fi
+  [[ $choice == *$'\n'* ]] || exit 0
+  key=${choice%%$'\n'*}; category=${choice#*$'\n'}
+  if [[ $key == / ]]; then
+    fzf --layout=reverse --no-multi --prompt='All shortcuts > ' \
+       --header='Type to search. Enter closes; Esc goes back.' \
+       --bind='J:down,K:up' < <(all_entries) >/dev/null
+    status=$?
+  elif [[ $category == 'tmux live' && -n ${TMUX:-} ]]; then
+    fzf --layout=reverse --no-multi --prompt='tmux live > ' \
+       --header='j/k move; / starts literal search; Enter closes; Esc goes back.' \
+       --bind='j:down,k:up,J:down,K:up,change:unbind(j,k,/),/:unbind(j,k,/)' \
+       < <(tmux list-keys -T prefix) >/dev/null
+    status=$?
+  else
+    for ((i=0;i<${#categories[@]};i++)); do [[ ${categories[i]} != "$category" ]] || break; done
+    ((i < ${#categories[@]})) || exit 0
+    fzf --layout=reverse --no-multi --prompt="$category > " \
+       --header='j/k move; / starts literal search; Enter closes; Esc goes back.' \
+       --bind='j:down,k:up,J:down,K:up,change:unbind(j,k,/),/:unbind(j,k,/)' \
+       < <(entries "$i") >/dev/null
+    status=$?
+  fi
+  ((status == 130)) && continue
+  safe_status "$status"; exit $?
+done

@@ -4,7 +4,8 @@
 #   tmux-sessionizer              blocks, or search when nothing else is open
 #   tmux-sessionizer QUERY        search with the query filled in
 #   tmux-sessionizer --print [Q]  print the chosen folder instead of opening it
-#   tmux-sessionizer --keys       searchable shortcut guide
+#   tmux-sessionizer --sessions   open sessions only, even when there is just one
+#   tmux-sessionizer --keys [Q]   searchable shortcut guide
 #
 # The macOS and Linux profiles hold the same file (tests/sessionizer.bats checks).
 # It must run on macOS's own bash 3.2: no associative arrays, no mapfile and no
@@ -13,44 +14,23 @@ set -u
 
 # ---------------------------------------------------------------- shortcut guide
 
-# Only displays text. Never send a selection from here to the shell.
+# Resolve the installed symlink, not the live shell's project directory.
 show_keys() {
-  fzf --layout=reverse --bind='J:down,K:up' --prompt='Keys > ' --header='Prefix = Ctrl+Space, then release. Esc or Enter closes help.' \
-    --query="${1:-}" >/dev/null <<'KEYS'
-Ctrl+F / Prefix f / ff    Open sessions as blocks, the last one already selected
-  Enter                   Blocks: open the selected session
-  h j k l / arrows        Blocks: move left, down, up, right
-  1-9                     Blocks: open that block directly
-  / or type a name        Blocks: search sessions and folders; / starts fresh
-  X, then y               Blocks: delete the selected session
-  Shift+J / Shift+K       Search: down / up (also Ctrl+J / Ctrl+K and arrows)
-  Esc                     Search: back to the blocks. Blocks: close
-ff personal api           Search projects with a query
-j personal api            Change directory here (zoxide first, then fuzzy search)
-fzd                       Browse folders and change directory here
-Ctrl+R                    zsh: search old commands, Enter puts one on the prompt
-Prefix K / ff --keys      Search shortcuts (try ff --keys rename)
-Prefix ?                  List live tmux bindings
-Prefix s / Prefix m       List sessions and switch with Enter
-Prefix Tab                Return to last session
-Prefix n / Prefix p       Next / previous session
-Prefix $                  Rename current session
-Prefix d                  Detach and keep work running
-Prefix X                  Delete current session after confirmation
-Prefix Q                  Delete all OTHER sessions after confirmation
-Prefix c / Prefix 1-9     New window here / select window
-Prefix ,                  Rename window
-Prefix \ / Prefix -       Split left-right / top-bottom
-Prefix h j k l            Focus pane left down up right
-Prefix [ / v / y          Copy mode / select / copy and leave
-Prefix ]                  Paste the latest tmux buffer
-Prefix o                  Open the current folder
-Prefix e                  Delete other panes after confirmation
-Prefix r                  Reload ~/.tmux.conf
-q + Enter                 Exit current zsh shell
-v file / v -r file        Neovim open / recover from swap
-:w / :wa / ZZ             Neovim save / save all / save if changed and close
-KEYS
+  local source=${BASH_SOURCE[0]} target root hops=0
+  while [[ -L $source ]]; do
+    ((++hops <= 20)) || break
+    target=$(readlink "$source") || break
+    if [[ $target == /* ]]; then source=$target
+    else source=$(dirname "$source")/$target
+    fi
+  done
+  root=$(cd -- "$(dirname "$source")/../../../.." 2>/dev/null && pwd -P) || root=''
+  if [[ ! -f $root/stow/shortcuts.index ]]; then root=$HOME/dotfiles; fi
+  if [[ ! -f $root/stow/shortcuts.index ]]; then
+    printf 'Shortcut index missing (stow/shortcuts.index).\n' >&2
+    return 1
+  fi
+  exec "$root/tools/shortcuts" "$@"
 }
 
 # -------------------------------------------------------------- opening a target
@@ -158,7 +138,7 @@ search() {
   fi
   picked=$(fzf --layout=reverse --no-multi --tiebreak=index --prompt='Go to > ' \
     --header="$header" --query="$query" --bind="$bindings" \
-    < <($print_only || list_sessions; list_folders))
+    < <($print_only || list_sessions; $sessions_only || list_folders))
   status=$?
   if ((status != 0)); then
     # No match (1) and Esc (130) are normal. Anything else is a real fzf error.
@@ -173,6 +153,7 @@ search() {
     '~') picked=$HOME ;;
     [~]/*) picked=$HOME/${picked#'~/'} ;;
   esac
+  $sessions_only && return 0
   [[ -n $picked && -d $picked ]] || return 0
   if $print_only; then
     printf '%s\n' "$picked"
@@ -331,6 +312,9 @@ draw_frame() {
   at "$rows" "$left"
   if [[ -n $message ]]; then
     printf '%s%s%s' "$YELLOW" "$message" "$RESET"
+  elif $sessions_only; then
+    printf '%sEnter%s open  %shjkl%s move  %s/%s search  %sx%s delete  %sEsc%s close' \
+      "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET"
   elif ((cols < 64)); then
     printf '%sEnter%s open  %stype%s to search' "$BOLD" "$RESET" "$BOLD" "$RESET"
   else
@@ -413,11 +397,13 @@ blocks() {
       j | J) move "$per_row" ;;
       $'\r' | $'\n') open_session "${ids[selected]}" ;;
       [1-9]) ((key <= ${#ids[@]})) && open_session "${ids[key - 1]}" ;;
-      X) prefix=''; delete_selected || return 0 ;;
+      X) if ! $sessions_only; then prefix=''; delete_selected || return 0; fi ;;
+      x) if $sessions_only; then prefix=''; delete_selected || return 0
+         else search "$prefix$key$typed"; typed='' prefix=''; fi ;;
       $'\003' | $'\033') return 0 ;;
       / | $'\006') search "$typed"; typed='' prefix='' ;;
       [[:cntrl:]]) ;;
-      *) search "$prefix$key$typed"; typed='' prefix='' ;;
+      *) if ! $sessions_only; then search "$prefix$key$typed"; typed='' prefix=''; fi ;;
     esac
   done
 }
@@ -427,18 +413,20 @@ blocks() {
 BOLD=$'\033[1m' DIM=$'\033[2m' REVERSE=$'\033[7m' RESET=$'\033[0m'
 ACCENT=$'\033[36m' YELLOW=$'\033[33m'
 ids=() names=() infos=() folders=() counts=()
-print_only=false saved_stty='' message='' others_open=0
+print_only=false sessions_only=false saved_stty='' message='' others_open=0
 selected=0 top=0 per_row=1 rows=0 cols=0
 header='● = open session   Enter = go   Shift+J/K = down/up   Esc = back'
 
 case ${1:-} in
   --keys)
-    command -v fzf >/dev/null 2>&1 || { printf 'tmux-sessionizer requires fzf.\n' >&2; exit 1; }
-    show_keys "${2:-}"
-    status=$?
-    ((status == 0 || status == 1 || status == 130)) && exit 0
-    printf 'fzf failed (status %s).\n' "$status" >&2
-    exit "$status"
+    shift
+    show_keys "$@"
+    exit $?
+    ;;
+  --sessions)
+    sessions_only=true
+    header='● = open session   Enter = go   Esc = back'
+    shift
     ;;
   --print)
     print_only=true
@@ -449,8 +437,12 @@ case ${1:-} in
 esac
 
 load_sessions
-# Blocks need another session, a real terminal and room to draw. Otherwise search.
-if [[ -z ${1:-} && $others_open -gt 0 && -t 0 && -t 1 ]]; then
+# Project blocks need another session; sessions-only blocks can show just one.
+if $sessions_only && ((${#ids[@]} == 0)); then
+  printf 'No open sessions.\n'
+  exit 0
+fi
+if [[ -z ${1:-} && -t 0 && -t 1 ]] && { $sessions_only || ((others_open > 0)); }; then
   read -r rows cols < <(stty size)
   if ((rows >= 10 && cols >= 30)); then
     blocks

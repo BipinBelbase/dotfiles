@@ -66,7 +66,6 @@ function brew() {
 # available when Neovim is missing.
 if (( $+commands[nvim] )); then
   alias vim='nvim'
-  alias v='nvim'
   export EDITOR="${EDITOR:-nvim}"
   export VISUAL="${VISUAL:-$EDITOR}"
 fi
@@ -214,7 +213,8 @@ ff() {
   local -a args
   if [[ ${1:-} == --keys ]]; then
     shift
-    args=(--keys "$*")
+    args=(--keys)
+    (($#)) && args+=("$*")
   else
     args=("$*")
   fi

@@ -112,3 +112,11 @@ press_keys_with_fzf() {
   refute_output_contains 'broken'
   refute_output_contains 'no such file'
 }
+
+@test "sessions-only picker opens one, two and six sessions; x confirms; Tab stays previous" {
+  press_keys_with_fzf tmux sessions_only
+}
+
+@test "both shortcut bindings open the read-only searchable category menu" {
+  press_keys_with_fzf tmux shortcut_menu
+}

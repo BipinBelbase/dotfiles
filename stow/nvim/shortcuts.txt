@@ -1,0 +1,29 @@
+# Names cover simple vim.keymap.set lines; mode prefixes disambiguate.
+Space Space | Disabled | <leader><leader>
+n / N | Next/previous match centered | n,N
+Ctrl+F | Project picker (inside tmux) |
+Space Y / Space y | Yank to system clipboard | <leader>Y,<leader>y
+Space p | Disabled | <leader>p
+Space pp / Space pn | Paste clipboard / paste without storing | <leader>pp,<leader>pn
+Space pv | Toggle file explorer |
+Space cb | Show diagnostic |
+Space d | Delete without touching clipboard | <leader>d
+J / K (visual) | Move selected lines | J,K
+Enter / Backspace | Scroll down/up | <CR>,<BS>
+J (normal) | Join lines | J
+Ctrl+d / Ctrl+u | Scroll and center | <C-d>,<C-u>
+Space j/k | Next/previous diagnostic | <leader>j,<leader>k
+Space fr | Find and replace |
+Space fR | Recent files |
+Q | Disabled | Q
+Cmd+s | Save file | <D-s>
+Space fs | Save; prompt if unnamed |
+Space rr | Run current file in floating terminal |
+Space tt | Open floating terminal |
+Space rl | Start live-server |
+Space fx | Make file executable | <leader>fx
+Ctrl+q | Close editor window | <C-q>
+Ctrl+arrows | Resize split | <C-Up>,<C-Down>,<C-Left>,<C-Right>
+Ctrl+k | Toggle signature |
+Space e | Open explorer |
+:w / :wa / ZZ | Save / save all / save and close |

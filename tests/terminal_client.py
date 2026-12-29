@@ -55,9 +55,9 @@ def check(config, socket):
         client = subprocess.Popen(command + ["attach", "-t", "alpha"],
                                   stdin=slave, stdout=slave, stderr=slave)
         wait_for(lambda: tmux("list-clients", "-F", "#{session_name}") == "alpha")
-        prompt(b"X", b"n")
+        prompt(b"x", b"n")
         assert sessions() == {"alpha", "beta", "gamma"}
-        prompt(b"X", b"y")
+        prompt(b"x", b"y")
         wait_for(lambda: sessions() == {"beta", "gamma"})
         current = tmux("list-clients", "-F", "#{session_name}")
         assert current in {"beta", "gamma"}
@@ -65,7 +65,14 @@ def check(config, socket):
         assert sessions() == {"beta", "gamma"}
         prompt(b"Q", b"y")
         wait_for(lambda: sessions() == {current})
-        os.write(master, b"\x00d")
+        os.write(master, b"\x00D")
+        assert client.wait(timeout=5) == 0
+        assert sessions() == {current}
+        # Detach must leave the session attachable with the same name.
+        client = subprocess.Popen(command + ["attach", "-t", current],
+                                  stdin=slave, stdout=slave, stderr=slave)
+        wait_for(lambda: tmux("list-clients", "-F", "#{session_name}") == current)
+        os.write(master, b"\x00D")
         assert client.wait(timeout=5) == 0
         assert sessions() == {current}
     finally:

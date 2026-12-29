@@ -18,11 +18,17 @@ setup() {
     grep -F 'BUFFER=' "$rc" | grep -F "'ff'"
     grep -E '^bind -n C-f new-window .*tmux-sessionizer' "$conf"
     grep -E '^bind-key -r f new-window .*tmux-sessionizer' "$conf"
-    grep -E '^bind K new-window .*--keys' "$conf"
+    grep -E '^bind / new-window .*--keys' "$conf"
+    grep -E '^bind \? new-window .*--keys' "$conf"
+    grep -E '^bind d new-window .*--sessions' "$conf"
+    grep -Fx 'bind D detach-client' "$conf"
+    grep -Fx 'unbind X' "$conf"
+    grep -Fx 'unbind K' "$conf"
+    grep -Fx 'bind m choose-session' "$conf"
     grep -Fx 'bind-key Tab switch-client -l' "$conf"
     grep -Fx 'set -g detach-on-destroy off' "$conf"
     [ "$(grep -c 'escape-time' "$conf")" -eq 1 ]
-    for key in X Q e; do
+    for key in x Q e; do
       grep -F "bind $key confirm-before " "$conf"
     done
   done
@@ -33,17 +39,18 @@ setup() {
   stub fzf 'cat >"$CALLS.guide"; echo "kill-session"'
   stub find 'exit 9'
   for prefix in '' linux-; do
-    run "stow/${prefix}tmux/.local/bin/tmux-sessionizer" --keys
+    run "stow/${prefix}tmux/.local/bin/tmux-sessionizer" --keys close
     assert_status 0
-    grep -F 'Prefix X' "$CALLS.guide"
-    grep -F 'Prefix [ / v / y' "$CALLS.guide"
-    grep -F 'v file / v -r file' "$CALLS.guide"
+    grep -F 'P x' "$CALLS.guide"
+    grep -F 'Enter copy mode' "$CALLS.guide"
+    grep -F 'Select / copy text' "$CALLS.guide"
+    grep -F 'vim file / vim -r file' "$CALLS.guide"
     grep -F -- '--bind=J:down,K:up' "$CALLS"
     guide="$REPO_ROOT/docs/config-reference/tmux/REFERENCE.md"
     awk '/^## / { first = ($0 == "## the 7 keys to learn first") }
          first && /^\| / && !/^\| Keys / { rows++ }
          END { exit rows != 7 }' "$guide"
-    grep -F 'Prefix $' "$CALLS.guide"
+    grep -F 'P $' "$CALLS.guide"
     [ -z "$output" ]
     if grep -Eq '^(tmux|find) ' "$CALLS"; then return 1; fi
   done
@@ -54,7 +61,7 @@ setup() {
   stub zoxide 'exit 1'
   stub fzf 'cat >/dev/null; [ -z "$CANCEL_PICK" ] || exit 130; echo "$HOME/Projects/Personal/My API"'
   for prefix in '' linux-; do
-    cp "stow/${prefix}tmux/.local/bin/tmux-sessionizer" "$HOME/.local/bin/"
+    ln -sfn "$REPO_ROOT/stow/${prefix}tmux/.local/bin/tmux-sessionizer" "$HOME/.local/bin/tmux-sessionizer"
     sed -n '/^fzd() {/,/^ff() {/p; /^ff() {/ ,/^}/ { /^ff() {/!p; }' "stow/${prefix}zsh/.zshrc" >"$SANDBOX/nav"
     run zsh -fc '
       source "$SANDBOX/nav" || exit 1
@@ -128,12 +135,12 @@ PY
   command -v zsh >/dev/null || skip "zsh missing"
   stub fzf 'cat >"$CALLS.guide"'
   for prefix in '' linux-; do
-    cp "stow/${prefix}tmux/.local/bin/tmux-sessionizer" "$HOME/.local/bin/"
+    ln -sfn "$REPO_ROOT/stow/${prefix}tmux/.local/bin/tmux-sessionizer" "$HOME/.local/bin/tmux-sessionizer"
     sed -n '/^ff() {/,/^}/p' "stow/${prefix}zsh/.zshrc" >"$SANDBOX/ff"
     run zsh -fc 'source "$SANDBOX/ff"; ff --keys rename session'
     assert_status 0
     grep -F -- '--query=rename session' "$CALLS"
-    grep -F 'Rename current session' "$CALLS.guide"
+    grep -F 'Rename session' "$CALLS.guide"
     if grep -q '^tmux ' "$CALLS"; then return 1; fi
     : >"$CALLS"
   done

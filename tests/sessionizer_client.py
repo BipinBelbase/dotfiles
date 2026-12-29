@@ -424,7 +424,81 @@ def no_fzf(lab):
     lab.lands_on("one")
 
 
-SCENARIOS = {f.__name__: f for f in (
+def sessions_only(lab):
+    """One session still shows blocks, letters don't search, x confirms."""
+    lab.start("one")
+    lab.keys("C-Space", "d")
+    lab.shows("Open sessions")
+    lab.shows("x delete")
+    lab.keys("a", "b", "c", "X")
+    lab.shows("Open sessions")
+    assert lab.sessions() == {"one"}
+    lab.keys("Escape")
+    lab.lands_on("one")
+    for name in ("two", "three", "four", "five", "six"):
+        lab.inner("new-session", "-ds", name)
+        if name == "two":
+            lab.keys("C-Space", "d")
+            lab.shows("Open sessions")
+            lab.keys("Escape")
+            lab.lands_on("one")
+    lab.keys("C-Space", "d")
+    lab.shows("Open sessions")
+    lab.shows("6 one")
+    lab.keys("x")
+    lab.shows("Delete ")
+    lab.keys("n")
+    lab.shows("x delete")
+    assert len(lab.sessions()) == 6
+    lab.keys("x")
+    lab.shows("Delete ")
+    lab.keys("y")
+    lab.until(lambda: len(lab.sessions()) == 5, "one session deleted")
+    lab.keys("/")
+    lab.shows("Go to >")
+    lab.keys("-l", "alexandria")
+    lab.shows("alexandria")
+    assert "~/Projects/alexandria" not in lab.screen()
+    lab.keys("Escape")
+    lab.shows("Open sessions")
+    lab.keys("Escape")
+    lab.lands_on("one")
+    lab.inner("switch-client", "-c", lab.clients()[0], "-t", "two" if "two" in lab.sessions() else "three")
+    target = lab.current()
+    lab.keys("C-Space", "Tab")
+    lab.lands_on("one")
+    lab.keys("C-Space", "Tab")
+    lab.lands_on(target)
+
+
+def shortcut_menu(lab):
+    lab.start("one")
+    for key in ("/", "?"):
+        lab.keys("C-Space", key)
+        lab.shows("Shortcuts >")
+        lab.keys("j", "Enter")
+        lab.shows("zsh >")
+        lab.keys("Escape")
+        lab.shows("Shortcuts >")
+        lab.keys("Escape")
+        lab.hides("Shortcuts >")
+    lab.keys("C-Space", "/")
+    lab.shows("Shortcuts >")
+    lab.keys("/")
+    lab.shows("All shortcuts >")
+    lab.keys("-l", "jk")
+    lab.shows("jk")
+    lab.keys("Escape")
+    lab.shows("Shortcuts >")
+    lab.keys(*(["j"] * 10), "Enter")
+    lab.shows("tmux live >")
+    lab.keys("Escape")
+    lab.shows("Shortcuts >")
+    lab.keys("Escape")
+    lab.hides("Shortcuts >")
+
+
+SCENARIOS = {f.__name__: f for f in (sessions_only, shortcut_menu,
     burst,
     layout, moving, numbers, delete, delete_here, typing, search_moves, only_session, same_name,
     renamed, type_ahead, odd_names, many, narrow, tiny, two_windows, outside, hang_up, new_window, no_fzf)}

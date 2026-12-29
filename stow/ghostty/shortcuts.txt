@@ -1,0 +1,4 @@
+Cmd+n | New window (Ghostty default) |
+Cmd+t | New tab (Ghostty default) |
+Cmd+w | Close surface (Ghostty default) |
+Cmd+q | Quit app (Ghostty default) |

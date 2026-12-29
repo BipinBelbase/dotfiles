@@ -1,0 +1,32 @@
+vim file / vim -r file | Open Neovim / recover from swap | vim
+.. | Go to parent folder | ..
+python | Run Python 3 | python
+ai | Start Claude CLI | ai
+reloadtm | Reload tmux config | reloadtm
+lg | Open lazygit | lg
+c | Clear terminal | c
+app | List applications | app
+poweroff / reboot | Shut down / reboot machine; use with care | poweroff,reboot
+sleepnow | Sleep Mac | sleepnow
+battery | Show battery status | battery
+ls / ll | List files / details | ls,ll
+cat / find | Display file / find paths | cat,find
+apple | Show system details | apple
+help | Open navi help | help
+linux | Connect to configured server | linux
+reload | Reload zsh config | reload
+back | Previous directory | back
+q | Exit current shell | q
+tma / tas NAME | Attach a tmux session | tma,tas
+tksa | Immediately kills entire tmux server; avoid | tksa
+trs OLD NEW | Rename session | trs
+tls | List sessions | tls
+Ctrl+F | Open project picker | ^F
+Ctrl+Y | Accept autosuggestion when installed | ^Y
+Ctrl+R | Search command history; Enter recalls, Enter runs |
+ff personal api | Search projects with a query |
+ff --keys rename | Search all shortcuts |
+j personal api | Change folder using zoxide or fuzzy search |
+fzd | Choose folder and change directory |
+tm NAME | Open/create session |
+tks NAME | Immediately close exact session; use with care |

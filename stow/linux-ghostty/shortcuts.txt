@@ -1,0 +1,3 @@
+Ctrl+Shift+n | New window (Ghostty default) |
+Ctrl+Shift+t | New tab (Ghostty default) |
+Ctrl+Shift+w | Close surface (Ghostty default) |
