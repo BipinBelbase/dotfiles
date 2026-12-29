@@ -17,7 +17,7 @@ final class ResultButton: NSButton {
 final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     let panel = Panel(contentRect: NSRect(x: 0, y: 0, width: 790, height: 390),
                       styleMask: [.borderless], backing: .buffered, defer: false)
-    let input = NSTextField(frame: NSRect(x: 24, y: 324, width: 620, height: 38))
+    let input = NSTextField(frame: NSRect(x: 56, y: 340, width: 580, height: 30))
     let badge = NSTextField(labelWithString: "")
     let hint = NSTextField(labelWithString: "")
     let body = NSView(frame: NSRect(x: 20, y: 54, width: 750, height: 252))
@@ -45,15 +45,41 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.hasShadow = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        let surface = NSVisualEffectView(frame: panel.contentLayoutRect)
+        surface.material = .popover
+        surface.blendingMode = .behindWindow
+        surface.state = .active
+        surface.wantsLayer = true
+        surface.layer?.cornerRadius = 22
+        surface.layer?.cornerCurve = .continuous
+        surface.layer?.masksToBounds = true
+        panel.contentView = surface
+
+        let icon = NSImageView(frame: NSRect(x: 24, y: 344, width: 23, height: 23))
+        icon.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.contentTintColor = .secondaryLabelColor
+        surface.addSubview(icon)
+        for y in [318, 45] {
+            let line = NSBox(frame: NSRect(x: 0, y: y, width: 790, height: 1))
+            line.boxType = .separator
+            surface.addSubview(line)
+        }
+        input.focusRingType = .none
+        input.isBordered = false
         input.placeholderString = "Search apps, windows or desktops    ·    ? Ask locally"
         input.font = .systemFont(ofSize: 21)
         input.isBezeled = false
         input.drawsBackground = false
         input.delegate = self
-        badge.frame = NSRect(x: 646, y: 335, width: 120, height: 22)
+        badge.frame = NSRect(x: 646, y: 344, width: 120, height: 22)
         badge.alignment = .right
-        badge.font = .boldSystemFont(ofSize: 14)
-        hint.frame = NSRect(x: 25, y: 16, width: 740, height: 22)
+        badge.font = .systemFont(ofSize: 13, weight: .semibold)
+        badge.textColor = .secondaryLabelColor
+        hint.textColor = .secondaryLabelColor
+        hint.frame = NSRect(x: 25, y: 10, width: 740, height: 22)
         for view in [input, badge, hint, body] { panel.contentView?.addSubview(view) }
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             self?.handle(event) == true ? nil : event
@@ -221,7 +247,10 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         body.subviews = []
         let scroll = NSTextView.scrollableTextView()
         scroll.frame = body.bounds
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
         if let view = scroll.documentView as? NSTextView {
+            view.drawsBackground = false
             view.isEditable = false
             view.isSelectable = true
             view.font = .systemFont(ofSize: 17)
@@ -261,19 +290,24 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         b.font = .systemFont(ofSize: 15, weight: .medium)
         b.lineBreakMode = .byTruncatingTail
         b.wantsLayer = true
-        b.layer?.cornerRadius = 10
-        b.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
-        if position == index {
-            b.layer?.borderWidth = 3
-            b.layer?.borderColor = NSColor.controlAccentColor.cgColor
-        }
         body.addSubview(b)
+        b.layer?.cornerRadius = grid ? 14 : 9
+        b.layer?.cornerCurve = .continuous
+        b.effectiveAppearance.performAsCurrentDrawingAppearance {
+            if position == index {
+                b.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.16).cgColor
+                b.layer?.borderWidth = 2
+                b.layer?.borderColor = NSColor.controlAccentColor.cgColor
+            } else if grid {
+                b.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
+            }
+        }
         return b
     }
 
     func render() {
         body.subviews = []
-        badge.stringValue = mode == .type ? "SEARCH" : "NAVIGATE"
+        badge.stringValue = mode == .type ? "Search" : "Navigate"
         hint.stringValue = mode == .type
             ? "↑ ↓ Select     Return Open     Esc Clear / Navigate"
             : "h j k l Move     1–9 / 0 Jump     Return Open     i / Search     Esc Close"
