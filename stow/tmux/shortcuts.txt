@@ -1,5 +1,6 @@
 # key | action | config binding(s)
-Ctrl+Space | Send prefix to a nested client | C-Space
+Ctrl+Space | tmux prefix (P); release before next key |
+P Ctrl+Space | Send prefix to a nested client | C-Space
 P f / Ctrl+F | Open project picker | f,root C-f
 P d | Open sessions-only picker; x asks before deleting | d
 P D | Detach; leave work running | D
@@ -27,5 +28,8 @@ Enter / 1-9 | Picker: open selected or numbered block |
 h/j/k/l / arrows | Picker: move |
 / | Picker: search (sessions and folders in Ctrl+F; sessions only in P d) |
 Shift+X / x | Delete selected session in project / sessions-only picker, then y |
-Shift+J / Shift+K | Search: down/up |
-Esc | Return from search or close picker |
+Shift+J / Shift+K / Ctrl+J / Ctrl+K / arrows | Search: down/up |
+Esc / Ctrl+C | Return from search or close picker |
+Ctrl+F (during search) | Return to blocks, or close if search opened directly |
+x (sessions-only picker) | Ask before deleting selected session |
+/ (shortcut menu) | Search all categories; Enter never executes a command |

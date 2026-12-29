@@ -57,3 +57,74 @@
   run python3 "$REPO_ROOT/tests/shortcut_menu_pty.py" "$REPO_ROOT"
   assert_status 0
 }
+
+@test "catalog detects drift in Neovim options and plugin declarations" {
+  load helpers/common
+  setup_sandbox
+  cp -R "$REPO_ROOT/stow" "$SANDBOX/stow"
+  sed '/^Ctrl+a (N\/I) |/d' "$SANDBOX/stow/nvim/shortcuts.txt" > "$SANDBOX/changed"
+  mv "$SANDBOX/changed" "$SANDBOX/stow/nvim/shortcuts.txt"
+  run python3 "$REPO_ROOT/tests/shortcut_catalog.py" "$SANDBOX"
+  assert_status 1
+  assert_output_contains "missing: <C-a>"
+  cp "$REPO_ROOT/stow/nvim/shortcuts.txt" "$SANDBOX/stow/nvim/shortcuts.txt"
+  sed '/^Space h a \/ Space h h |/d' "$SANDBOX/stow/nvim/shortcuts.txt" > "$SANDBOX/changed"
+  mv "$SANDBOX/changed" "$SANDBOX/stow/nvim/shortcuts.txt"
+  run python3 "$REPO_ROOT/tests/shortcut_catalog.py" "$SANDBOX"
+  assert_status 1
+  assert_output_contains "missing: plugin:<leader>ha"
+}
+
+@test "catalog detects IdeaVim and VS Code shortcut omissions" {
+  load helpers/common
+  setup_sandbox
+  cp -R "$REPO_ROOT/stow" "$SANDBOX/stow"
+  sed '/^Space f f |/d' "$SANDBOX/stow/ideavim/shortcuts.txt" > "$SANDBOX/changed"
+  mv "$SANDBOX/changed" "$SANDBOX/stow/ideavim/shortcuts.txt"
+  run python3 "$REPO_ROOT/tests/shortcut_catalog.py" "$SANDBOX"
+  assert_status 1
+  assert_output_contains "missing: nmap:<leader>ff"
+  cp "$REPO_ROOT/stow/ideavim/shortcuts.txt" "$SANDBOX/stow/ideavim/shortcuts.txt"
+  sed '/^Space y \/ Space Y (N) |/d' "$SANDBOX/stow/vscode/shortcuts.txt" > "$SANDBOX/changed"
+  mv "$SANDBOX/changed" "$SANDBOX/stow/vscode/shortcuts.txt"
+  run python3 "$REPO_ROOT/tests/shortcut_catalog.py" "$SANDBOX"
+  assert_status 1
+  assert_output_contains "missing: vim:normal:space y"
+}
+
+@test "catalog detects missing Fedora Bash binding and missing menu index entry" {
+  load helpers/common
+  setup_sandbox
+  cp -R "$REPO_ROOT/stow" "$SANDBOX/stow"
+  sed '/^Ctrl+F |/d' "$SANDBOX/stow/fedora-bash/shortcuts.txt" > "$SANDBOX/changed"
+  mv "$SANDBOX/changed" "$SANDBOX/stow/fedora-bash/shortcuts.txt"
+  run python3 "$REPO_ROOT/tests/shortcut_catalog.py" "$SANDBOX"
+  assert_status 1
+  assert_output_contains 'missing: \C-f'
+  cp "$REPO_ROOT/stow/fedora-bash/shortcuts.txt" "$SANDBOX/stow/fedora-bash/shortcuts.txt"
+  sed '/^ideavim |/d' "$SANDBOX/stow/shortcuts.index" > "$SANDBOX/changed"
+  mv "$SANDBOX/changed" "$SANDBOX/stow/shortcuts.index"
+  run python3 "$REPO_ROOT/tests/shortcut_catalog.py" "$SANDBOX"
+  assert_status 1
+  assert_output_contains "ideavim/shortcuts.txt"
+}
+
+@test "global shortcut search includes editor and shell categories without executing entries" {
+  load helpers/common
+  setup_sandbox
+  export PATH="$STUB_BIN:$PATH"
+  unset TMUX
+  stub fzf 'cat > "$CALLS.guide"; exit 0'
+  run "$REPO_ROOT/tools/shortcuts" editor
+  assert_status 0
+  grep -F '[neovim]' "$CALLS.guide" | grep -F 'Harpoon'
+  grep -F '[tmux]' "$CALLS.guide" | grep -F 'Open sessions-only'
+  grep -F '[zsh]' "$CALLS.guide" | grep -F 'Open Neovim'
+  if [[ "$(uname -s)" == Darwin ]]; then
+    grep -F '[ideavim]' "$CALLS.guide" | grep -F 'project'
+    grep -F '[vscode (repository snapshot)]' "$CALLS.guide" | grep -F 'Save'
+    grep -F '[desktop]' "$CALLS.guide" | grep -F 'ChatGPT Dot'
+  else
+    grep -F '[fedora bash]' "$CALLS.guide" | grep -F 'Open Neovim'
+  fi
+}

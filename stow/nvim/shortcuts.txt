@@ -1,29 +1,94 @@
-# Names cover simple vim.keymap.set lines; mode prefixes disambiguate.
-Space Space | Disabled | <leader><leader>
-n / N | Next/previous match centered | n,N
-Ctrl+F | Project picker (inside tmux) |
-Space Y / Space y | Yank to system clipboard | <leader>Y,<leader>y
-Space p | Disabled | <leader>p
-Space pp / Space pn | Paste clipboard / paste without storing | <leader>pp,<leader>pn
-Space pv | Toggle file explorer |
-Space cb | Show diagnostic |
-Space d | Delete without touching clipboard | <leader>d
-J / K (visual) | Move selected lines | J,K
-Enter / Backspace | Scroll down/up | <CR>,<BS>
-J (normal) | Join lines | J
-Ctrl+d / Ctrl+u | Scroll and center | <C-d>,<C-u>
-Space j/k | Next/previous diagnostic | <leader>j,<leader>k
-Space fr | Find and replace |
-Space fR | Recent files |
-Q | Disabled | Q
-Cmd+s | Save file | <D-s>
-Space fs | Save; prompt if unnamed |
-Space rr | Run current file in floating terminal |
-Space tt | Open floating terminal |
-Space rl | Start live-server |
-Space fx | Make file executable | <leader>fx
-Ctrl+q | Close editor window | <C-q>
-Ctrl+arrows | Resize split | <C-Up>,<C-Down>,<C-Left>,<C-Right>
-Ctrl+k | Toggle signature |
-Space e | Open explorer |
-:w / :wa / ZZ | Save / save all / save and close |
+# Personal mappings first. N = Normal, I = Insert, V = Visual.
+Space f s (N/V) | Save; ask for a filename if unnamed | <leader>fs
+Cmd+s (N) | Save if the terminal delivers Cmd+s | <D-s>
+Space e (N) | Open Snacks Explorer | <leader>e
+Space p v (N) | Toggle Netrw explorer; Snacks may intercept | <leader>pv
+Space f F (N) | Search files under home including hidden files | plugin:<leader>fF
+Space f r (N) | Replace current word throughout file | <leader>fr
+Space f R (N) | Recent files; reapplied after Telescope loads | <leader>fR
+Ctrl+F (N) | Project picker in tmux; tmux normally intercepts | <C-f>
+Space f x (N) | Make current file executable; filename quoting is limited | <leader>fx
+Ctrl+q (N) | Close editor window; unsaved buffers can block it | <C-q>
+Space Space (N) | Disabled; use Space f f | <leader><leader>
+Space y (N/V) | Yank motion or selection to system clipboard | <leader>y
+Space Y (N) | Yank line to system clipboard | <leader>Y
+Space p p (N/V) | Paste from system clipboard | <leader>pp
+Space p n (V) | Replace selection without storing deleted text | <leader>pn
+Space p (N) | No standalone action | <leader>p
+Space d (N/V) | Delete without changing yank register | <leader>d
+Ctrl+a (N/I) | Select whole file; leaves Insert mode | <C-a>
+Ctrl+y (N) | Redo | <C-y>
+J (N) | Join next line and preserve cursor position | J
+J / K (V) | Move selected lines down/up | J,K
+Enter (N/V) | Scroll half page down and center | <CR>
+Backspace (N) | Scroll half page up and center | <BS>
+Backspace (V) | Move selection cursor up 16 lines | <BS>
+Ctrl+d / Ctrl+u (N) | Scroll and center | <C-d>,<C-u>
+n / N (N) | Next/previous search match centered | n,N
+Q (N) | Disabled | Q
+Space h a / Space h h | Harpoon: pin file / open list | plugin:<leader>ha,plugin:<leader>hh
+Space 1-5 | Jump to pinned file | plugin:<leader>1,plugin:<leader>2,plugin:<leader>3,plugin:<leader>4,plugin:<leader>5
+Space H | Disabled Harpoon default | plugin:<leader>H
+Ctrl+n / Ctrl+p (I) | Blink next/previous suggestion | blink:<C-n>,blink:<C-p>
+Ctrl+y / Ctrl+e (I) | Blink accepts/cancels suggestion | blink:<C-y>,blink:<C-e>
+Ctrl+Space (I) | No Blink action; intercepted by tmux prefix | blink:<C-space>
+Ctrl+k (N) | Toggle LSP signature help | <C-k>
+Ctrl+n (signature) | Cycle function signatures when active | signature:<C-n>
+Space c b (N) | Show diagnostic at cursor | <leader>cb
+Space j/k (N) | Next/previous diagnostic | <leader>j,<leader>k
+Ctrl+arrows (N) | Resize split by two | <C-Up>,<C-Down>,<C-Left>,<C-Right>
+Space c u | Toggle UndoTree | plugin:<leader>cu
+Space r r | Save and run current file in float | <leader>rr
+Space t t | Open floating shell | <leader>tt
+Space r l | Start a detached live-server session | <leader>rl
+Ctrl+backslash then Ctrl+n | Leave terminal input; q closes shell float |
+q (float, N) | Close shell float; use :close for run output if q fails | q
+Space D b / D B | Debug: toggle/set conditional breakpoint (requires adapter) |
+Space D c / Space D a / Space D C | Debug: continue/run with args/run to cursor |
+Space D i / D O / D o | Debug: step into/over/out |
+Space D j / D k / D g | Debug: down/up stack/go to line |
+Space D l / D P / D r | Debug: last config/pause/REPL |
+Space D s / D t / D w | Debug: current session/terminate/hover |
+Space D u / D e | Debug: UI/evaluate expression |
+Space D P t / D P c | Python debugger: test method/class |
+# Frequently used inherited LazyVim keys; plugin/language availability varies.
+Space f f / Space f g | Find project files/Git-tracked files (inherited) |
+Space f c / Space f n | Find config/new buffer (inherited) |
+Space , / Space f b | Switch recent buffers (inherited) |
+Space / / Space s g | Find text in project (inherited) |
+Space s w / Space s b | Search word or selection/buffer lines (inherited) |
+Space s s / Space s S | Document/workspace symbols with LSP (inherited) |
+Space s R | Resume last picker (inherited) |
+H / L (N) | Previous/next buffer (inherited) |
+Space b d / Space b o | Close buffer/other buffers (inherited) |
+g d / g D / g r | Definition/declaration/references with LSP (inherited) |
+g I / g y / K | Implementation/type definition/hover with LSP (inherited) |
+Space c r / Space c R | Rename symbol/file with LSP (inherited) |
+Space c a / Space c o | Code action/organize imports (inherited) |
+Space c f | Format document or selection (inherited) |
+Space c v | Select Python environment if available (inherited) |
+Space x x / Space x X | Workspace/current buffer diagnostics (inherited) |
+[d / ]d / [e / ]e | Previous/next diagnostic or error (inherited) |
+Space g g / Space g G | Lazygit: root/current directory (inherited) |
+Space g c / Space g l | Commit history (inherited) |
+Space g o / [h / ]h | Toggle mini.diff overlay/previous/next hunk (inherited) |
+g h / g H | Apply/stage or reset selected hunk; reset discards edits (inherited) |
+Space r s / Space r i | Refactoring menu/inline variable (inherited) |
+Space r f / Space r x | Extract function/variable (inherited) |
+Ctrl+w then h/j/k/l | Move between editor splits (built-in) |
+Space - / Space vertical bar | Split below/right (inherited) |
+Space w d / Space w m | Close split/toggle zoom (inherited) |
+Space f t / Space f T | Terminal at project root/current dir (inherited) |
+Space Tab Tab / Space Tab d | New/close editor tab page (inherited) |
+Space q q | Quit all editor windows; respects unsaved changes (inherited) |
+Space s k / Space ? | Search live keymaps/buffer key help (inherited) |
+:verbose nmap KEY / :map | Inspect actual mapping and its source (built-in) |
+:w / :wa / ZZ | Save/save all/save and close (built-in) |
+Ctrl+o / Ctrl+i | Jump backward/forward (built-in) |
+Ctrl+r / u | Redo/undo (built-in) |
+v / V / Ctrl+v | Character/line/block selection (built-in) |
+ciw / diw / yiw | Change/delete/yank inside word (built-in) |
+/text / ?text | Search forward/backward (built-in) |
+gcc / visual gc | Comment line/selection (built-in) |
+# See the full Neovim REFERENCE.md and docs/reference-keymap-inventory.md;
+# inherited and buffer-local mappings can vary after plugins and LSP load.

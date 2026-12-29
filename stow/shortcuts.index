@@ -6,3 +6,6 @@ neovim | nvim/shortcuts.txt | all
 desktop | skhd/shortcuts.txt | mac
 ghostty | ghostty/shortcuts.txt | mac
 ghostty | linux-ghostty/shortcuts.txt | linux
+ideavim | ideavim/shortcuts.txt | mac
+vscode (repository snapshot) | vscode/shortcuts.txt | mac
+fedora bash | fedora-bash/shortcuts.txt | linux

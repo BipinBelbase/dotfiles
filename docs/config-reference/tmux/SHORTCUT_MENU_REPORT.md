@@ -42,6 +42,52 @@ A cloud socket failure is not evidence that the real tmux behavior works.
 Neither native macOS checks nor hosted CI were started. The full suite on
 your Mac and the true keyboard checks below remain required.
 
+## Expanded catalog audit (Dec 29)
+
+Rechecked the active repository files, not the legacy archive. The index now
+contains ten platform-specific catalogs with 309 searchable rows (grouped
+shortcuts and commands, not 309 distinct bindings).
+
+| Tool | Coverage checked against |
+| --- | --- |
+| tmux | 36 literal binding identifiers in each profile, picker modes and built-in keys |
+| zsh | 29 Mac and 19 Linux alias/key identifiers, plus callable commands |
+| yabai/skhd | 53 active skhd bindings; the desktop map and system defaults are separate |
+| Neovim | 55 literal/custom plugin identifiers across Lua config and plugins, including multiline maps, Harpoon, Blink, signature help and UndoTree; common inherited editing/LSP/debug keys are labeled |
+| IdeaVim | 58 declared mapping identifiers, including normal/visual modes and project tree close |
+| VS Code | 58 distinct binding identifiers across repository keybindings and VSCodeVim declarations; this is the repository snapshot, not the active private local profile |
+| Fedora Bash | 19 configured alias/mode/key identifiers, conditional tools labeled |
+| Ghostty | No custom keybind declarations in either profile; defaults and live inspection command |
+
+For Neovim the existing [custom reference](../../../stow/nvim/.config/nvim/docs/reference-custom.md),
+[inherited reference](../../../stow/nvim/.config/nvim/docs/reference-defaults.md)
+and [full recorded inventory](../../../stow/nvim/.config/nvim/docs/reference-keymap-inventory.md)
+remain the detailed source. Dynamic, built-in, inherited and plugin-buffer
+mappings are not guaranteed by a static parser; verify actual bindings with
+Space s k or :verbose nmap KEY. The menu does not read the private Code profile,
+installed app preferences, or infer keys for other apps not configured here.
+
+The checker now rejects absent or stale literal declarations and missing,
+duplicate or invalid index entries. Mutation tests remove Neovim options and
+plugin keys, IdeaVim, VSCodeVim, Fedora Bash and an index entry. The global
+search test checks available categories without running commands. This is
+a coverage check, not a proof that every action works or a description is
+automatically correct.
+
+External application defaults are separate: [Ghostty keybindings](https://ghostty.org/docs/config/keybind),
+[config reload](https://ghostty.org/docs/config), [Ghostty 1.3 search](https://ghostty.org/docs/install/release-notes/1-3-0),
+[Ghostty 1.4 prompt navigation](https://ghostty.org/docs/install/release-notes/1-4-0),
+[ChatGPT Dot panel](https://learn.chatgpt.com/docs/dots/channels) and
+[Claude Duet for Mac](https://support.claude.com/en/articles/18942477-install-and-use-claude-duet-for-mac).
+Raycast remains the local Cmd+D default until the separate TenDesks trial.
+No runtime configs, keybindings, packages, or live Mac settings changed here.
+
+Final Linux suite with Bats 1.12, tmux 3.5a, Lua 5.4 and the workspace tools:
+119 passed, 30 failed before assertions because of the same cloud socket
+restriction, 2 skipped (root-only and Neovim 0.11). All seven focused catalog
+and menu cases passed; the four new tests passed in the full suite.
+The real Mac checklist remains required.
+
 ## Mac trial
 
 Fetch the review branch and create a detached worktree separately from the

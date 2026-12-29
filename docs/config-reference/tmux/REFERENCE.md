@@ -132,7 +132,12 @@ search (including j and k); Esc returns, Enter closes without running anything.
 `ff --keys rename session` starts a global search directly. The live tmux
 category lists actual prefix bindings. The catalog lives in
 `stow/shortcuts.index` and each package’s `shortcuts.txt`;
-`tests/shortcuts.bats` checks configured bindings against these files.
+`tests/shortcuts.bats` checks index coverage and literal bindings against these files.
+The menu includes macOS desktop controls, the two zsh profiles, Ghostty,
+Neovim custom and common inherited keys, IdeaVim, the repository VS Code
+snapshot and the Fedora Bash profile. For the entire Neovim inventory and
+context-specific bindings, see [its full reference](../../../stow/nvim/.config/nvim/REFERENCE.md)
+or use Space s k in Neovim. The menu never executes a selected command.
 Window and pane numbering starts at 1. Closing a window can renumber the rest.
 Mouse, focus events and extended keys are enabled. History holds 20,000 lines
 per pane. The bright border marks the active pane.

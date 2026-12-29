@@ -1,0 +1,35 @@
+# Repository VS Code snapshot only; active private Code profile may differ.
+Ctrl+/ (N) | Toggle terminal | ctrl+/
+Shift+H / Shift+L (N) | Previous/next editor tab | shift+h,shift+l
+Ctrl+h/j/k/l | Navigate editor groups | ctrl-h,ctrl-j,ctrl-k,ctrl-l
+Space comma | Show all editors | space comma
+Space p v / Space e | Toggle explorer and focus editor/tree depending on context | space pv,space e
+Space w h / Space w v | Split editor/right or down | space w h,space w v
+Space f s / Cmd+s | Save | space f s,cmd+s
+Space c a | Code action | space c a
+Shift+J / Shift+K (VisualLine) | Move lines down/up | shift-j,shift-k
+Shift+K (N) / Space c b | Hover documentation | shift-k,space c b
+Space c r / Space c s | Rename symbol/go to symbol | space c r,space c s
+Space b d / Space b o | Close current/other editors | space b d,space b o
+Space Space | Quick open | space space
+Space g d / g r / g i | Definition/references/implementation | space g d,space g r,space g i
+Space f r / Space s g | Find/replace/search in files | space f r,space s g
+Space g g | Open source control | space g g
+Ctrl+n (N/V) | Add next matching selection | ctrl-n
+Space r r | Save and run current file task | space r r
+Space r s | Start live-server task | space r s
+Space f x | Chmod current file task | space f x
+r (explorer) | Rename file | r
+y / p / x (explorer) | Copy/paste/cut file | y,p,x
+d / a (explorer) | Delete/create file | d,a
+s / Shift+S (explorer) | Open to side/open below and close other editors | s,shift-s
+Enter (explorer) | Open file or toggle directory | enter
+Space d a / Space d t | Start/stop debugger | space d a,space d t
+Space d o / Space d b | Step over/toggle breakpoint | space d o,space d b
+Space d e / Space d c | Debug hover/continue | space d e,space d c
+Ctrl+q | Close VS Code window | ctrl+q
+Space t t | Create terminal editor | space t t
+Space y / Space Y (N) | Copy/expand line then copy | vim:normal:space y,vim:normal:space Y
+Space p p (N/V) | Paste system clipboard | vim:normal:space p p,vim:visual:space p p
+Space p n (N/V) | Replace without storing deleted text | vim:normal:space p n,vim:visual:space p n
+Space d (N/V) | Delete without replacing clipboard | vim:normal:space d,vim:visual:space d

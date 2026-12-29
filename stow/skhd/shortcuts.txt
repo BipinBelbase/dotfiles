@@ -14,3 +14,9 @@ Cmd+Shift+1-9/0 | Send window to Space without following | cmd + shift - 1,cmd +
 Cmd+Ctrl+1-9/0 | Send window and follow | cmd + ctrl - 1,cmd + ctrl - 2,cmd + ctrl - 3,cmd + ctrl - 4,cmd + ctrl - 5,cmd + ctrl - 6,cmd + ctrl - 7,cmd + ctrl - 8,cmd + ctrl - 9,cmd + ctrl - 0
 Cmd+Shift+r | Restart and check window manager | cmd + shift - r
 Cmd+Shift+arrows | Resize window | cmd + shift - left,cmd + shift - right,cmd + shift - up,cmd + shift - down
+Cmd+D | Raycast configured locally until TenDesks trial and explicit cutover |
+Cmd+Tab | Switch macOS apps (system default) |
+Cmd+M | Minimize current window (system default) |
+Option+mouse drag | Move or resize eligible tiled window (yabai) |
+Cmd+. | Open primary ChatGPT Dot panel if enabled; app shortcut |
+Ctrl+Cmd+T | Start Claude Duet voice call if available; app shortcut |
