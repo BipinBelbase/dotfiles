@@ -113,14 +113,13 @@ the real Mac UI or approves a merge.
 
 ### Test in this order, not on the live configuration
 
-1. Fetch and use a detached worktree of `origin/herbie/picker-workflow`.
-   It already includes the native launcher and search-and-launcher-polish
-   branches; the older terminal and shortcut-menu work is in main.
-   There is no need to separately merge those ancestors. Run
+1. Follow the [single integration checklist](../../INTEGRATION_CHECK.md).
+   Fetch and use a detached worktree of `origin/herbie/integration`.
+   It includes the picker, launcher, lifecycle and engineering docs. Run
    `tests/run.sh --print-output-on-failure` from the worktree.
 2. Follow the temporary HOME/private tmux server setup in
    [HANDOFF.md, section 7](HANDOFF.md#7-commands), replacing its historical
-   checkout ref with `origin/herbie/picker-workflow`. Before starting the
+   checkout ref with `origin/herbie/integration`. Before starting the
    private server, create a disposable project named `xxx-yyy-mmm` in
    `$lab/Projects` and a file named `hello world.py` inside it.
    Use only that server and those scratch files.
@@ -140,9 +139,8 @@ the real Mac UI or approves a merge.
    [TenDesks trial](../../launcher/MAC_CHECK.md). Leave Raycast installed.
    Real AppKit rendering, yabai focus, Cmd+D and optional on-device
    questions need a Mac; the cloud did not verify them.
-6. Separately test `herbie/ghostty-tmux-lifecycle` using its
-   [lifecycle checklist](https://github.com/BipinBelbase/dotfiles/blob/herbie/ghostty-tmux-lifecycle/docs/config-reference/tmux/REFERENCE.md#mac-lifecycle-verification-before-merging).
-   Review `herbie/final-engineering-review` last. Recheck against current
-   main, run the combined tests, then decide whether to merge. No branch
-   should be deleted before the exact integrated revision passes on Mac.
-   Stop at a failure and record the command, expected result and observation.
+6. In the same candidate, follow the [lifecycle checklist](REFERENCE.md#mac-lifecycle-verification-before-merging).
+   Review the complete diff and the contributor docs. Do not merge or delete
+   branches until the exact integrated revision passes the Mac trial and the
+   owner approves. Stop at any failure; record the command, expected result
+   and observation.

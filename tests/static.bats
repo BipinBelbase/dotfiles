@@ -17,7 +17,7 @@ bash_scripts() {
     stow/linux-tmux/.local/bin/open \
     stow/tmux/.local/bin/tmux-sessionizer \
     stow/zsh/.local/bin/apps \
-    tests/helpers/common.bash tests/run.sh
+    tools/launcher/install.sh tests/helpers/common.bash tests/run.sh
 }
 bash_rc_files() { printf '%s\n' stow/bash/.bashrc stow/fedora-bash/.bashrc; }
 posix_scripts() { printf '%s\n' stow/yabai/.config/yabai/wm-doctor.sh; }
@@ -32,7 +32,7 @@ zsh_files() {
   done
   for f in install.sh install_fedora.sh install_linux.sh install_mac.sh \
     stow/linux-tmux/.local/bin/* stow/tmux/.local/bin/* stow/zsh/.local/bin/* \
-    stow/yabai/.config/yabai/wm-doctor.sh; do
+    stow/yabai/.config/yabai/wm-doctor.sh tools/launcher/install.sh; do
     [ -x "$f" ] || { echo "not executable: $f" >&2; return 1; }
   done
 }

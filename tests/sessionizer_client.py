@@ -37,8 +37,13 @@ class Lab:
         self.config = self.home / ".tmux.conf"
         self.config.symlink_to(REPO / "stow" / profile / ".tmux.conf")
         self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith(("TMUX", "FZF_", "LC_"))}
-        self.env.update(HOME=str(self.home), TERM="xterm-256color", LANG="C.UTF-8",
+                    if not k.startswith(("TMUX", "FZF_", "LC_", "XDG_"))
+                    and k not in ("NVIM", "NVIM_APPNAME")}
+        runtime = self.dir / "runtime"
+        runtime.mkdir(mode=0o700)
+        self.env.update(HOME=str(self.home), ZDOTDIR=str(self.home),
+                        XDG_RUNTIME_DIR=str(runtime), NVIM_LOG_FILE=str(self.dir / "nvim.log"),
+                        TERM="xterm-256color", LANG="C.UTF-8",
                         SHELL="/bin/sh", PS1="$ ", _ZO_DATA_DIR=str(self.dir / "zoxide"))
         if sys.platform == "darwin":
             self.env["LANG"] = "en_US.UTF-8"

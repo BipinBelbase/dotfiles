@@ -33,22 +33,7 @@ as expected for missing links. No installation or live desktop test.
 
 ## Mac handoff
 
-Use separate clones. Fetch current refs and review any movement since
-these tips. At each step run `tests/run.sh`, investigate failures, and
-obtain approval before merging into main. Retest after each merge.
-
-1. Verify `feat/terminal-workflow` (920fe03) using section 6 of
-   [its handoff](https://github.com/BipinBelbase/dotfiles/blob/920fe03/docs/config-reference/tmux/HANDOFF.md).
-   It contains the terminal-daily tip. Check that branch's integration
-   status before following any older merge instructions.
-2. Verify `herbie/native-launcher` (f1213ef) using the
-   [Mac trial and rollback](https://github.com/BipinBelbase/dotfiles/blob/f1213ef/docs/launcher/MAC_CHECK.md).
-   Leave optional key changes for explicit approval.
-3. Review `herbie/final-engineering-review` last. Neither earlier diff
-   touches these three files. Recheck guide links and the filter against
-   integrated main. Use a two-parent merge with main first. To undo only
-   this review on a new branch, verify the merge ID and parents with
-   `git show -s --format='%H %P %s' "$merge_id"`, then run
-   `git revert -m 1 --no-commit "$merge_id"`, inspect `git diff --cached`
-   and commit with `git commit -m "Revert contributor guide [skip ci]"`.
-   No home-directory rollback is needed.
+This report records the original documentation-only review. Those changes
+are now included in the single integration candidate with the terminal
+and launcher work. Use [the current verification checklist](INTEGRATION_CHECK.md)
+rather than merging its historical branches again.

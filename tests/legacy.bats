@@ -4,6 +4,7 @@
 
 setup() {
   load helpers/common
+  setup_sandbox
   cd "$REPO_ROOT" || return 1
 }
 
@@ -20,7 +21,7 @@ setup() {
   if [ -n "$lua" ]; then
     run "$lua" tests/test_debugging.lua
   elif command -v nvim >/dev/null; then
-    run nvim --headless -u NONE -c 'luafile tests/test_debugging.lua' -c qa
+    run nvim --headless -u NONE -i NONE --noplugin -c 'luafile tests/test_debugging.lua' -c qa
   else
     skip "no Lua interpreter or Neovim available"
   fi

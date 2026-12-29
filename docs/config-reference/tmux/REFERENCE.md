@@ -1,7 +1,7 @@
 # Terminal field guide
 
-Use the [Mac trial](SHORTCUT_MENU_REPORT.md#mac-trial) to check Ghostty and
-macOS keyboard shortcuts in disposable sessions.
+Use the [single integration checklist](../../INTEGRATION_CHECK.md) to check
+Ghostty and macOS keyboard shortcuts in disposable sessions.
 
 ## the 7 keys to learn first
 

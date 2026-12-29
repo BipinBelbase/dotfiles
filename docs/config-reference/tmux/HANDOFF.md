@@ -8,7 +8,8 @@ and directory scan entirely. Use `vim` to start Neovim, `ZZ` to finish a file
 and Prefix D when you plan to return.
 
 Sections 2–5 record the earlier terminal work. See the [current field guide](REFERENCE.md)
-and [Mac trial](SHORTCUT_MENU_REPORT.md#mac-trial) for `feat/shortcut-menu`.
+and [single integration trial](../../INTEGRATION_CHECK.md). The original
+shortcut-menu work is already in main.
 The current branch uses `vim` or `nvim`, P d for sessions, P D to detach,
 P x to confirm closing a session, and P / or P ? for shortcuts. Compared
 with main, Ghostty now requests exit after the last window closes.
@@ -146,7 +147,7 @@ one without Neovim. The Linux setup above exercised all of them.
 
 ## 6. Five-minute Mac check
 
-On the shortcut-menu branch, also try P d with one disposable session, x then n
+On the integration candidate, also try P d with one disposable session, x then n
 to cancel deletion (and y on a spare session), P x then n, and P Tab twice.
 P / and P ? should show the same categories; j/k then Enter opens a category,
 Esc goes back, / searches all. Neither executes a selected item. P D detaches.
@@ -189,7 +190,7 @@ git status -sb
 git remote get-url origin
 git fetch origin
 review=$(mktemp -d /tmp/terminal-review.XXXXXX)
-git worktree add --detach "$review" origin/feat/shortcut-menu
+git worktree add --detach "$review" origin/herbie/integration
 cd "$review"
 git diff --check origin/main...HEAD
 tmux -V
@@ -199,15 +200,22 @@ printf 'Outer terminal should say plain: %s\n' "${TMUX:-plain}"
 lab=$(mktemp -d /tmp/terminal-home.XXXXXX)
 mkdir -p "$lab/.local/bin" "$lab/.tmux/plugins/tpm" \
   "$lab/Projects/lab" "$lab/Projects/query/src" "$lab/Projects/xyz"
+mkdir -m 700 "$lab/runtime"
 ln -s "$review/stow/tmux/.local/bin/tmux-sessionizer" "$lab/.local/bin/tmux-sessionizer"
 ln -s "$review/stow/tmux/.tmux.conf" "$lab/.tmux.conf"
 ln -s "$review/stow/zsh/.zshrc" "$lab/.zshrc"
 printf '#!/bin/sh\nexit 0\n' > "$lab/.tmux/plugins/tpm/tpm"
 chmod +x "$lab/.tmux/plugins/tpm/tpm"
-test -z "${TMUX:-}" && HOME="$lab" ZDOTDIR="$lab" SHELL=/bin/zsh \
-  XDG_DATA_HOME="$lab/.local/share" XDG_STATE_HOME="$lab/.local/state" \
-  _ZO_DATA_DIR="$lab/.local/share/zoxide" \
-  tmux -S "$lab/server" -f "$lab/.tmux.conf" new -s trial -c "$lab"
+(
+  test -z "${TMUX:-}" || exit 1
+  unset NVIM NVIM_APPNAME
+  HOME="$lab" ZDOTDIR="$lab" SHELL=/bin/zsh \
+    XDG_DATA_HOME="$lab/.local/share" XDG_STATE_HOME="$lab/.local/state" \
+    XDG_CONFIG_HOME="$lab/.config" XDG_CACHE_HOME="$lab/.cache" \
+    XDG_RUNTIME_DIR="$lab/runtime" NVIM_LOG_FILE="$lab/nvim.log" \
+    _ZO_DATA_DIR="$lab/.local/share/zoxide" \
+    tmux -S "$lab/server" -f "$lab/.tmux.conf" new -s trial -c "$lab"
+)
 ```
 
 After detaching and saving anything you need, check the session list. Run
@@ -223,64 +231,9 @@ cd ~/dotfiles
 git worktree remove "$review"
 ```
 
-### Drop one improvement before merging
+### Review, merge or roll back
 
-Example for new windows. The timing fix belongs to that test, so revert it
-together with the window change in one commit. For any other feature use
-only its ID from section 3. A separate worktree protects the live checkout.
-Review the diff and update the affected guide row before pushing to the PR.
-
-```sh
-cd ~/dotfiles
-git fetch origin
-adjust=$(mktemp -d /tmp/terminal-adjust.XXXXXX)
-git worktree add --detach "$adjust" origin/feat/shortcut-menu
-cd "$adjust"
-git revert --no-commit ae4f62c e0025fa
-git diff --cached --stat
-git commit -m "Restore default tmux window directory [skip ci]"
-tests/run.sh --print-output-on-failure
-git push origin HEAD:refs/heads/feat/shortcut-menu
-```
-
-### Merge later, only after review
-
-These commands are for you after approving the branch. PR #12 is already merged into feat/terminal-workflow; the shortcut-menu branch contains that history. They have **not** been run. Use a clean main
-checkout. Review the entire feature branch because it includes earlier work.
-Keep merge commits so the rollback has a clear first parent. Stop on any
-failure, unexpected diff or pending check. The last push publishes main.
-
-```sh
-cd ~/dotfiles
-git status -sb
-git fetch origin
-git switch main
-git pull --ff-only origin main
-git diff --stat HEAD...origin/feat/shortcut-menu
-git merge --no-ff origin/feat/shortcut-menu -m "Merge reviewed terminal workflow and shortcut menu"
-terminal_merge=$(git rev-parse HEAD)
-printf 'Keep this merge ID: %s\n' "$terminal_merge"
-tests/run.sh --print-output-on-failure
-git push origin main
-```
-
-### Go back
-
-Before merging, cleanup of the isolated trial is enough. After merging,
-verify the printed merge ID in the same shell. This reverts the **whole**
-terminal workflow merge on main, preserving later history. To drop just one
-commit instead, use `git revert --no-edit f74eeca` for swap recovery or the matching ID above on
-clean main. Review and retest before pushing.
-
-```sh
-cd ~/dotfiles
-git switch main
-git show -s --format='%h %p %s' "$terminal_merge"
-git revert -m 1 "$terminal_merge"
-tests/run.sh --print-output-on-failure
-git push origin main
-```
-
-A fresh login and a fresh tmux server pick up the restored defaults. Reloading
-an old server can leave stale bindings. Save work and let sessions end normally.
-Never kill the live server to reload. A Git revert cannot recover a killed job.
+The old terminal and shortcut-menu branches are already in main. Follow the
+[single integration checklist](../../INTEGRATION_CHECK.md) for all remaining
+work. Do not repeat the historical merges or run tests against live sessions.
+A Git revert cannot recover a killed job.
