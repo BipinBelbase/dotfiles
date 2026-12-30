@@ -62,6 +62,35 @@ struct Checks {
         precondition(mode.jump("0") == 10)
         precondition(question("what is a prime") == "what is a prime" && question("?  why ") == "why")
         precondition(question("") == nil && question(" ? ") == nil && question("?") == nil)
+        func checkClaude() async throws {
+            // A fake Claude echoes its input and arguments, fails, or hangs.
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            func fake(_ body: String) throws -> URL {
+                let url = folder.appendingPathComponent(UUID().uuidString)
+                try "#!/bin/sh\n\(body)\n".write(to: url, atomically: true, encoding: .utf8)
+                try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+                return url
+            }
+            let echoed = await Claude(executable: try fake("cat; echo; echo noise >&2; echo \"$*\"")).answer("-- why?")
+            precondition(echoed.hasPrefix("-- why?\n") && !echoed.contains("noise"))
+            precondition(echoed.contains("--safe-mode") && echoed.contains("--tools WebSearch --"))
+            let failed = await Claude(executable: try fake("echo partial; exit 1")).answer("x")
+            precondition(failed == Claude.failure)
+            let missing = await Claude(executable: folder.appendingPathComponent("none")).answer("x")
+            precondition(missing == Claude.failure)
+            let hung = ProcessInfo.processInfo.systemUptime
+            let late = await Claude(executable: try fake("exec sleep 20"), timeout: 0.3).answer("x")
+            precondition(late == Claude.failure)
+            let hanging = Claude(executable: try fake("exec sleep 20"))
+            let cancelled = Task { await hanging.answer("x") }
+            try await Task.sleep(nanoseconds: 300_000_000)
+            cancelled.cancel()
+            _ = await cancelled.value
+            precondition(ProcessInfo.processInfo.systemUptime - hung < 5)
+        }
+        try await checkClaude()
         precondition(moved(4, "l", grid: true, count: 10) == 4)
         precondition(moved(4, "j", grid: true, count: 10) == 9)
         precondition(moved(39, "j", grid: false, count: 40) == 39)

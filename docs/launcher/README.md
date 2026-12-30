@@ -24,7 +24,7 @@ before assigning Cmd+D. You can also double-click the app in Finder.
 | Close | Esc closes from anywhere, including with text typed. |
 | Navigate | Shift+H/J/K/L also enters navigation. There, plain h j k l move left, down, up, right. 1–9 jump immediately. 0 jumps to desktop 10. |
 | Resume typing | i or / in navigation. |
-| Ask | Type anything and press Tab, or type `? your question` and press Return. Editing the text goes back to search. Capitals type normally here. Select text to copy. Esc cancels and closes. |
+| Ask | Type anything and press Tab, or type `? your question` and press Return. Editing the text goes back to search. Shift+Tab asks Claude Sonnet instead. Capitals type normally here. Select text to copy. Esc cancels and closes. |
 
 Desktop numbers appear in the upper-left. A separate Current label and check
 mark show your actual desktop; the outline shows your selection. Larger app
@@ -40,6 +40,10 @@ For a new app the launcher reads the named rules in
 `~/.config/yabai/yabairc`. To customize placement, follow the existing
 `bipin-desk-` format there. Reopen for a fresh snapshot. Keep the launcher
 and yabai rules in sync by using that one file.
+
+Tab stays on this Mac. Shift+Tab runs the installed `claude` command in the
+background, so the question goes to Anthropic and counts toward your Claude
+usage. Web search is its only tool: it cannot read files or run commands.
 
 ## Fix a problem
 
@@ -66,5 +70,6 @@ routes and focus decisions. [Mac.swift](../../tools/launcher/Mac.swift) supplies
 the app list and icons. [Yabai.swift](../../tools/launcher/Yabai.swift) runs
 yabai commands with a one-second deadline per call. [main.swift](../../tools/launcher/main.swift)
 owns the panel and keyboard. [Question.swift](../../tools/launcher/Question.swift)
-isolates the optional model. Run `tests/run.sh` with Bats to exercise the
+isolates the optional model.
+[Claude.swift](../../tools/launcher/Claude.swift) runs the Claude CLI. Run `tests/run.sh` with Bats to exercise the
 core with fake adapters and build the app on Mac. See [design notes](DESIGN.md).
