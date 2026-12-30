@@ -8,7 +8,8 @@ setup() {
   unset TMUX TMUX_PANE NO_TMUX TERM_PROGRAM GHOSTTY_RESOURCES_DIR SSH_CONNECTION
   export TMUX_TMPDIR="$SANDBOX/sockets"
   mkdir -m 700 "$TMUX_TMPDIR"
-  export LIFECYCLE_SOCKET="$TMUX_TMPDIR/tmux-$(id -u)/default"
+  LIFECYCLE_SOCKET="$TMUX_TMPDIR/tmux-$(id -u)/default"
+  export LIFECYCLE_SOCKET
   LIFECYCLE_REAL_SERVER=0
   command -v zsh >/dev/null || skip "zsh missing"
   stub tmux 'exit "${FAKE_STATUS:-0}"'
