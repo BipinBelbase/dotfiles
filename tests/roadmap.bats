@@ -29,8 +29,10 @@ setup() {
 @test "doctor accepts resolved links and missing optional executables" {
   system=linux
   if [[ $(uname -s) == Darwin ]]; then system=mac; fi
+  if [[ "$system" == linux ]] && grep -Eq '^ID=(arch|manjaro|endeavouros|artix)$|^ID_LIKE=.*arch' /etc/os-release; then system=arch; fi
   while IFS='|' read -r platform dest src; do
-    [[ "$platform" == both || "$platform" == "$system" ]] || continue
+    [[ "$platform" == both || "$platform" == "${system/arch/linux}" ]] || continue
+    if [[ "$system" == arch ]]; then dest=${dest/.config\/Code\//.config\/Code - OSS\/}; fi
     mkdir -p "$HOME/$(dirname "$dest")"
     ln -s "$REPO_ROOT/./$src" "$HOME/$dest"
   done < "$REPO_ROOT/packages/links.txt"
