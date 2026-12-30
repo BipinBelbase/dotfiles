@@ -40,3 +40,75 @@ setup() {
   assert_output_contains "OPTIONAL code"
   [ ! -s "$CALLS" ]
 }
+
+@test "ideavim plan, apply, verified rerun and guarded recovery" {
+  entry="$REPO_ROOT/install.sh"
+  echo original > "$HOME/.ideavimrc"
+  before=$(home_snapshot)
+  "$entry" --ideavim plan
+  [ "$before" = "$(home_snapshot)" ]
+  "$entry" --ideavim apply
+  assert_link_to "$HOME/.ideavimrc" "$REPO_ROOT/stow/ideavim/.ideavimrc"
+  before=$(home_snapshot)
+  "$entry" --ideavim apply
+  [ "$before" = "$(home_snapshot)" ]
+  "$entry" --ideavim restore
+  [ "$(cat "$HOME/.ideavimrc")" = original ]
+  "$entry" --ideavim resume
+  unlink "$HOME/.ideavimrc"
+  echo newer > "$HOME/.ideavimrc"
+  run "$entry" --ideavim restore
+  assert_status 1
+  [ "$(cat "$HOME/.ideavimrc")" = newer ]
+  [ "$(cat "$HOME/.dotfiles-ideavim/original")" = original ]
+}
+
+@test "ideavim interruption before backup, after backup and after link" {
+  for point in link symlink_to samefile; do
+    export HOME="$SANDBOX/$point"
+    mkdir "$HOME"
+    echo original > "$HOME/.ideavimrc"
+    run python3 -ISB - "$REPO_ROOT/tools/ideavim.py" "$point" <<'PY'
+import pathlib, os, runpy, sys
+from unittest.mock import patch
+_, script, point = sys.argv
+sys.argv = [script, "apply"]
+with patch.object(os if point == "link" else pathlib.Path, point, side_effect=OSError("injected")):
+    runpy.run_path(script, run_name="__main__")
+PY
+    assert_status 1
+    assert_output_contains injected
+    if [[ "$point" == symlink_to ]]; then
+      [ ! -e "$HOME/.ideavimrc" ]
+      "$REPO_ROOT/install.sh" --ideavim restore
+      [ "$(cat "$HOME/.ideavimrc")" = original ]
+    fi
+    "$REPO_ROOT/install.sh" --ideavim resume
+    assert_link_to "$HOME/.ideavimrc" "$REPO_ROOT/stow/ideavim/.ideavimrc"
+    [ "$(cat "$HOME/.dotfiles-ideavim/original")" = original ]
+  done
+}
+
+@test "ideavim refuses contention, stale backups and unrelated symlinks" {
+  entry="$REPO_ROOT/install.sh"
+  ln -s nowhere "$HOME/.ideavimrc"
+  run "$entry" --ideavim apply
+  assert_status 1
+  [ "$(readlink "$HOME/.ideavimrc")" = nowhere ]
+  unlink "$HOME/.ideavimrc"
+  echo original > "$HOME/.ideavimrc"
+  run python3 -ISB - "$entry" <<'PY'
+import os, fcntl, subprocess, sys
+fd = os.open(os.environ["HOME"], os.O_RDONLY)
+fcntl.flock(fd, fcntl.LOCK_EX)
+sys.exit(subprocess.call([sys.argv[1], "--ideavim", "apply"]))
+PY
+  assert_status 1
+  [ ! -e "$HOME/.dotfiles-ideavim" ]
+  "$entry" --ideavim apply
+  echo newer > "$HOME/.dotfiles-ideavim/original"
+  run "$entry" --ideavim restore
+  assert_status 1
+  assert_output_contains 'backup changed'
+  assert_link_to "$HOME/.ideavimrc" "$REPO_ROOT/stow/ideavim/.ideavimrc"
+}
