@@ -75,20 +75,8 @@ if command -v nvim >/dev/null 2>&1; then
   alias vim='nvim'
 fi
 if command -v tmux >/dev/null 2>&1; then
-  alias reloadtm='tmux source-file ~/.tmux.conf'
   alias tma='tmux attach'
   alias tls='tmux ls'
-  alias tas='tmux attach -t'
-  unalias tks 2>/dev/null
-  function tks() {
-    # tmux normally accepts abbreviations, even for destructive commands.
-    if (( $# != 1 )) || [[ -z $1 || $1 == *:* ]]; then
-      print -u2 'Usage: tks FULL_SESSION_NAME'
-      return 2
-    fi
-    tmux kill-session -t "=$1"
-  }
-  alias trs='tmux rename-session -t'
   tm() {
     local session_name=${1:-bipinbelbase}
     if [[ -n "$TMUX" ]]; then

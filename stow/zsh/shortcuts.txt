@@ -2,7 +2,6 @@ vim file / vim -r file | Open Neovim / recover from swap | vim
 .. | Go to parent folder | ..
 python | Run Python 3 | python
 ai | Start Claude CLI | ai
-reloadtm | Reload tmux config | reloadtm
 lg | Open lazygit | lg
 c | Clear terminal | c
 app | List applications | app
@@ -17,9 +16,7 @@ linux | Connect to configured server | linux
 reload | Reload zsh config | reload
 back | Previous directory | back
 q | Exit current shell | q
-tma / tas NAME | Attach a tmux session | tma,tas
-tksa | Confirm ending all tmux sessions and jobs | tksa
-trs OLD NEW | Rename session | trs
+tma | Attach a tmux session | tma
 tls | List sessions | tls
 Ctrl+F | Open project picker | ^F
 Ctrl+Y | Accept autosuggestion when installed | ^Y
@@ -31,7 +28,6 @@ ff --keys rename | Search all shortcuts |
 j personal api | Change folder using zoxide or fuzzy search |
 fzd | Choose folder and change directory |
 tm NAME | Open/create session |
-tks NAME | Immediately close exact session; use with care | tks
 yabaireload | Menu for window manager status, restart, upgrade repair and permissions |
 mkd DIR | Make directory and enter it | mkd
 cd PATH | Change directory; on a file, open in editor and return failure | cd

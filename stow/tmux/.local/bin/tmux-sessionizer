@@ -319,7 +319,8 @@ show_preview() {
 # Open sessions sit above the folder list as cards, at most 5 across and 2 down.
 # fzf only knows the folders, so its keys call `--card ACTION`. $PICKER_CARDS holds
 # `sessions` (info:name lines) and `focus`: the query, the selected session's name
-# (empty while the pointer is in the folder list) and its position.
+# (empty while the pointer is in the folder list) and its position. `closing` exists
+# while Shift+X asks whether to close the session named in it.
 
 # Fills names and infos with the sessions that contain the query, best match first.
 card_matches() {
@@ -333,6 +334,11 @@ card_matches() {
     [[ -n $name ]] || continue
     names+=("$name") infos+=("$info")
   done <<<"$list"
+}
+
+write_cards() {
+  local i
+  for ((i = 0; i < ${#ids[@]}; i++)); do printf '%s:%s\n' "${infos[i]}" "${names[i]}"; done >"$1/sessions"
 }
 
 save_card() {
@@ -404,13 +410,30 @@ draw_cards() {
 
 # card ACTION: fzf runs this for a key and follows the actions it prints.
 card() {
-  local query name count last act='' width
+  local query name count last act='' width closing=''
+  if [[ $1 == arm ]]; then
+    # y answers only once the question has been visible. Typed ahead, it searches.
+    sleep 0.2
+    [[ ! -e $PICKER_CARDS/closing ]] || printf 'rebind(y,n)'
+    return
+  fi
+  if [[ -e $PICKER_CARDS/closing ]]; then
+    closing=$(<"$PICKER_CARDS/closing")
+    rm -f -- "$PICKER_CARDS/closing"
+    act='unbind(y,n)'
+  fi
+  if [[ $1 == yes && -n $closing ]]; then
+    tmux kill-session -t "=$closing" 2>/dev/null
+    load_sessions
+    write_cards "$PICKER_CARDS"
+  fi
   { read -r query; read -r name; read -r selected; } <"$PICKER_CARDS/focus"
   card_matches "$FZF_QUERY"
   count=${#names[@]}
   if [[ $query != "$FZF_QUERY" || $1 == query ]]; then
     selected=$((count > 0 ? 0 : -1))
   fi
+  ((selected < count)) || selected=$((count - 1))
   card_columns "$FZF_COLUMNS"
   last=$(((count - 1) / per_row))
   case $1 in
@@ -432,12 +455,21 @@ card() {
         if ((count > 0 && ${FZF_POS:-1} <= 1)); then selected=$((last * per_row)); else act=up; fi
       elif ((selected >= per_row)); then selected=$((selected - per_row))
       fi ;;
+    close)
+      if ((selected >= 0)); then
+        printf '%s\n' "${names[selected]}" >"$PICKER_CARDS/closing"
+        PICKER_HINT="${BOLD}Close ${names[selected]}?$RESET Its programs stop (${infos[selected]}).  y = yes, any other key = no"
+        act='bg-transform("$PICKER_SELF" --card arm)'
+      fi ;;
+    escape) [[ -n $closing ]] || { printf abort; return; } ;;
     enter)
-      save_card "$FZF_QUERY"
-      # Cards and an unfiltered list are final. A query waits for the scan.
-      if ((selected >= 0)) || [[ -z $FZF_QUERY && ${FZF_MATCH_COUNT:-0} -gt 0 ]]; then printf accept
-      else printf 'wait+accept'; fi
-      return ;;
+      if [[ -z $closing ]]; then
+        save_card "$FZF_QUERY"
+        # Cards and an unfiltered list are final. A query waits for the scan.
+        if ((selected >= 0)) || [[ -z $FZF_QUERY && ${FZF_MATCH_COUNT:-0} -gt 0 ]]; then printf accept
+        else printf 'wait+accept'; fi
+        return
+      fi ;;
   esac
   save_card "$FZF_QUERY"
   [[ -z $act ]] || printf '%s+' "$act"
@@ -452,6 +484,8 @@ card_options() {
   cards=()
   [[ -n $cards_dir ]] || return 0
   export PICKER_CARDS=$cards_dir PICKER_HINT=${2/● open | /}
+  PICKER_HINT=${PICKER_HINT/HJKL move/HJKL move | Shift+X close session}
+  rm -f -- "$cards_dir/closing"
   local names infos selected per_row
   card_matches "$query"
   selected=$((${#names[@]} > 0 ? 0 : -1))
@@ -563,17 +597,17 @@ search() {
       view+=('--preview="$PICKER_SELF" --preview {} {q}' --preview-window=down:50%)
     fi
     if ((rows >= 24 && cols >= 50 && ${#ids[@]} > 0)) && ! $sessions_only; then
-      card_keys=('--with-shell=bash -c')
+      card_keys=('--with-shell=bash -c' '--bind=start:unbind(y,n)')
       for key in change=query resize=redraw enter=enter H=left J=down K=up L=right left=cursor-left \
-        right=cursor-right down=down up=up ctrl-j=down ctrl-k=up; do
+        right=cursor-right down=down up=up ctrl-j=down ctrl-k=up X=close y=yes n=no esc=escape; do
         card_keys+=("--bind=${key%%=*}:transform:\"\$PICKER_SELF\" --card ${key#*=}")
       done
       # Builds without these actions keep the plain list.
-      if FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf "${card_keys[@]}" --bind='f1:change-pointer(x)+change-header(x)' \
+      if FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf "${card_keys[@]}" --bind='f1:change-pointer(x)+bg-transform(x)+change-header(x)' \
         --filter=probe <<<probe >/dev/null 2>&1 && cards_dir=$(mktemp -d "${TMPDIR:-/tmp}/picker.XXXXXX"); then
         trap leave_screen EXIT
         trap 'exit 130' HUP TERM
-        for ((i = 0; i < ${#ids[@]}; i++)); do printf '%s:%s\n' "${infos[i]}" "${names[i]}"; done >"$cards_dir/sessions"
+        write_cards "$cards_dir"
         view+=(--preview-window=down:40%)
       fi
       key=''

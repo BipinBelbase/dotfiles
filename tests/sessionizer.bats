@@ -47,6 +47,8 @@ press_keys_with_fzf() {
 @test "switcher: Enter typed together with a query is preserved" { press_keys_with_fzf tmux burst; }
 @test "switcher: Enter during folder discovery waits for the matching project" { press_keys_with_fzf tmux early_enter; }
 @test "switcher: Shift+HJKL moves over session cards and into the folders" { press_keys_with_fzf tmux cards; }
+@test "switcher: Shift+X closes a session card only after y" { press_keys_with_fzf tmux close_card; }
+@test "switcher: quitting the terminal keeps every session" { press_keys_with_fzf tmux terminal_quits; }
 @test "switcher: a matching open session comes before folders" { press_keys_with_fzf tmux session_first; }
 @test "switcher: with one session the search opens at once" { press_keys_with_fzf tmux only_session; }
 @test "switcher: folders with the same name get their own sessions" { press_keys_with_fzf tmux same_name; }
