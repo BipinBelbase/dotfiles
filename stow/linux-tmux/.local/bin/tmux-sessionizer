@@ -176,7 +176,7 @@ pins_path="${XDG_STATE_HOME:-$HOME/.local/state}/tmux-sessionizer/pins"
 
 list_pins() {
   local folder
-  [[ -f $pins_path && ! -L $pins_path ]] || return 0
+  [[ ! -L ${pins_path%/*} && -f $pins_path && ! -L $pins_path ]] || return 0
   while IFS= read -r folder; do
     [[ $folder == /* && $folder != *[[:cntrl:]]* && -d $folder ]] || continue
     printf '%s\n' "$folder"
@@ -187,7 +187,11 @@ toggle_pin() (
   local folder=$1 dir=${pins_path%/*} temp notice
   [[ $folder == /* && $folder != *[[:cntrl:]]* && -d $folder ]] || return 1
   umask 077
+  # Permit an explicitly configured XDG root, but never follow an unexpected
+  # link at our own application directory.
+  [[ ! -L $dir ]] || return 1
   mkdir -p "$dir" || return 1
+  [[ ! -L $dir ]] || return 1
   # Serialise simultaneous pickers and replace the list atomically.
   mkdir "$dir/.lock" 2>/dev/null || { printf 'Pins are busy; try again.\n' >&2; return 1; }
   trap '[[ -z ${temp:-} ]] || rm -f -- "$temp"; rmdir "$dir/.lock"' EXIT

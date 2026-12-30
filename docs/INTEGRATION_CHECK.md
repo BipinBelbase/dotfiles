@@ -6,6 +6,40 @@ launcher and search polish are already ancestors of the picker. The previous
 terminal and shortcut guide are in main. Keep the old branches intact until
 the tested integration is accepted.
 
+## Coverage: what is included, what is not
+
+The branch review checked ancestry against all five work branches, not just
+their names. Each tip below is an ancestor of this candidate; the terminal
+and shortcut-menu work already exists in main.
+
+| Original work | Tip | Where to check behavior |
+| --- | --- | --- |
+| Native launcher | `e932459` | [Design](launcher/DESIGN.md), [Mac trial](launcher/MAC_CHECK.md) |
+| Search and launcher polish | `358502f` | [Picker design](config-reference/tmux/PICKER_DESIGN.md), [launcher guide](launcher/README.md) |
+| Picker workflow | `5a3ccd4` | [Field guide](config-reference/tmux/REFERENCE.md), [on-demand shortcuts](config-reference/tmux/PREFIX_HINTS.md) |
+| Ghostty/tmux lifecycle | `4073710` | [Lifecycle checks](config-reference/tmux/REFERENCE.md#mac-lifecycle-verification-before-merging) |
+| Engineering review | `e605b3c` | [Contributor guide](../CONTRIBUTING.md), [review](ENGINEERING_REVIEW.md) |
+
+The integrated release candidate includes all the above work. Inclusion
+is not proof that every behavior passes on the physical Mac.
+
+- Project workflow: retain fzf, zoxide and find; open sessions first on an
+  empty search; matching relevance, Git-root and history tie-breaking;
+  pins-only mode, pin/unpin, scoped file search and safe Neovim opening.
+- Terminal workflow: existing keymaps, previous project, session-only
+  picker, both shortcut-guide keys, original status bar, save/recover,
+  and deliberate detach/close behavior.
+- TenDesks: ten desktop tiles, real icons, search/navigation, optional local
+  questions, and a missing-yabai fallback. The real GUI, global hotkey and
+  window focusing are Mac checks, not Linux test results.
+
+The broader [cross-platform roadmap](ROADMAP.md) remains a separate
+maintenance queue. This candidate does **not** complete D01–D05, certify
+all Linux distributions, add Windows support, add a root license, or
+implement automatic repair or installer resume. Keep the unfinished items
+visible. The immediate priority is accepting this release on the Mac,
+not expanding it indefinitely before testing.
+
 ## 1. Identify the exact revision
 
 Use a separate checkout. Never switch the live symlinked checkout just to
@@ -149,3 +183,23 @@ Combined full Linux suite: **155 passed, 30 socket-blocked failures, eight
 skipped (193 total)**. No other failures, no untracked test artifacts,
 and both sessionizer copies remain byte-identical. No new dependencies,
 new shortcuts, settings changes or installation were needed.
+
+### Final coverage audit: state directory and roadmap
+
+A fresh clone verified all five branch tips and main are ancestors. A
+disposable pin store whose application directory pointed to an unrelated
+folder allowed pinning to modify the unrelated file. The regression test
+failed before the fix; both platform scripts now refuse that direct link
+on read and write, without refusing an explicitly configured linked XDG
+state root. The control test covers that supported configuration. This is
+a guard against stale or misconfigured links, not protection from a
+concurrent adversary with access to the same account.
+
+Eight focused checks passed, including real fzf control keys and expanded
+documentation link coverage. A separate Markdown heading-anchor check
+found no missing local anchors in the thirteen current guides. The full
+Linux suite reported **157 passed, 30 socket-blocked failures, eight
+skipped (195 total)**, with no other failures or generated artifacts.
+The roadmap now distinguishes the release candidate from outstanding
+installer and cross-platform work. No new keys, dependencies, CI run,
+main merge, or live installation.

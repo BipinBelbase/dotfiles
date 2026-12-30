@@ -117,8 +117,9 @@ See [design decisions and sources](PICKER_DESIGN.md) and [on-demand key guide](P
   not a session name: it stays available after the session closes or is
   renamed. Missing folders are hidden until they exist again.
 - Your private list is `${XDG_STATE_HOME:-$HOME/.local/state}/tmux-sessionizer/pins`.
-  It is not committed to dotfiles. Pins do **not** alter normal search or zoxide
-  ranking. It is a small text file, with an atomic replacement and a lock to
+  A linked application directory or pins file is refused; an explicitly linked
+  XDG state root is supported. The list is not committed to dotfiles.
+  Pins do **not** alter normal search or zoxide ranking. It is a small text file, with an atomic replacement and a lock to
   prevent simultaneous writes. If a picker crashes leaving a stale `.lock`
   directory beside it, remove that directory only after all pickers are closed.
 - **Ctrl+T** searches files in the highlighted project or session, using its

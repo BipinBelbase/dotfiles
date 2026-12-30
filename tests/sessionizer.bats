@@ -417,6 +417,53 @@ press_keys_with_fzf() {
   [ ! -e "$XDG_STATE_HOME/tmux-sessionizer/.lock" ]
 }
 
+@test "switcher: pin store refuses an unexpected linked application directory" {
+  mkdir -p "$HOME/project" "$SANDBOX/unrelated" "$SANDBOX/state"
+  export XDG_STATE_HOME="$SANDBOX/state"
+  printf '%s\n' "$HOME/project" >"$SANDBOX/unrelated/pins"
+  cp "$SANDBOX/unrelated/pins" "$SANDBOX/original"
+  ln -s "$SANDBOX/unrelated" "$XDG_STATE_HOME/tmux-sessionizer"
+  stub tmux 'exit 1'
+  stub zoxide 'exit 0'
+  stub fzf '
+    if [ "$1" = --help ]; then echo "--expect --print-query"; exit 0; fi
+    cat >"$SANDBOX/list"
+    if [ ! -f "$SANDBOX/attempt" ]; then
+      touch "$SANDBOX/attempt"
+      printf "\nctrl-g\n%s\n" "$HOME/project"
+    else exit 130
+    fi
+  '
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" project
+  assert_output_contains 'Could not update pin.'
+  cmp "$SANDBOX/original" "$SANDBOX/unrelated/pins"
+  [ ! -e "$SANDBOX/unrelated/.lock" ]
+  run "$PICKER" --pins
+  [ ! -s "$SANDBOX/list" ]
+}
+
+@test "switcher: explicitly selected XDG state root may be linked" {
+  mkdir -p "$HOME/project" "$SANDBOX/real-state"
+  ln -s "$SANDBOX/real-state" "$SANDBOX/state"
+  export XDG_STATE_HOME="$SANDBOX/state"
+  stub tmux 'exit 1'
+  stub zoxide 'exit 0'
+  stub fzf '
+    if [ "$1" = --help ]; then echo "--expect --print-query"; exit 0; fi
+    cat >/dev/null
+    if [ ! -f "$SANDBOX/attempt" ]; then
+      touch "$SANDBOX/attempt"
+      printf "\nctrl-g\n%s\n" "$HOME/project"
+    else exit 130
+    fi
+  '
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" project
+  assert_status 0
+  grep -Fx "$HOME/project" "$SANDBOX/real-state/tmux-sessionizer/pins"
+}
+
 @test "switcher: pin feedback is visible and toggling pins restores the normal query" {
   mkdir -p "$HOME/project"
   export XDG_STATE_HOME="$SANDBOX/state"
