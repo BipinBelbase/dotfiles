@@ -38,6 +38,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     var message = ""
     var grid: Bool { input.stringValue.isEmpty }
     var askedWithTab = false
+    var askedClaude = false
     var asking: Bool { askedWithTab || input.stringValue.hasPrefix("?") }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -75,7 +76,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
         input.focusRingType = .none
         input.isBordered = false
-        input.placeholderString = "Search apps, windows or desktops    ·    Tab Ask AI"
+        input.placeholderString = "Search apps, windows or desktops    ·    Tab Ask AI    ·    ⇧Tab Claude"
         input.font = .systemFont(ofSize: 21)
         input.isBezeled = false
         input.drawsBackground = false
@@ -134,6 +135,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         message = notice
         input.stringValue = ""
         askedWithTab = false
+        askedClaude = false
         mode = .type
         index = 0
         render()
@@ -160,6 +162,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         pending = nil
         submitWhenReady = false
         askedWithTab = false
+        askedClaude = false
         mode = .type
         message = ""
         index = 0
@@ -213,6 +216,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
         if event.keyCode == 48, question(input.stringValue) != nil {
             askedWithTab = true
+            askedClaude = event.modifierFlags.contains(.shift)
             if mode == .navigate { resumeTyping() }
             ask()
             return true
@@ -262,11 +266,13 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         searching = false
         submitWhenReady = false
         response?.cancel()
-        badge.stringValue = "Ask AI"
-        hint.stringValue = "Apple AI on this Mac     Edit text to search again     Esc Close"
-        display("Thinking on this Mac…")
+        let useClaude = askedClaude
+        badge.stringValue = useClaude ? "Ask Claude" : "Ask AI"
+        hint.stringValue = (useClaude ? "Claude Sonnet, online" : "Apple AI on this Mac")
+            + "     Edit text to search again     Esc Close"
+        display(useClaude ? "Asking Claude…" : "Thinking on this Mac…")
         response = Task {
-            let result = await answer(question)
+            let result = useClaude ? await Claude().answer(question) : await answer(question)
             if !Task.isCancelled { display(result) }
         }
     }
@@ -452,7 +458,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         body.subviews = []
         badge.stringValue = mode == .type ? "Search" : "Navigate"
         hint.stringValue = mode == .type
-            ? "↑ ↓ or ⇧ H J K L Select     Return Open     Tab Ask AI     Esc Close"
+            ? "↑ ↓ or ⇧ H J K L Select     Return Open     Tab Ask AI     ⇧Tab Claude     Esc Close"
             : "h j k l Move     1–9 / 0 Jump     Return Open     i / Search     Esc Close"
         if snapshot == nil { hint.stringValue = "Loading desktops and apps…" }
         else if snapshot?.windows == nil || snapshot?.current == nil {
