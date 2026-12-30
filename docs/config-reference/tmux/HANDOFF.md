@@ -1,18 +1,80 @@
-# Terminal workflow review
+# Terminal workflow handoff
+
+Updated 31 December 2026. The maintained checkout is `main`; the source
+review below is pinned to `5c67b19c8f0f470e9e96e834eb1bfde1e7c2f405`.
+Both former candidates (`141933d` integration and `cf8ac2d` installer roadmap)
+are ancestors of this revision. The separate candidate branches have been
+removed. Do not switch the live symlinked checkout to an obsolete branch.
 
 ## 1. Verdict
 
-**Ready for a five-minute Mac check.** Keep Ctrl+F for discovery and use
-Ctrl+Space then Tab for the last project. That second route skips the picker
-and directory scan entirely. Use `vim` to start Neovim, `ZZ` to finish a file
-and Prefix D when you plan to return.
+The owner reports the integration is finished. The earlier Mac candidate
+runs reported 178 passing / 18 skipped and 191 passing / 21 skipped,
+respectively, with zero failures. These counts are for those exact candidate
+commits, not a fresh test of `5c67b19`. The latest source review found no
+new critical issue; live GUI and latest runtime tests were not independently
+repeated after the final merge.
 
-Sections 2–5 record the earlier terminal work. See the [current field guide](REFERENCE.md)
-and [single integration trial](../../INTEGRATION_CHECK.md). The original
-shortcut-menu work is already in main.
-The current branch uses `vim` or `nvim`, P d for sessions, P D to detach,
-P x to confirm closing a session, and P / or P ? for shortcuts. Compared
-with main, Ghostty now requests exit after the last window closes.
+### Current daily workflow
+
+**P** means Ctrl+Space, release, then the next key.
+
+- Ctrl+F or P f: open the search-first project picker. Type to filter open
+  session cards and folders. Enter opens the selection; P Tab switches back
+  to the previous session without a scan.
+- Shift+H/J/K/L (or arrows): navigate cards; Shift+X asks before closing
+  the selected session card. Confirm only with a separate y. In P d's
+  sessions-only blocks, use x then y instead.
+- Ctrl+P: pinned projects only; Ctrl+G: pin/unpin; Ctrl+T: scoped file search.
+- P x: confirm closing this session. P D: detach, preserving jobs.
+  Cmd+Q closes Ghostty, not deliberately the server. Save edits and stop
+  jobs before deleting a session; a confirmation does not save work.
+- `vim` or `nvim` opens the editor; ZZ saves a changed file and closes its
+  window; `q` Enter exits the shell (may close a last pane/session).
+- P r reloads tmux; P $ renames the session; P / and P ? show the searchable
+  shortcut guide. `tls` lists sessions, `tma` attaches, and `tm NAME` opens
+  or creates a session. For current details see [REFERENCE.md](REFERENCE.md).
+
+The shell commands `tks`, `tksa`, `tas`, `trs` and `reloadtm` were removed.
+An already-open Zsh process may still retain them; a fresh shell loads the
+current definitions. Do not kill active sessions merely to refresh them.
+There is no need to re-run the installer for a documentation update.
+
+### Zsh maintenance (recommendations, not implemented)
+
+[Mac startup](../../../stow/zsh/.zshrc) declares 23 aliases and 15
+functions (13 callable, two internal). [Mac login startup](../../../stow/zsh/.zprofile)
+sets Homebrew's environment and handles the guarded tmux auto-attach.
+[Linux Zsh](../../../stow/linux-zsh/.zshrc) has separate platform behavior.
+The searchable [Zsh shortcuts](../../../stow/zsh/shortcuts.txt) are checked
+by the shortcut catalog test. Oh My Zsh and fzf add runtime commands and keys.
+
+Originally there were 26 aliases and 17 functions before the final cleanup.
+Keep behavior that the owner uses; avoid new abstractions and unused-tool
+work. Organize by startup phase: login environment; early instant prompt;
+plugin and completion initialization; user aliases; navigation and project
+functions; bindings; platform tools. Keep a small readable file with clear
+headings first, and extract shared code only if proven beneficial on both
+platforms. Preserve vi-mode hook order and fzf and Ghostty behavior.
+
+Review usage before retiring optional shortcuts. Explicit tool names are
+safer than silently changing `cat` or `find`. Prefer a deliberate Brewfile
+snapshot over automatic writes; consider whether the custom `cd` behavior
+is worth retaining. Avoid short aliases for irreversible shutdown.
+Keep `fzd` as a helper for `j`; keep the two ZLE/plugin hooks. Scope uppercase
+fzf navigation to the project picker rather than history if the owner
+approves a behavior change. Profile startup before claiming speed gains.
+For any future refactor, check both platform startup files, real interactive
+keys, missing dependencies, shortcut catalog, shell status and startup
+timings in an isolated checkout. Do not replace trusted live links or
+restart live services during review.
+
+## Historical engineering record
+
+Sections 2–5 preserve the original branch's experiments, measurements and
+alternatives. Historical shortcuts and candidate names in those sections
+are not instructions for the current setup. Sections 6–7 are the current
+optional regression procedure.
 
 ## 2. A day before and after
 
@@ -147,7 +209,7 @@ one without Neovim. The Linux setup above exercised all of them.
 
 ## 6. Five-minute Mac check
 
-On the integration candidate, also try P d with one disposable session, x then n
+On the isolated checkout of the current main, also try P d with one disposable session, x then n
 to cancel deletion (and y on a spare session), P x then n, and P Tab twice.
 P / and P ? should show the same categories; j/k then Enter opens a category,
 Esc goes back, / searches all. Neither executes a selected item. P D detaches.
@@ -160,8 +222,8 @@ Run the setup below first. Use only the disposable sessions.
    Type `lab` and Enter. Check `pwd`.
 2. **Minute 2.** Ctrl+F, type `query` and Enter. Check that `pwd` ends in
    `query`. P Tab twice should toggle.
-   Ctrl+F then `xyz` should search. Esc backs out. At the blocks try Shift+X
-   then n. Verify no session disappeared.
+   Ctrl+F then `xyz` should search. Esc backs out. Reopen Ctrl+F, select a disposable
+   session card and press Shift+X then n. Verify no session disappeared.
 3. **Minute 3.** Run `vim --clean notes`, insert a line, Esc, ZZ. Verify the file
    with `command cat notes`. Run `echo marker`. Ctrl+R, type
    `marker` and press Enter once. Check that it waits. Ctrl+C cancels.
@@ -177,7 +239,7 @@ Run the setup below first. Use only the disposable sessions.
 
 ## 7. Commands
 
-### Try the branch without switching the live checkout
+### Test current main without switching the live checkout
 
 Use a plain shell outside tmux. Stop if the remote is unexpected, a command
 fails or `TMUX` is set. Keep this shell for cleanup. This trial uses a
@@ -190,9 +252,10 @@ git status -sb
 git remote get-url origin
 git fetch origin
 review=$(mktemp -d /tmp/terminal-review.XXXXXX)
-git worktree add --detach "$review" origin/herbie/integration
+git worktree add --detach "$review" origin/main
 cd "$review"
-git diff --check origin/main...HEAD
+git rev-parse HEAD
+git diff --check
 tmux -V
 fzf --version
 nvim --version | head -1
@@ -233,7 +296,4 @@ git worktree remove "$review"
 
 ### Review, merge or roll back
 
-The old terminal and shortcut-menu branches are already in main. Follow the
-[single integration checklist](../../INTEGRATION_CHECK.md) for all remaining
-work. Do not repeat the historical merges or run tests against live sessions.
-A Git revert cannot recover a killed job.
+The former candidates are already merged. The [integration record](../../INTEGRATION_CHECK.md) preserves earlier verification; it is not a pending merge instruction. For a future change, test from a separate checkout, compare against the recorded base and review the exact commits before publishing. Never repeat historical merges or run destructive tests against live sessions. A Git revert cannot recover a killed job.
