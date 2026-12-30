@@ -27,7 +27,7 @@ P r | Reload tmux config | r
 Enter / 1-9 | P d blocks: open selected or numbered session |
 h/j/k/l / arrows | P d blocks: move |
 / | P d blocks: search session names |
-Shift+J / Shift+K / Ctrl+J / Ctrl+K / arrows | Search: down/up |
+Shift+H/J/K/L / arrows | Search: move over session cards and folders |
 Esc / Ctrl+C | Close picker (P d search: back to blocks) |
 Ctrl+F (during search) | Close picker |
 x (sessions-only picker) | Ask before deleting selected session |

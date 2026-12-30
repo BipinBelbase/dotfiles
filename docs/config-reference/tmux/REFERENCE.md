@@ -25,15 +25,18 @@ clients can show that same session. After detaching from a different project,
 use Ctrl+F to choose it again. Ctrl+F, Prefix f and `ff` open the same picker.
 Inside tmux, Ctrl+F takes precedence over Neovim and zsh bindings.
 
-The picker opens as a search. Open sessions (●) come first, with the previous
-session on top and the current one last, then folders. The view underneath
-follows the highlighted row: a session's screen, or what a folder contains.
-Long lines are cut. Treat it as potentially private when sharing a screen.
+The picker opens as a search. Open sessions sit on top as cards, up to five
+across and two rows at a time, with the previous session first and the current
+one last. Folders are listed below them. Typing filters both: a session whose
+name contains the text stays on top and is selected, otherwise the best folder
+is. The view underneath follows the selection: a session's screen, or what a
+folder contains. Long lines are cut. Treat it as potentially private when
+sharing a screen. Small windows and older fzf builds show one plain list.
 
 | In project search | Action |
 |---|---|
 | Type lowercase | Filter open sessions (●) and folders. Lowercase also finds capitals. |
-| Shift+J / Shift+K | Down / up. Arrows and Ctrl+J / Ctrl+K also work. |
+| Shift+H / J / K / L | Move over the cards. J leaves the last row for the folders, K comes back. Arrows and Ctrl+J / Ctrl+K also work. |
 | Enter | Switch to a session or open the folder as a project |
 | Ctrl+P | Switch between normal search and pinned projects only |
 | Ctrl+G | Pin or unpin the highlighted project (or the session's starting folder) |
@@ -81,6 +84,8 @@ Other letters are ignored. Narrow views use fewer columns.
   Older fzf builds retain their existing input-order fallback. Without a
   query, Enter opens the highlighted row at once. With a query it waits for the
   scan to finish, so typing fast never opens the wrong project.
+- Hidden folders directly in HOME, such as `~/.vscode`, are listed without
+  their contents, except `~/.config`. Ones you have visited still appear.
 - The scan starts at HOME. It skips Git internals, dependency and cache trees,
   including `.venv` and `node_modules`. The Mac profile also prunes Library,
   Trash and the top-level Applications, Music and Movies folders. The same

@@ -7,6 +7,7 @@
 #   tmux-sessionizer --sessions   open sessions as blocks, even when there is just one
 #   tmux-sessionizer --keys [Q]   searchable shortcut guide
 #   tmux-sessionizer --pins         pinned projects only
+#   tmux-sessionizer --card, --preview   used by the search itself
 #   tmux-sessionizer --files [DIR]   search files in one project
 #
 # The macOS and Linux profiles hold the same file (tests/sessionizer.bats checks).
@@ -164,7 +165,10 @@ walk() {
     -o -name .Trash -o -path "$HOME/Applications" -o -path "$HOME/Movies" -o -path "$HOME/Music")
   # A line-delimited picker cannot represent control characters in paths.
   # Prune the offending directory before emitting it or any descendants.
+  # Tools keep thousands of folders under ~/.name. List ~/.name itself, and
+  # look inside only ~/.config. Visited folders still arrive through zoxide.
   find "$HOME" "$@" -type d -name '*[[:cntrl:]]*' -prune -o \
+    -path "$HOME/.*/*" ! -path "$HOME/.config/*" -prune -o \
     ${emit_git[@]+"${emit_git[@]}"} -type d \( -name .git -o -name node_modules -o -name .cache \
     -o -name .local -o -name .oh-my-zsh -o -name .tmux -o -name .venv \
     -o -name .npm -o -name __pycache__ ${skip_mac[@]+"${skip_mac[@]}"} \) -prune -o \
@@ -295,15 +299,166 @@ project_path() {
 # The view under the search: a session's screen, or what a folder contains.
 # fzf cuts long lines itself.
 show_preview() {
-  local text path lines=${FZF_PREVIEW_LINES:-20}
-  case $1 in
+  local text path row=$1 lines=${FZF_PREVIEW_LINES:-20} card=''
+  if [[ -n ${PICKER_CARDS:-} ]]; then
+    { read -r _; read -r card; } <"$PICKER_CARDS/focus"
+    [[ -z $card ]] || row="● $card"
+  fi
+  case $row in
     '● '*)
-      text=$(tmux capture-pane -epJ -t "=${1#● }:" 2>/dev/null)
+      text=$(tmux capture-pane -epJ -t "=${row#● }:" 2>/dev/null)
       printf '%s\n' "$text" | tail -n "$lines" ;;
     *)
-      path=$(project_path "$1")
+      path=$(project_path "$row")
       [[ -n $path ]] && ls -p -- "$path" 2>/dev/null | head -n "$lines" ;;
   esac
+}
+
+# ------------------------------------------------------------------------- cards
+
+# Open sessions sit above the folder list as cards, at most 5 across and 2 down.
+# fzf only knows the folders, so its keys call `--card ACTION`. $PICKER_CARDS holds
+# `sessions` (info:name lines) and `focus`: the query, the selected session's name
+# (empty while the pointer is in the folder list) and its position.
+
+# Fills names and infos with the sessions that contain the query, best match first.
+card_matches() {
+  local info name list
+  names=() infos=()
+  list=$(<"$PICKER_CARDS/sessions")
+  if [[ -n $1 ]]; then
+    list=$(FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --exact --delimiter=: --nth=2.. --filter="$1" <<<"$list")
+  fi
+  while IFS=: read -r info name; do
+    [[ -n $name ]] || continue
+    names+=("$name") infos+=("$info")
+  done <<<"$list"
+}
+
+save_card() {
+  local name=''
+  ((selected < 0)) || name=${names[selected]}
+  printf '%s\n%s\n%s\n' "$1" "$name" "$selected" >"$PICKER_CARDS/focus"
+}
+
+card_columns() {
+  per_row=$((($1 - 4) / 22))
+  ((per_row <= 5)) || per_row=5
+  ((per_row >= 1)) || per_row=1
+  width=$((($1 - 4) / per_row))
+  ((width <= 36)) || width=36
+}
+
+# Sets extra to the cells TEXT needs beyond one per character. Counting bytes
+# finds East Asian text and emoji, which are 2 wide; … and · are not.
+wide_cells() {
+  local text=${1//…/} old=${LC_ALL-} chars
+  text=${text//·/}
+  chars=${#text}
+  LC_ALL=C
+  extra=$(((${#text} - chars) / 2))
+  if [[ -n $old ]]; then LC_ALL=$old; else unset LC_ALL; fi
+}
+
+# pad TEXT WIDTH: cut or fill to exactly WIDTH cells, in `fitted`.
+pad() {
+  local extra fill keep=$2
+  fitted=$1
+  wide_cells "$fitted"
+  while ((${#fitted} + extra > $2)); do
+    fit "$1" "$keep"
+    wide_cells "$fitted"
+    keep=$((keep - 1))
+  done
+  printf -v fill '%*s' $(($2 - ${#fitted} - extra)) ''
+  fitted+=$fill
+}
+
+draw_cards() {
+  local first=0 i row line bar edge title fitted count=${#names[@]}
+  printf '%s' "$PICKER_HINT"
+  ((count > 0)) || return 0
+  ((selected < 0)) || first=$((selected / per_row / 2 * 2 * per_row))
+  ((count <= per_row * 2)) || printf '   %d sessions' "$count"
+  printf -v bar '%*s' $((width - 3)) ''
+  bar=${bar// /─}
+  for row in 0 1; do
+    ((first + row * per_row < count)) || break
+    for line in 0 1 2 3; do
+      printf '\n'
+      for ((i = first + row * per_row; i < first + (row + 1) * per_row && i < count; i++)); do
+        edge=$DIM title=$BOLD
+        if ((i == selected)); then edge=$ACCENT$BOLD title=$ACCENT$BOLD$REVERSE; fi
+        case $line in
+          0) printf '%s╭%s╮%s ' "$edge" "$bar" "$RESET" ;;
+          1) pad "${names[i]}" $((width - 7))
+             printf '%s│%s%s ● %s %s%s│%s ' "$edge" "$RESET" "$title" "$fitted" "$RESET" "$edge" "$RESET" ;;
+          2) pad "${infos[i]}" $((width - 5))
+             printf '%s│%s %s %s│%s ' "$edge" "$RESET" "$fitted" "$edge" "$RESET" ;;
+          3) printf '%s╰%s╯%s ' "$edge" "$bar" "$RESET" ;;
+        esac
+      done
+    done
+  done
+}
+
+# card ACTION: fzf runs this for a key and follows the actions it prints.
+card() {
+  local query name count last act='' width
+  { read -r query; read -r name; read -r selected; } <"$PICKER_CARDS/focus"
+  card_matches "$FZF_QUERY"
+  count=${#names[@]}
+  if [[ $query != "$FZF_QUERY" || $1 == query ]]; then
+    selected=$((count > 0 ? 0 : -1))
+  fi
+  card_columns "$FZF_COLUMNS"
+  last=$(((count - 1) / per_row))
+  case $1 in
+    left | cursor-left)
+      if ((selected > 0)); then selected=$((selected - 1))
+      elif ((selected < 0)) && [[ $1 == cursor-left ]]; then act=backward-char; fi ;;
+    right | cursor-right)
+      if ((selected >= 0 && selected + 1 < count)); then selected=$((selected + 1))
+      elif ((selected < 0)) && [[ $1 == cursor-right ]]; then act=forward-char; fi ;;
+    down)
+      if ((selected < 0)); then act=down
+      elif ((selected / per_row < last)); then
+        selected=$((selected + per_row))
+        ((selected < count)) || selected=$((count - 1))
+      elif ((FZF_MATCH_COUNT > 0)); then selected=-1 act=first
+      fi ;;
+    up)
+      if ((selected < 0)); then
+        if ((count > 0 && ${FZF_POS:-1} <= 1)); then selected=$((last * per_row)); else act=up; fi
+      elif ((selected >= per_row)); then selected=$((selected - per_row))
+      fi ;;
+    enter)
+      save_card "$FZF_QUERY"
+      # Cards and an unfiltered list are final. A query waits for the scan.
+      if ((selected >= 0)) || [[ -z $FZF_QUERY && ${FZF_MATCH_COUNT:-0} -gt 0 ]]; then printf accept
+      else printf 'wait+accept'; fi
+      return ;;
+  esac
+  save_card "$FZF_QUERY"
+  [[ -z $act ]] || printf '%s+' "$act"
+  if ((selected < 0)); then printf 'change-pointer(▌)+'; else printf 'change-pointer( )+'; fi
+  printf 'refresh-preview+change-header:'
+  draw_cards
+}
+
+# Sets `cards` to the fzf options for this query, or leaves it empty.
+card_options() {
+  local query=$1 i pointer=' ' width key
+  cards=()
+  [[ -n $cards_dir ]] || return 0
+  export PICKER_CARDS=$cards_dir PICKER_HINT=${2/● open | /}
+  local names infos selected per_row
+  card_matches "$query"
+  selected=$((${#names[@]} > 0 ? 0 : -1))
+  ((selected == 0)) || pointer='▌'
+  save_card "$query"
+  card_columns "$cols"
+  cards=("--header=$(draw_cards)" "--pointer=$pointer" --no-mouse "--color=bg+:-1,gutter:-1" "${card_keys[@]}")
 }
 
 file_error() {
@@ -363,7 +518,7 @@ file_search() {
 # search QUERY: opens what is picked. Returns when cancelled.
 # Stream candidates while the user types. An early Enter must wait for ranking.
 search() {
-  local picked status query=$1 bindings='J:down,K:up,ctrl-f:abort' key='' path options=() pins_only=${2:-false} prompt view_header
+  local i picked status query=$1 bindings='J:down,K:up,ctrl-f:abort' key='' path options=() pins_only=${2:-false} prompt view_header
   # Enter may have been read along with a fast query. Replay it only
   # after the list is complete, never against a partial set of matches.
   if $interactive && [[ $query == *$'\r' && ${#query} -gt 1 && ${query%?} != *[[:cntrl:]]* ]]; then
@@ -379,7 +534,7 @@ search() {
   # input order (sessions/history) still breaks ties among them.
   # Probe once per search, not once per keystroke. Keep older distro
   # builds usable and leave sessions-only ranking unchanged.
-  local scoring=() view=() enter tie=index help_text normal_query="" pin_notice=""
+  local scoring=() view=() cards=() card_keys=() focused enter tie=index help_text normal_query="" pin_notice=""
   if ! $sessions_only; then
     help_text=$(FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --help </dev/null 2>/dev/null) || help_text=''
     if ! $print_only && [[ $help_text == *--expect* && $help_text == *--print-query* ]]; then
@@ -405,7 +560,23 @@ search() {
     read -r rows cols < <(stty size)
     if ((rows >= 20 && cols >= 40)); then
       export PICKER_SELF=${BASH_SOURCE[0]}
-      view+=('--preview="$PICKER_SELF" --preview {}' --preview-window=down:50%)
+      view+=('--preview="$PICKER_SELF" --preview {} {q}' --preview-window=down:50%)
+    fi
+    if ((rows >= 24 && cols >= 50 && ${#ids[@]} > 0)) && ! $sessions_only; then
+      card_keys=('--with-shell=bash -c')
+      for key in change=query resize=redraw enter=enter H=left J=down K=up L=right left=cursor-left \
+        right=cursor-right down=down up=up ctrl-j=down ctrl-k=up; do
+        card_keys+=("--bind=${key%%=*}:transform:\"\$PICKER_SELF\" --card ${key#*=}")
+      done
+      # Builds without these actions keep the plain list.
+      if FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf "${card_keys[@]}" --bind='f1:change-pointer(x)+change-header(x)' \
+        --filter=probe <<<probe >/dev/null 2>&1 && cards_dir=$(mktemp -d "${TMPDIR:-/tmp}/picker.XXXXXX"); then
+        trap leave_screen EXIT
+        trap 'exit 130' HUP TERM
+        for ((i = 0; i < ${#ids[@]}; i++)); do printf '%s:%s\n' "${infos[i]}" "${names[i]}"; done >"$cards_dir/sessions"
+        view+=(--preview-window=down:40%)
+      fi
+      key=''
     fi
   fi
   while :; do
@@ -417,15 +588,22 @@ search() {
       view_header='Enter go | Shift+J/K move | Esc close (upgrade fzf for mode keys)'
     fi
     [[ -z $pin_notice ]] || view_header="$pin_notice | $view_header"
+    cards=() focused=''
+    if $pins_only; then unset PICKER_CARDS; else card_options "$query" "$view_header"; fi
     picked=$(fzf ${scoring[@]+"${scoring[@]}"} ${options[@]+"${options[@]}"} ${view[@]+"${view[@]}"} --layout=reverse --no-multi --tiebreak="$tie" --prompt="$prompt" \
-      --header="$view_header" --query="$query" --bind="$bindings" \
-      < <(if $pins_only; then list_pins; else $print_only || list_sessions; $sessions_only || list_folders; fi)
+      --header="$view_header" --query="$query" --bind="$bindings" ${cards[@]+"${cards[@]}"} \
+      < <(if $pins_only; then list_pins; else $print_only || ((${#cards[@]} > 0)) || list_sessions; $sessions_only || list_folders; fi)
       status=$?
       printf '.'
       exit "$status")
     status=$?
     picked=${picked%.}
     picked=${picked%$'\n'}
+    if ((${#cards[@]} > 0)); then
+      { read -r _; read -r focused; } <"$cards_dir/focus"
+      # No folder matched, but a session did.
+      [[ $status != 1 || -z $focused ]] || status=0
+    fi
     # Fzf may report no match while still emitting an expected control key.
     if ((status == 1)) && [[ $picked == *$'\n'ctrl-p || $picked == *$'\n'ctrl-p$'\n' ]]; then status=0; fi
     if ((status != 0)); then
@@ -441,6 +619,7 @@ search() {
       picked=${picked#*$'\n'}
       key=${picked%%$'\n'*}
       if [[ $picked == *$'\n'* ]]; then picked=${picked#*$'\n'}; else picked=''; fi
+      [[ -z $focused ]] || picked="● $focused"
       case $key in
         ctrl-p)
           if $pins_only; then
@@ -475,6 +654,7 @@ search() {
     fi
     break
   done
+  [[ -z $focused ]] || picked="● $focused"
 
   case $picked in
     '● '*) open_session "=${picked#● }" ;;
@@ -550,6 +730,7 @@ leave_screen() {
     saved_stty=''
     printf '\033[?7h\033[?25h\033[?1049l'
   fi
+  if [[ -n $cards_dir ]]; then rm -rf -- "$cards_dir"; cards_dir=''; fi
   [[ -n $plain_stty ]] || return 0
   stty "$plain_stty" 2>/dev/null
   plain_stty=''
@@ -766,14 +947,18 @@ blocks() {
 BOLD=$'\033[1m' DIM=$'\033[2m' REVERSE=$'\033[7m' RESET=$'\033[0m'
 ACCENT=$'\033[36m' YELLOW=$'\033[33m'
 ids=() names=() infos=() folders=() counts=()
-print_only=false sessions_only=false saved_stty='' plain_stty='' message='' others_open=0
+print_only=false sessions_only=false saved_stty='' plain_stty='' cards_dir='' message='' others_open=0
 selected=0 top=0 per_row=1 rows=0 cols=0 interactive=false
 [[ -t 0 && -t 1 ]] && interactive=true
-header='● open | Enter go | Shift+J/K move | Ctrl+P pins | Ctrl+G pin/unpin | Ctrl+T files | Esc close'
+header='● open | Enter go | Shift+HJKL move | Ctrl+P pins | Ctrl+G pin/unpin | Ctrl+T files | Esc close'
 
 case ${1:-} in
   --preview)
     show_preview "${2:-}"
+    exit 0
+    ;;
+  --card)
+    card "${2:-}"
     exit 0
     ;;
   --keys)

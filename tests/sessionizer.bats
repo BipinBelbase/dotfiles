@@ -46,7 +46,8 @@ press_keys_with_fzf() {
 @test "switcher: the view follows the highlighted row without wrapping" { press_keys_with_fzf tmux preview; }
 @test "switcher: Enter typed together with a query is preserved" { press_keys_with_fzf tmux burst; }
 @test "switcher: Enter during folder discovery waits for the matching project" { press_keys_with_fzf tmux early_enter; }
-@test "switcher: Shift+J and Shift+K move in the search" { press_keys_with_fzf tmux search_moves; }
+@test "switcher: Shift+HJKL moves over session cards and into the folders" { press_keys_with_fzf tmux cards; }
+@test "switcher: a matching open session comes before folders" { press_keys_with_fzf tmux session_first; }
 @test "switcher: with one session the search opens at once" { press_keys_with_fzf tmux only_session; }
 @test "switcher: folders with the same name get their own sessions" { press_keys_with_fzf tmux same_name; }
 @test "switcher: reopening a folder respects session renames" { press_keys_with_fzf tmux renamed; }
@@ -85,6 +86,20 @@ press_keys_with_fzf() {
   [ -z "$(sort "$CALLS.list" | uniq -d)" ]
   run grep -E 'node_modules|Library|/\.cache|/\.git' "$CALLS.list"
   assert_status 1
+  assert_status 1
+}
+
+@test "switcher: hidden tool folders are listed without their contents" {
+  mkdir -p "$HOME/.vscode/extensions/ms-python" "$HOME/.config/nvim/lua" "$HOME/work/.github/flows" "$HOME/.used/deep"
+  stub fzf 'cat >"$CALLS.list"; exit 130'
+  stub zoxide 'echo "$HOME/.used/deep"'
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" --print
+  grep -Fx "$TILDE/.vscode" "$CALLS.list"
+  grep -Fx "$TILDE/.config/nvim/lua" "$CALLS.list"
+  grep -Fx "$TILDE/work/.github/flows" "$CALLS.list"
+  grep -Fx "$TILDE/.used/deep" "$CALLS.list"
+  run grep -F extensions "$CALLS.list"
   assert_status 1
 }
 
