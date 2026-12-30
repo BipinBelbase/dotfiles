@@ -1,8 +1,8 @@
 # Mac shortcuts and desktop map
 
 **Open an app** with `Cmd + D` for TenDesks, `Cmd + Return` for Ghostty on 3
-or `Cmd + Shift + Return` for Zen on 2. Raycast and Spaceman are configured
-locally. Spaceman shows the desktop numbers in the menu bar.
+or `Cmd + Shift + Return` for Zen on 2. Spaceman is configured
+locally. It shows the desktop numbers in the menu bar.
 
 ## Where does my app open?
 

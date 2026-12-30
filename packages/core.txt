@@ -1,0 +1,6 @@
+git
+curl
+zsh
+tmux
+fzf
+nvim

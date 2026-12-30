@@ -34,6 +34,7 @@ docs = (
     "docs/INTEGRATION_CHECK.md",
     "docs/ENGINEERING_REVIEW.md",
     "docs/ROADMAP.md",
+    "docs/INSTALLER_REVIEW.md",
     "CONTRIBUTING.md",
     "docs/config-reference/tmux/PREFIX_HINTS.md",
     "docs/launcher/README.md",

@@ -16,6 +16,7 @@ operating systems behave differently.
 | Try the full install on a separate Mac | [New Mac checklist](docs/NEW_MAC_CHECKLIST.md) |
 | Set up Arch, Fedora, Ubuntu, or Debian | [Linux setup](docs/PLANNING_FOR_LINUX.md) |
 | Diagnose Mac desktop shortcuts | [yabai and skhd runbook](docs/YABAI_TROUBLESHOOTING.md) |
+| Inspect links or recover IdeaVim | [Installer review and platform evidence](docs/INSTALLER_REVIEW.md) |
 | See what still needs work | [Roadmap](docs/ROADMAP.md) |
 | Find an older setup or Neovim experiment | [Archive](archive/) |
 
@@ -29,6 +30,7 @@ Windows is not supported yet.
 From the repository, run the command for your system:
 
 ```sh
+./install.sh --doctor                 # Python 3.8+, links and PATH only
 ./install_mac.sh --check --module=nvim  # Mac: inspect the Neovim links
 ./install_linux.sh --check            # Linux: inspect managed links and tools
 ```
@@ -52,6 +54,12 @@ Mac packages are listed in [`packages/Brewfile`](packages/Brewfile). Linux
 package names are in [`packages/linux/`](packages/linux/). The installers
 create the links themselves; GNU Stow is not required. Keep private settings
 outside the repo, and don't update the archive when changing live files.
+
+## Recover one change
+
+For a link conflict, inspect the exact backup reported by the installer.
+Follow the [per-app checks and restore steps](docs/INSTALLER_REVIEW.md)
+before moving anything. Only the separate IdeaVim trial has a checkpoint.
 
 ## Run the tests
 

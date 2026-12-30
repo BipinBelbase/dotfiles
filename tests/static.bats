@@ -137,14 +137,30 @@ PY
 }
 
 @test "every config the installers link actually exists in the repo" {
-  # Sources named by install_linux.sh link_file calls
-  while IFS= read -r src; do
-    [ -e "$src" ] || { echo "missing Linux link source: $src" >&2; return 1; }
-  done < <(sed -n 's/^link_file "\$repo_root\/\([^"$]*\)".*/\1/p' install_linux.sh)
-  # Sources in install_mac.sh's FILES table (second quoted path on each line)
-  while IFS= read -r src; do
-    [ -e "$src" ] || { echo "missing Mac link source: $src" >&2; return 1; }
-  done < <(sed -n 's/^    [^ ]* *"\(stow\/[^"]*\)"$/\1/p; s/^    "[^"]*" "\(stow\/[^"]*\)"$/\1/p' install_mac.sh)
+  while IFS='|' read -r platform dest src; do
+    [[ "$platform" =~ ^(mac|linux|both)$ && "$dest" != /* && "$dest" != *..* ]]
+    [[ "$src" == stow/* && -e "$src" ]]
+  done < packages/links.txt
+  for platform in mac linux; do
+    count=15
+    if [[ "$platform" == mac ]]; then count=17; fi
+    [ "$(grep -E "^($platform|both)[|]" packages/links.txt | cut -d'|' -f2 | sort -u | wc -l)" -eq "$count" ]
+  done
+}
+
+@test "core commands have providers on every package map" {
+  while read -r tool; do
+    package=$tool
+    if [[ "$tool" == nvim ]]; then package=neovim; fi
+    grep -Fx "brew \"$package\"" packages/Brewfile
+    for family in arch debian fedora; do
+      if [[ "$family" == debian && "$tool" == nvim ]]; then
+        grep -F 'github.com/neovim/neovim/releases/latest/download/' install_linux.sh
+      else
+        grep -Fx "$package" "packages/linux/$family-required.txt"
+      fi
+    done
+  done < packages/core.txt
 }
 
 @test "tracked files contain no private keys or common API tokens" {

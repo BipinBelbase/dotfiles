@@ -60,9 +60,16 @@ if [[ -z "$family" ]]; then
   exit 1
 fi
 
+# shellcheck disable=SC1091
+source "$repo_root/packages/check-links.sh"
+if ! check_links_inventory "$repo_root"; then
+    echo "Invalid link inventory or missing source. Inspect packages/links.txt and stow." >&2
+    exit 1
+fi
+
 required_file="$repo_root/packages/linux/${family}-required.txt"
 optional_file="$repo_root/packages/linux/${family}-optional.txt"
-if [[ ! -r "$required_file" || ! -r "$optional_file" ]]; then
+if [[ ! -s "$repo_root/packages/links.txt" || ! -s "$repo_root/packages/core.txt" || ! -r "$required_file" || ! -r "$optional_file" ]]; then
   printf 'Package map missing for %s.\n' "$family" >&2
   exit 1
 fi
@@ -103,6 +110,11 @@ install_packages() {
       fi
       ;;
     fedora)
+      if $dry_run; then
+        printf 'Would run: sudo dnf install -y %s\n' "${required_packages[*]}"
+        printf 'Optional candidates (availability unchecked): %s\n' "${optional_packages[*]}"
+        return 0
+      fi
       mapfile -t available_names < <(dnf -q repoquery --available --qf $'%{name}\n' "${optional_packages[@]}")
       for package in "${optional_packages[@]}"; do
         available=false
@@ -111,13 +123,14 @@ install_packages() {
         done
         if $available; then available_optional+=("$package"); else say "Skipping optional package unavailable in Fedora repositories: $package"; fi
       done
-      if $dry_run; then
-        printf 'Would run: sudo dnf install -y %s %s\n' "${required_packages[*]}" "${available_optional[*]}"
-      else
-        sudo dnf install -y "${required_packages[@]}" "${available_optional[@]}"
-      fi
+      sudo dnf install -y "${required_packages[@]}" "${available_optional[@]}"
       ;;
     arch)
+      if $dry_run; then
+        printf 'Would run: sudo pacman -S --needed %s\n' "${required_packages[*]}"
+        printf 'Optional candidates (availability unchecked): %s\n' "${optional_packages[*]}"
+        return 0
+      fi
       for package in "${optional_packages[@]}"; do
         if pacman -Si "$package" >/dev/null 2>&1; then
           available_optional+=("$package")
@@ -125,11 +138,7 @@ install_packages() {
           say "Skipping optional package unavailable in Arch repositories: $package"
         fi
       done
-      if $dry_run; then
-        printf 'Would run: sudo pacman -S --needed %s %s\n' "${required_packages[*]}" "${available_optional[*]}"
-      else
-        sudo pacman -S --needed --noconfirm "${required_packages[@]}" "${available_optional[@]}"
-      fi
+      sudo pacman -S --needed --noconfirm "${required_packages[@]}" "${available_optional[@]}"
       ;;
   esac
 }
@@ -327,31 +336,21 @@ install_user_dev_tools() {
 }
 
 if [[ "$family" == arch ]]; then
-  code_user_dir="$HOME/.config/Code - OSS/User"
+  code_user_dir=".config/Code - OSS/User"
 else
-  code_user_dir="$HOME/.config/Code/User"
+  code_user_dir=".config/Code/User"
 fi
 
 # Every config this installer manages, as "source|destination" lines.
 managed_links() {
-  local name code_file
-  local code_source="$repo_root/stow/vscode/Library/Application Support/Code/User"
-  printf '%s|%s\n' \
-    "$repo_root/stow/fedora-bash/.bashrc" "$HOME/.bashrc" \
-    "$repo_root/stow/linux-zsh/.zshrc" "$HOME/.zshrc" \
-    "$repo_root/stow/zsh/.p10k.zsh" "$HOME/.p10k.zsh" \
-    "$repo_root/stow/linux-tmux/.tmux.conf" "$HOME/.tmux.conf" \
-    "$repo_root/stow/zsh/.local/bin/apps" "$HOME/.local/bin/apps"
-  for name in tmux-sessionizer dotfiles-copy dotfiles-open open; do
-    printf '%s|%s\n' "$repo_root/stow/linux-tmux/.local/bin/$name" "$HOME/.local/bin/$name"
-  done
-  printf '%s|%s\n' \
-    "$repo_root/stow/nvim/.config/nvim" "$HOME/.config/nvim" \
-    "$repo_root/stow/ideavim/.ideavimrc" "$HOME/.ideavimrc" \
-    "$repo_root/stow/linux-ghostty/.config/ghostty/config" "$HOME/.config/ghostty/config"
-  for code_file in settings.json keybindings.json tasks.json; do
-    printf '%s|%s\n' "$code_source/$code_file" "$code_user_dir/$code_file"
-  done
+  local platform destination relative_source
+  while IFS='|' read -r platform destination relative_source; do
+    [[ "$platform" == mac ]] && continue
+    if [[ "$destination" == .config/Code/User/* ]]; then
+      destination="$code_user_dir/${destination##*/}"
+    fi
+    printf '%s|%s\n' "$repo_root/$relative_source" "$HOME/$destination"
+  done < "$repo_root/packages/links.txt"
 }
 
 # Read-only report, the Linux counterpart of install_mac.sh --check.
@@ -373,12 +372,12 @@ check_setup() {
     fi
   done < <(managed_links)
   say "Checked $checked links; $failures need attention."
-  for name in git curl zsh tmux fzf nvim; do
+  while read -r name; do
     if ! command -v "$name" >/dev/null 2>&1; then
       say "✘ Required command missing: $name"
       failures+=1
     fi
-  done
+  done < "$repo_root/packages/core.txt"
   if ((failures == 0)); then
     say '✔ Check complete; nothing was changed.'
     return 0
