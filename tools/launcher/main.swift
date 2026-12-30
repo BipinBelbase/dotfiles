@@ -90,7 +90,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if panel.isVisible { dismiss() } else { show() }
+        if panel.isVisible { cancel() } else { show() }
         return false
     }
 
@@ -111,6 +111,12 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         searching = false
         snapshot = nil
         results = []
+    }
+
+    // Closing without a target hands focus back to the app that was in front.
+    func cancel() {
+        dismiss()
+        NSApp.hide(nil)
     }
 
     func show(_ notice: String = "") {
@@ -194,7 +200,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
         if !event.modifierFlags.intersection([.control, .option]).isEmpty { return false }
         if event.keyCode == 53 {
-            dismiss()
+            cancel()
             return true
         }
         if event.keyCode == 36 || event.keyCode == 76 {
