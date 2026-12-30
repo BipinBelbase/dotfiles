@@ -347,7 +347,7 @@ file_search() {
 }
 
 # search QUERY: opens what is picked. Returns when cancelled.
-# The list comes through <( ) and not a pipe, so picking never waits for find.
+# Stream candidates while the user types. An early Enter must wait for ranking.
 search() {
   local picked status query=$1 bindings='J:down,K:up,ctrl-f:abort' key='' path options=() pins_only=${2:-false} prompt view_header
   # dd may have consumed Enter along with a fast query. Replay it only
@@ -374,6 +374,15 @@ search() {
     if [[ $help_text == *--scheme* ]]; then
       scoring=(--scheme=path)
       if [[ $help_text == *'|pathname|'* ]]; then tie=pathname,index; fi
+    fi
+  fi
+  # Enter may arrive separately while blocks hand a query to fzf. Keep
+  # streaming on newer builds. Older versions must finish the initial scan.
+  if [[ -n $saved_stty && -n $query && $bindings != *load:accept* ]]; then
+    if FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --bind=enter:wait+accept --filter=probe <<<probe >/dev/null 2>&1; then
+      bindings+=',enter:wait+accept'
+    else
+      scoring+=(--sync)
     fi
   fi
   while :; do
