@@ -10,7 +10,7 @@ its symlinks. Read the [live Mac precautions](AGENTS.md) before touching it.
 | --- | --- | --- |
 | App settings | [stow](stow/) under the app name, or its `linux-` variant where present. Neovim is shared. | [Config checks](tests/static.bats) and the actual app |
 | Package list | [Brewfile](packages/Brewfile) or [Linux lists](packages/linux/) | [Package tests](tests/apps.bats) and static checks |
-| Link, backup or install step | [Mac](install_mac.sh) or [Linux](install_linux.sh). [install.sh](install.sh) selects the OS. | [Mac](tests/install_mac.bats), [Linux](tests/install_linux.bats) and [dispatch](tests/install.bats) |
+| Link, backup or install step | [Link inventory](packages/links.txt), [Mac](install_mac.sh) or [Linux](install_linux.sh). [install.sh](install.sh) selects the OS. | [Mac](tests/install_mac.bats), [Linux](tests/install_linux.bats) and [dispatch](tests/install.bats) |
 | Command or shortcut | Change the source and update the affected guide in the [README index](README.md#start-here). | [Script tests](tests/scripts.bats) and the shortcut itself |
 
 Keep machine-specific settings outside Git. Review staged files for private

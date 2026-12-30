@@ -285,3 +285,32 @@ nvim_asset() {
   run grep -F 'nerd-fonts' "$CALLS"
   [ "$status" -ne 0 ]
 }
+
+@test "Linux family fixtures preserve Code paths, conflicts and all 15 links through install.sh" {
+  require_normal_user
+  local repo="$SANDBOX/repo with spaces" distro code before
+  mkdir "$repo"
+  cp "$REPO_ROOT/install.sh" "$repo/"
+  ln -s "$REPO_ROOT/stow" "$repo/stow"
+  ln -s "$REPO_ROOT/packages" "$repo/packages"
+  # Redirect only the OS identity input in this disposable copy.
+  sed 's|/etc/os-release|"$repo_root/os-release"|g' "$REPO_ROOT/install_linux.sh" > "$repo/install_linux.sh"
+  chmod +x "$repo/install_linux.sh"
+  for distro in ubuntu debian fedora arch; do
+    HOME="$SANDBOX/$distro home"
+    mkdir "$HOME"
+    echo keep > "$HOME/.bashrc"
+    echo "ID=$distro" > "$repo/os-release"
+    code=.config/Code/User
+    if [[ "$distro" == arch ]]; then code=".config/Code - OSS/User"; fi
+    for pass in first second; do
+      run env -i HOME="$HOME" USER=test CALLS="$CALLS" PATH="$STUB_BIN:$BASE_PATH" "$repo/install.sh"
+      assert_status 0
+      assert_link_to "$HOME/$code/settings.json" "$repo/stow/vscode/Library/Application Support/Code/User/settings.json"
+      assert_link_to "$HOME/.config/nvim" "$repo/stow/nvim/.config/nvim"
+      [ "$(find "$HOME" -type l | wc -l)" -eq 15 ]
+      [ "$(cat "$HOME"/.bashrc.dotfiles-backup-*)" = keep ]
+      if [[ "$pass" == first ]]; then before=$(home_snapshot); else [ "$before" = "$(home_snapshot)" ]; fi
+    done
+  done
+}

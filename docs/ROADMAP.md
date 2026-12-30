@@ -3,7 +3,7 @@
 **Current release:** verify the [single integration candidate](INTEGRATION_CHECK.md)
 on the Mac before changing the live checkout. The terminal, launcher and
 engineering improvements are included there; the installer roadmap below
-remains open. **Next roadmap task: D01, the read-only checker.**
+remains open. See the [installer branch review](INSTALLER_REVIEW.md) for tested slices and open checks.
 Nothing below changes the working Mac until an implementation has been
 reviewed and tested. For the commands that
 exist today, use the [Mac guide](../INSTALL_MAC.md) or [Linux guide](PLANNING_FOR_LINUX.md).
@@ -38,11 +38,10 @@ job until there's a specific workflow and a machine to test it on.
 Keep application config in `stow/<app>`. Share a file when its behavior
 is genuinely the same. If it differs, prefer a small documented OS override.
 Keep platform package maps as the adapters, not as independent definitions of
-what “core” means. Start by extracting the core contract and its tool names
-into one readable, checked inventory. Keep link mappings with the existing
-installers until parity tests exist, then move one module at a time. Do not
-introduce a second permanent mapping or a new parser unless it removes real
-duplication.
+what “core” means. This branch lists commands in
+[core.txt](../packages/core.txt) and shared and platform-specific paths in
+[links.txt](../packages/links.txt). Keep the original installer mappings
+covered by independent fixture expectations when changing this inventory.
 
 Example: change a Neovim keybinding in the shared file once. Existing links
 already point there, so the next editor session on each machine uses the
@@ -101,7 +100,7 @@ once, not repeatedly alert about an unchanged issue.
 
 ## Installer contract
 
-These are target behaviors, not new flags to run today.
+These are target behaviors. The [branch guide](INSTALLER_REVIEW.md) lists available flags.
 
 | Operation | Allow | Never |
 | --- | --- | --- |
