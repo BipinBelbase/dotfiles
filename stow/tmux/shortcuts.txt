@@ -28,6 +28,7 @@ Enter / 1-9 | P d blocks: open selected or numbered session |
 h/j/k/l / arrows | P d blocks: move |
 / | P d blocks: search session names |
 Shift+H/J/K/L / arrows | Search: move over session cards and folders |
+Shift+X | Search: close the selected session, asks first |
 Esc / Ctrl+C | Close picker (P d search: back to blocks) |
 Ctrl+F (during search) | Close picker |
 x (sessions-only picker) | Ask before deleting selected session |

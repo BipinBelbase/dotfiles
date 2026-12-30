@@ -37,6 +37,7 @@ sharing a screen. Small windows and older fzf builds show one plain list.
 |---|---|
 | Type lowercase | Filter open sessions (●) and folders. Lowercase also finds capitals. |
 | Shift+H / J / K / L | Move over the cards. J leaves the last row for the folders, K comes back. Arrows and Ctrl+J / Ctrl+K also work. |
+| Shift+X | Close the selected session card. Asks first; only y closes it. |
 | Enter | Switch to a session or open the folder as a project |
 | Ctrl+P | Switch between normal search and pinned projects only |
 | Ctrl+G | Pin or unpin the highlighted project (or the session's starting folder) |
@@ -254,17 +255,15 @@ per pane. The bright border marks the active pane.
 `q` Enter exits a zsh shell. The last pane can close its window and session.
 Killing a session can discard unsaved work for other attached clients too.
 With `detach-on-destroy off`, tmux normally moves to another surviving session.
-`tks api` immediately kills the exact session named `api`. On Mac,
-`tksa` asks once before killing the entire current tmux server.
-Save every open editor and stop jobs safely first: a confirmation does not
-save files or stop work gracefully. All attached tmux clients on that server
-exit; Ghostty quits if no other windows remain. Decline or press Enter to cancel.
+No short shell command closes sessions. Use Shift+X on a card in Ctrl+F or
+Prefix x; both ask first. Save open editors and stop jobs safely before that:
+a confirmation does not save files or stop work gracefully.
 Cmd+Q quits Ghostty without deliberately killing the server; tmux sessions
 can still be accessed on reopening. Mac restart/shutdown does not preserve
 the in-memory sessions.
 
-Other shell commands are `tls` (list), `tm api` (open or create), `tma`
-(attach), `tas api` (attach by name), `trs old new` (rename) and `reloadtm`.
+Other shell commands are `tls` (list), `tm api` (open or create) and `tma`
+(attach). Prefix r reloads the tmux config and Prefix $ renames a session.
 For recovery use Apple Terminal with a shell that skips startup
 (`/bin/zsh -f`), or use `NO_TMUX=1 zsh -l` from an existing plain shell.
 Missing tmux retains a usable shell; no command installs anything automatically.
@@ -274,8 +273,8 @@ See the [isolated Mac check and review report](HANDOFF.md).
 
 Run `bats tests/ghostty_lifecycle.bats` and the full `tests/run.sh` on
 the candidate checkout. The lifecycle tests cover real zsh login startup
-with a fake tmux, successful and failed exits, explicit recovery, nested
-shells, and cancellation or approval of complete shutdown. They do not
+with a fake tmux, successful and failed exits, explicit recovery and nested
+shells. They do not
 test the macOS GUI.
 
 Use disposable sessions on a separate server and a temporary home for the
@@ -287,9 +286,6 @@ create two test sessions, then:
 - Prefix+D: the client exits, but the remaining session survives.
 - Reopen, end the final session: the surface closes; if it was the final
   Ghostty window, the app quits. Confirm no plain shell remains.
-- Open two disposable sessions again. Run `tksa` and decline, then verify
-  both still exist. Run it again and confirm; only the isolated server and
-  its clients should end.
 - Check the recovery shell with `NO_TMUX=1`. If tmux cannot start, use
   another terminal or Ghostty's diagnostic to investigate before retrying.
 

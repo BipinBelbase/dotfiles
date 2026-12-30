@@ -312,6 +312,56 @@ def cards(lab):
     lab.lands_on("one")
 
 
+def close_card(lab):
+    """Shift+X asks first. Only a y after the question closes the session."""
+    lab.start(*SIX)  # cards: five four three two one / six
+    lab.inner("new-window", "-d", "-t", "=five:")
+    lab.search()
+    lab.until(lambda: card(lab) == "five", "the first card")
+    for no in ("n", "Escape", "Enter"):
+        lab.keys("X")
+        lab.shows("Close five?")
+        assert "2 windows" in lab.screen()
+        time.sleep(0.5)
+        lab.keys(no)
+        lab.hides("Close five?")
+        assert re.search(r"Go to >\s*│", lab.screen()), lab.screen()
+    lab.keys("-l", "Xy")  # typed ahead: a search, not an answer
+    lab.shows("Go to > y")
+    lab.hides("Close five?")
+    lab.keys("BSpace")
+    lab.until(lambda: card(lab) == "five", "the cards again")
+    time.sleep(0.5)
+    assert lab.sessions() == set(SIX)
+    lab.keys("X")
+    lab.shows("Close five?")
+    time.sleep(0.5)
+    lab.keys("y")
+    lab.until(lambda: lab.sessions() == set(SIX) - {"five"}, "five to close")
+    lab.until(lambda: card(lab) == "four" and "● five" not in lab.screen(), "the next card")
+    lab.keys("-l", "yn")  # both type again
+    lab.shows("Go to > yn")
+    lab.keys("BSpace", "BSpace")
+    lab.until(lambda: card(lab) == "four", "the cards again")
+    lab.keys("L", "L", "L", "L")
+    lab.until(lambda: card(lab) == "six", "the current session")
+    lab.keys("X")  # closing the session you are in moves you to another
+    lab.shows("Close six?")
+    time.sleep(0.5)
+    lab.keys("y")
+    lab.until(lambda: "six" not in lab.sessions() and lab.current() in lab.sessions(), "another session")
+    lab.keys("Escape")
+    lab.hides("Go to >")
+
+
+def terminal_quits(lab):
+    """Quitting the terminal only detaches: every session keeps running."""
+    lab.start("one", "two")
+    lab.outer("kill-server")
+    lab.until(lambda: not lab.clients(), "the client to leave")
+    assert lab.sessions() == {"one", "two"}
+
+
 def session_first(lab):
     """An open session that matches comes before folders; otherwise folders answer."""
     lab.start("one", "docs", "two")
@@ -586,9 +636,9 @@ def shortcut_menu(lab):
 
 SCENARIOS = {f.__name__: f for f in (sessions_only, shortcut_menu,
     burst, early_enter,
-    layout, moving, numbers, delete, delete_here, typing, preview, cards, session_first, only_session, same_name,
+    layout, moving, numbers, delete, delete_here, typing, preview, cards, close_card, terminal_quits, session_first, only_session, same_name,
     renamed, type_ahead, odd_names, many, narrow, tiny, two_windows, outside, hang_up, new_window, no_fzf)}
-SIZES = {"cards": (170, 42), "many": (90, 30), "narrow": (50, 34), "tiny": (30, 11)}
+SIZES = {"cards": (170, 42), "close_card": (170, 42), "many": (90, 30), "narrow": (50, 34), "tiny": (30, 11)}
 
 if __name__ == "__main__":
     profile, scenario = sys.argv[1:]

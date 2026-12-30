@@ -72,7 +72,6 @@ fi
 alias ..='cd ..'
 alias python='python3'
 alias ai='claude'
-alias reloadtm='tmux source-file ~/.tmux.conf'
 unalias gl 2>/dev/null
 alias lg='lazygit'
 alias c='clear'
@@ -253,29 +252,6 @@ tm() {
 }
 
 alias tma='tmux a'
-alias tas='tmux attach -t'
-unalias tks 2>/dev/null
-function tks() {
-  # tmux normally accepts abbreviations, even for destructive commands.
-  if (( $# != 1 )) || [[ -z $1 || $1 == *:* ]]; then
-    print -u2 'Usage: tks FULL_SESSION_NAME'
-    return 2
-  fi
-  tmux kill-session -t "=$1"
-}
-unalias tksa 2>/dev/null
-function tksa() {
-  local answer
-  if (( $# != 0 )) || [[ ! -t 0 || ! -t 1 ]]; then
-    print -u2 'Run tksa without arguments in an interactive terminal.'
-    return 2
-  fi
-  print -u2 'This ends ALL sessions and their running programs. Save your work first.'
-  read -r "answer?End all tmux sessions? [y/N] " || return 1
-  [[ $answer == [yY] ]] || return 1
-  tmux kill-server
-}
-alias trs='tmux rename-session -t'
 alias tls='tmux ls'
 #############################
 # Additional Tools: Powerlevel10k & Plugins

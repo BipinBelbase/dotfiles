@@ -27,11 +27,11 @@
   assert_status 1
   assert_output_contains "missing: cmd - space"
   cp "$REPO_ROOT/stow/skhd/shortcuts.txt" "$SANDBOX/stow/skhd/shortcuts.txt"
-  sed '/^tksa |/d' "$SANDBOX/stow/zsh/shortcuts.txt" > "$SANDBOX/changed"
+  sed '/^tls |/d' "$SANDBOX/stow/zsh/shortcuts.txt" > "$SANDBOX/changed"
   mv "$SANDBOX/changed" "$SANDBOX/stow/zsh/shortcuts.txt"
   run python3 "$REPO_ROOT/tests/shortcut_catalog.py" "$SANDBOX"
   assert_status 1
-  assert_output_contains "missing: tksa"
+  assert_output_contains "missing: tls"
 }
 
 @test "sessions-only search lists sessions and never scans folders" {

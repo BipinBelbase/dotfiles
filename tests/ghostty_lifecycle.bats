@@ -75,29 +75,16 @@ for terminal, code, extra, called, outer, want in cases:
 PY
 }
 
-@test "full tmux shutdown requires explicit confirmation at a terminal" {
-  # Use the actual managed zshrc with the throwaway HOME and a recording tmux.
-  python3 - <<'PY'
-import os, pathlib, pty, subprocess
-home = pathlib.Path(os.environ["HOME"])
-log = pathlib.Path(os.environ["CALLS"])
-rc = str(pathlib.Path("stow/zsh/.zshrc").resolve())
-env = dict(os.environ, ZDOTDIR=str(home), HOMEBREW_PREFIX=str(home), NO_TMUX="1")
-cmd = ["zsh", "-dfi", "-c", 'source "$1"; eval tksa', "zsh", rc]
-for input_text, expected in [(b"n\n", ""), (b"\n", ""), (b"y\n", "tmux kill-server\n")]:
-    log.write_text("")
-    master, slave = pty.openpty()
-    try:
-        os.write(master, input_text)
-        subprocess.run(cmd, stdin=slave, stdout=slave, stderr=slave, env=env, timeout=5)
-        assert log.read_text() == expected, (input_text, log.read_text())
-    finally:
-        os.close(master)
-        os.close(slave)
-log.write_text("")
-subprocess.run(cmd, input=b"y\n", stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, timeout=5)
-assert log.read_text() == "", log.read_text()
-PY
+@test "forgotten tmux shell commands are gone" {
+  for rc in stow/{zsh,linux-zsh}/.zshrc; do
+    run env ZDOTDIR="$HOME" HOMEBREW_PREFIX="$HOME" NO_TMUX=1 zsh -dfic '
+      source "$1"
+      whence tls >/dev/null || exit 3
+      for name in tks tksa tas trs reloadtm; do whence $name && exit 4; done
+      exit 0
+    ' zsh "$rc"
+    assert_status 0
+  done
 }
 
 @test "Ghostty explicitly closes finished surfaces and keeps close confirmation" {
