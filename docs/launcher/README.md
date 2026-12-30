@@ -24,7 +24,7 @@ before assigning Cmd+D. You can also double-click the app in Finder.
 | Close | Esc closes from anywhere, including with text typed. |
 | Navigate | Shift+H/J/K/L also enters navigation. There, plain h j k l move left, down, up, right. 1–9 jump immediately. 0 jumps to desktop 10. |
 | Resume typing | i or / in navigation. |
-| Ask | Type `? your question` and press Return. Capitals type normally here. Select text to copy. Esc cancels and closes. |
+| Ask | Type anything and press Tab, or type `? your question` and press Return. Editing the text goes back to search. Capitals type normally here. Select text to copy. Esc cancels and closes. |
 
 Desktop numbers appear in the upper-left. A separate Current label and check
 mark show your actual desktop; the outline shows your selection. Larger app
