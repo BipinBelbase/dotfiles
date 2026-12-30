@@ -243,6 +243,22 @@ def burst(lab):
     lab.lands_on("docs")
 
 
+def early_enter(lab):
+    """Enter arrives separately after dd hands off the query, before folders arrive."""
+    zoxide = lab.home / ".local/bin/zoxide"
+    zoxide.write_text('#!/bin/sh\ntouch "$HOME/scanning"\nsleep 1\n')
+    zoxide.chmod(0o755)
+    lab.env["PATH"] = str(zoxide.parent) + os.pathsep + lab.env["PATH"]
+    lab.start("one", "two")
+    lab.blocks()
+    lab.keys("-l", "alexdocs")
+    lab.until((lab.home / "scanning").exists, "folder discovery to start")
+    lab.keys("Enter")
+    lab.lands_on("docs")
+    assert lab.inner("display-message", "-p", "-t", "=docs:", "#{session_path}") == str(
+        lab.home / "Projects/alexandria/docs")
+
+
 def search_moves(lab):
     """Shift+J and Shift+K move in the search, and lower case still types."""
     lab.start("one", "two")
@@ -504,7 +520,7 @@ def shortcut_menu(lab):
 
 
 SCENARIOS = {f.__name__: f for f in (sessions_only, shortcut_menu,
-    burst,
+    burst, early_enter,
     layout, moving, numbers, delete, delete_here, typing, search_moves, only_session, same_name,
     renamed, type_ahead, odd_names, many, narrow, tiny, two_windows, outside, hang_up, new_window, no_fzf)}
 SIZES = {"many": (90, 30), "narrow": (50, 34), "tiny": (30, 11)}

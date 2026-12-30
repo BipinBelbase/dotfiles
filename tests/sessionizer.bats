@@ -44,6 +44,7 @@ press_keys_with_fzf() {
 
 @test "switcher: typing searches and Esc returns to the blocks" { press_keys_with_fzf tmux typing; }
 @test "switcher: Enter typed together with a query is preserved" { press_keys_with_fzf tmux burst; }
+@test "switcher: Enter during folder discovery waits for the matching project" { press_keys_with_fzf tmux early_enter; }
 @test "switcher: Shift+J and Shift+K move in the search" { press_keys_with_fzf tmux search_moves; }
 @test "switcher: with one session the search opens at once" { press_keys_with_fzf tmux only_session; }
 @test "switcher: folders with the same name get their own sessions" { press_keys_with_fzf tmux same_name; }
