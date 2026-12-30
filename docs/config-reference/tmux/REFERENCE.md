@@ -25,25 +25,10 @@ clients can show that same session. After detaching from a different project,
 use Ctrl+F to choose it again. Ctrl+F, Prefix f and `ff` open the same picker.
 Inside tmux, Ctrl+F takes precedence over Neovim and zsh bindings.
 
-With other sessions open, the picker shows blocks. The previous session comes
-first when known. The current session is last. The preview shows the active
-pane at the last redraw. Treat it as potentially private when sharing a screen.
-
-| At the blocks | Action |
-|---|---|
-| Enter or 1–9 | Open the selection or that numbered block |
-| h j k l or arrows | Move left, down, up or right |
-| Type `lab` | `l` moves right, then `a` starts a search for `la`, then `b` completes it |
-| `/` or Ctrl+F | Start a fresh query, ignoring any earlier movement |
-| Ctrl+P | Open pinned projects only |
-| Ctrl+T | Search files in the selected session's starting folder (Git root if present) |
-| Shift+X, then a separate y | Delete the selected session after checking the name. Any other answer cancels. |
-| Esc or Ctrl+C | Close |
-
-Lowercase `q` and `x` now search. Use `/` first for a number, a name made
-entirely of movement keys, or after moving around. For example, type `/jk`.
-If the search is already open, just type `jk`. A name starting with a digit
-can select a block immediately, so check which screen is visible.
+The picker opens as a search. Open sessions (●) come first, with the previous
+session on top and the current one last, then folders. The view underneath
+follows the highlighted row: a session's screen, or what a folder contains.
+Long lines are cut. Treat it as potentially private when sharing a screen.
 
 | In project search | Action |
 |---|---|
@@ -53,20 +38,27 @@ can select a block immediately, so check which screen is visible.
 | Ctrl+P | Switch between normal search and pinned projects only |
 | Ctrl+G | Pin or unpin the highlighted project (or the session's starting folder) |
 | Ctrl+T | Search files in the highlighted project |
-| Esc or Ctrl+F | Back to blocks, or close if search opened directly |
+| Esc or Ctrl+F | Close |
 
-With no other session or too little space, search opens directly. Narrow views
-use fewer columns. On tmux before 3.3 the picker uses a temporary window.
+Small windows leave out the view. On tmux before 3.3 the picker uses a temporary window.
 At a plain zsh prompt Ctrl+F submits `ff` and restores an unfinished single
 line on return. Finish a multiline command first. Outside tmux, selecting a
-session attaches. With fzf missing use Prefix s, or select existing blocks.
+session attaches. With fzf missing, Ctrl+F shows the session blocks instead.
 
 ### Open sessions only
 
-Prefix d shows open session blocks even when there is just one. Use Enter,
-1–9, hjkl and arrows as in the project picker. `/` searches session names only;
-it never scans folders. Lowercase x asks before deleting a block. Other letters
-are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
+Prefix d shows open sessions as blocks, even when there is just one. The
+previous session comes first and the current one last.
+
+| At the blocks | Action |
+|---|---|
+| Enter or 1–9 | Open the selection or that numbered block |
+| h j k l or arrows | Move left, down, up or right |
+| `/` | Search session names only; it never scans folders. Esc returns to the blocks. |
+| x, then a separate y | Delete the selected session after checking the name. Any other answer cancels. |
+| Esc or Ctrl+C | Close |
+
+Other letters are ignored. Narrow views use fewer columns.
 
 ### One project, one session
 
@@ -86,9 +78,9 @@ are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
   and shallow Git roots stay near the top without overriding better text
   matches. Type multiple terms such as `x y m` to match `xxx-yyy-mmm` using
   fzf's normal extended search. For an exact ending, type `api$`; ordinary typing is still fuzzy.
-  Older fzf builds retain their existing input-order fallback. A query and Enter
-  read together at the blocks wait for the scan to finish before choosing.
-  Normal interactive selection can finish earlier.
+  Older fzf builds retain their existing input-order fallback. Without a
+  query, Enter opens the highlighted row at once. With a query it waits for the
+  scan to finish, so typing fast never opens the wrong project.
 - The scan starts at HOME. It skips Git internals, dependency and cache trees,
   including `.venv` and `node_modules`. The Mac profile also prunes Library,
   Trash and the top-level Applications, Music and Movies folders. The same
