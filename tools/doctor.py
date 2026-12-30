@@ -43,16 +43,20 @@ def main():
     system = profile()
     home = Path(os.environ["HOME"])
     failed = False
+    checked = 0
     for row in (ROOT / "packages/links.txt").read_text().splitlines():
         platform, dest, src = row.split("|")
         if platform != "both" and platform != ("linux" if system == "arch" else system):
             continue
         if system == "arch":
             dest = dest.replace(".config/Code/User/", ".config/Code - OSS/User/")
+        checked += 1
         status = state(home / dest, ROOT / src)
         print(f"{status} ~/{dest} -> {src}")
         failed |= status != "OK"
     core = (ROOT / "packages/core.txt").read_text().splitlines()
+    if not checked or not core:
+        sys.exit("Missing managed links or core commands. Inspect packages/ inventory.")
     optional = ["ghostty", "code"]
     if system == "mac":
         optional += ["yabai", "skhd"]

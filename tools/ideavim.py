@@ -48,6 +48,8 @@ def run(action):
             print("Already linked")
             return
         original = identity(TARGET) if exists(TARGET) else None
+        if original:
+            require(TARGET.lstat().st_nlink == 1, "original has other hard links")
         if action == "plan":
             if original:
                 print(f"Preserve {TARGET} at {BACKUP}")
@@ -65,15 +67,23 @@ def run(action):
         require(not RECORD.is_symlink() and RECORD.is_file(), "invalid checkpoint")
         saved, original = json.loads(RECORD.read_text())
         require(saved == context, "plan changed")
+        require(original is None or (isinstance(original, list) and len(original) == 5),
+                "invalid original identity")
         if exists(BACKUP):
             require(identity(BACKUP) == original, "backup changed")
         elif original:
             require(exists(TARGET) and identity(TARGET) == original, "original missing")
+        if exists(TARGET) and not linked:
+            require(identity(TARGET) == original, "destination changed")
+        if original:
+            # An interrupted transfer can leave both names on the same inode.
+            path = BACKUP if exists(BACKUP) else TARGET
+            both = exists(BACKUP) and exists(TARGET) and not linked
+            require(path.lstat().st_nlink == (2 if both else 1),
+                    "original has other hard links")
         if linked and action != "restore":
             print("Already linked")
             return
-        if exists(TARGET) and not linked:
-            require(identity(TARGET) == original, "destination changed")
         if action == "plan":
             print(f"Checkpoint {RECORD}. Inspect original and choose resume or restore.")
             return

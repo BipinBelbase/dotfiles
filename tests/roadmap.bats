@@ -132,3 +132,77 @@ PY
   [ ! -L "$HOME/.ideavimrc" ]
   [ ! -e "$HOME/.ideavimrc" ]
 }
+
+@test "doctor refuses empty link or command inventories" {
+  local repo="$SANDBOX/empty inventory"
+  mkdir -p "$repo/tools" "$repo/packages"
+  cp "$REPO_ROOT/install.sh" "$repo/"
+  cp "$REPO_ROOT/tools/doctor.py" "$repo/tools/"
+  cp "$REPO_ROOT/packages/core.txt" "$repo/packages/"
+  : > "$repo/packages/links.txt"
+  run env PATH="$STUB_BIN:$PATH" "$repo/install.sh" --doctor
+  assert_status 1
+  assert_output_contains "Missing managed links or core commands"
+  cp "$REPO_ROOT/packages/links.txt" "$repo/packages/"
+  : > "$repo/packages/core.txt"
+  run env PATH="$STUB_BIN:$PATH" "$repo/install.sh" --doctor
+  assert_status 1
+  assert_output_contains "Missing managed links or core commands"
+  [ ! -s "$CALLS" ]
+}
+
+@test "ideavim refuses a shared original and detects edits through the managed link" {
+  local repo="$SANDBOX/review" source
+  mkdir -p "$repo/tools" "$repo/packages" "$repo/stow/ideavim"
+  cp "$REPO_ROOT/install.sh" "$repo/"
+  cp "$REPO_ROOT/tools/ideavim.py" "$repo/tools/"
+  cp "$REPO_ROOT/packages/links.txt" "$repo/packages/"
+  source="$repo/stow/ideavim/.ideavimrc"
+  echo source > "$source"
+  ln "$source" "$HOME/.ideavimrc"
+  run "$repo/install.sh" --ideavim apply
+  assert_status 1
+  assert_output_contains 'other hard links'
+  [ ! -e "$HOME/.dotfiles-ideavim" ]
+  unlink "$HOME/.ideavimrc"
+  echo original > "$HOME/.ideavimrc"
+  "$repo/install.sh" --ideavim apply
+  echo edited > "$HOME/.ideavimrc"
+  for action in apply resume restore; do
+    run "$repo/install.sh" --ideavim "$action"
+    assert_status 1
+    assert_output_contains "plan changed"
+    assert_link_to "$HOME/.ideavimrc" "$source"
+    [ "$(cat "$source")" = edited ]
+    [ "$(cat "$HOME/.dotfiles-ideavim/original")" = original ]
+  done
+}
+
+@test "ideavim refuses a malformed original identity before unlinking" {
+  "$REPO_ROOT/install.sh" --ideavim apply
+  local record="$HOME/.dotfiles-ideavim/plan.json"
+  sed 's/, null]$/, []]/' "$record" > "$record.bad"
+  mv "$record.bad" "$record"
+  run "$REPO_ROOT/install.sh" --ideavim restore
+  assert_status 1
+  assert_output_contains "invalid original identity"
+  assert_link_to "$HOME/.ideavimrc" "$REPO_ROOT/stow/ideavim/.ideavimrc"
+}
+
+@test "ideavim accepts both transfer names but stops on an extra backup alias" {
+  local backup="$HOME/.dotfiles-ideavim/original"
+  echo original > "$HOME/.ideavimrc"
+  "$REPO_ROOT/install.sh" --ideavim apply
+  ln "$backup" "$HOME/extra"
+  run "$REPO_ROOT/install.sh" --ideavim restore
+  assert_status 1
+  assert_output_contains "other hard links"
+  assert_link_to "$HOME/.ideavimrc" "$REPO_ROOT/stow/ideavim/.ideavimrc"
+  unlink "$HOME/extra"
+  unlink "$HOME/.ideavimrc"
+  ln "$backup" "$HOME/.ideavimrc"
+  "$REPO_ROOT/install.sh" --ideavim resume
+  "$REPO_ROOT/install.sh" --ideavim restore
+  [ "$(cat "$HOME/.ideavimrc")" = original ]
+  [ ! -e "$backup" ]
+}

@@ -122,3 +122,29 @@ The recovery tests injected failures before backup, between unlink and
 link, and before link verification. They also checked lock contention,
 modified backups, unrelated links, newer destinations and empty-home
 rollback. These are process-level tests, with no package rollback.
+
+## Follow-up review · 30 December
+
+The baseline Mac table matches all 17 destinations and sources. Running
+the old and new Linux mapping functions with the same paths, including
+spaces, produced identical ordered output for Debian, Fedora and Arch
+(15 each). Ubuntu selects Debian. Package lists and stow files have no
+diff from integration.
+
+An empty command inventory or a profile with no managed paths now fails
+the doctor. The IdeaVim trial refuses an original with additional hard
+links because a write through another name could change the saved file.
+It permits the two expected names during an interrupted transfer. A
+malformed original identity or an edited source stops recovery before
+unlinking. Preserve both files and inspect the checkpoint manually.
+
+Keep recovery limited to IdeaVim pending real filesystem checks on macOS.
+The next small experiment is a disposable .p10k.zsh fixture, also a
+shared regular file in HOME. Verify separate checkpoints, independent
+restore and unchanged Zsh startup before adding another command. Do not
+run recovery automatically from the existing installers.
+
+After these guards, 14 focused checks passed. The full suite had 169
+passes, the same 30 socket permission failures and 8 skips out of 207.
+Two additional doctor runs with relative, cyclic, dangling, foreign and
+absent links preserved fixture names and modification and change times.
