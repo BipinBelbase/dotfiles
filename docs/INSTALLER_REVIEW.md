@@ -148,3 +148,24 @@ After these guards, 14 focused checks passed. The full suite had 169
 passes, the same 30 socket permission failures and 8 skips out of 207.
 Two additional doctor runs with relative, cyclic, dangling, foreign and
 absent links preserved fixture names and modification and change times.
+
+## Pre-Mac safety check
+
+The normal installers check the exact reviewed inventory using POSIX
+`cksum` and check source existence before setup. This catches accidental
+edits, including lost rows. It assumes a trusted checkout and stable
+filesystem. It cannot authenticate the repository or prevent concurrent
+edits. For intentional changes compare every mapping, update the checksum
+in `packages/check-links.sh` and rerun the parity and preflight tests.
+Fedora and Arch previews list optional candidates without querying package
+metadata. Actual installs still query availability.
+
+The integration checklist uses the integration ref. For this branch,
+use `origin/herbie/installer-roadmap` instead and verify the exact SHA.
+A worktree alone shares GUI and default tmux state. Use a disposable
+account and private server as described in the checklist.
+
+The four new preflight cases passed. The 211-test run had 173 passes,
+30 baseline tmux socket permission failures and eight skips (two sockets,
+two Neovim version checks, root refusal, Swift and two AppKit cases).
+Mac results are fixtures only. No GUI or live installation was attempted.

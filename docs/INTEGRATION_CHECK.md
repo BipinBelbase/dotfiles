@@ -65,6 +65,14 @@ AppKit, Ghostty, skhd or yabai behavior.
 
 ## 2. Try ordinary work without touching the real sessions
 
+A detached worktree isolates tracked files only. It shares the account,
+GUI apps, permissions and default tmux socket. Changing HOME alone does
+not isolate the default server. Use a separate test account for GUI work.
+Inside the trial pane run `tmux display -p '#{socket_path} #S'` and
+confirm the socket is the lab's `$lab/server` and the session is `trial`.
+From the outer shell always address that server with `tmux -S "$lab/server"`.
+Stop if the socket differs or if a helper uses the live server.
+
 - [Isolated terminal setup](config-reference/tmux/HANDOFF.md#7-commands):
   use the temporary HOME and private socket; if already in the detached
   worktree, skip the duplicate worktree setup.

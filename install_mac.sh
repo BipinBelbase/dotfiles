@@ -7,6 +7,13 @@ DOTFILES="${0:A:h}"
 BFILE="$DOTFILES/packages/Brewfile"
 TPM_DIR="$HOME/.tmux/plugins/tpm"
 TPM_PARENT="$(dirname "$TPM_DIR")"
+# shellcheck disable=SC1091
+source "$DOTFILES/packages/check-links.sh"
+if ! check_links_inventory "$DOTFILES"; then
+    echo "Invalid link inventory or missing source. Inspect packages/links.txt and stow." >&2
+    exit 1
+fi
+
 typeset -A FILES
 while IFS='|' read -r platform destination relative_source; do
     [[ "$platform" == linux ]] && continue
