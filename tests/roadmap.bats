@@ -36,10 +36,19 @@ setup() {
     mkdir -p "$HOME/$(dirname "$dest")"
     ln -s "$REPO_ROOT/./$src" "$HOME/$dest"
   done < "$REPO_ROOT/packages/links.txt"
+  for tool in bash python3 dirname; do
+    ln -s "$(command -v "$tool")" "$STUB_BIN/$tool"
+  done
   unlink "$STUB_BIN/code"
   run env PATH="$STUB_BIN:$PATH" "$REPO_ROOT/install.sh" --doctor
   assert_status 0
-  assert_output_contains "OPTIONAL code"
+  run env PATH="$STUB_BIN" "$REPO_ROOT/install.sh" --doctor
+  assert_status 0
+  assert_output_contains "OPTIONAL code absent"
+  unlink "$STUB_BIN/git"
+  run env PATH="$STUB_BIN" "$REPO_ROOT/install.sh" --doctor
+  assert_status 1
+  assert_output_contains "REQUIRED git absent"
   [ ! -s "$CALLS" ]
 }
 
@@ -56,6 +65,7 @@ setup() {
   [ "$before" = "$(home_snapshot)" ]
   "$entry" --ideavim restore
   [ "$(cat "$HOME/.ideavimrc")" = original ]
+  [ ! -e "$HOME/.dotfiles-ideavim/original" ]
   "$entry" --ideavim resume
   unlink "$HOME/.ideavimrc"
   echo newer > "$HOME/.ideavimrc"
@@ -113,4 +123,12 @@ PY
   assert_status 1
   assert_output_contains 'backup changed'
   assert_link_to "$HOME/.ideavimrc" "$REPO_ROOT/stow/ideavim/.ideavimrc"
+}
+
+@test "ideavim leaves no config after restoring an initially empty home" {
+  "$REPO_ROOT/install.sh" --ideavim apply
+  assert_link_to "$HOME/.ideavimrc" "$REPO_ROOT/stow/ideavim/.ideavimrc"
+  "$REPO_ROOT/install.sh" --ideavim restore
+  [ ! -L "$HOME/.ideavimrc" ]
+  [ ! -e "$HOME/.ideavimrc" ]
 }

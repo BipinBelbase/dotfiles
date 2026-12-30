@@ -86,6 +86,10 @@ def run(action):
             os.link(BACKUP, TARGET)
         require(identity(TARGET) == original if original else not exists(TARGET),
                 "restore verification failed")
+        # Do not leave a writable alias to the restored file in the state dir.
+        if original and exists(BACKUP):
+            require(BACKUP.samefile(TARGET), "unexpected backup")
+            BACKUP.unlink()
         print("Restored. Checkpoint retained.")
         return
 
