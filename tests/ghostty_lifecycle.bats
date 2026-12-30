@@ -6,6 +6,9 @@ setup() {
   cd "$REPO_ROOT" || return 1
   export PATH="$STUB_BIN:$PATH"
   unset TMUX TMUX_PANE NO_TMUX TERM_PROGRAM GHOSTTY_RESOURCES_DIR SSH_CONNECTION
+  export TMUX_TMPDIR="$SANDBOX/sockets"
+  mkdir -m 700 "$TMUX_TMPDIR"
+  export LIFECYCLE_SOCKET="$TMUX_TMPDIR/tmux-$(id -u)/default"
   LIFECYCLE_REAL_SERVER=0
   command -v zsh >/dev/null || skip "zsh missing"
   stub tmux 'exit "${FAKE_STATUS:-0}"'
@@ -13,13 +16,30 @@ setup() {
 
 teardown() {
   if [[ ${LIFECYCLE_REAL_SERVER:-0} == 1 ]]; then
-    tmux kill-server 2>/dev/null || true
+    # A stopped server can leave its socket file behind.
+    local actual
+    actual=$(tmux -S "$LIFECYCLE_SOCKET" display-message -p '#{socket_path}' 2>/dev/null) || return 0
+    [[ "$actual" == "$LIFECYCLE_SOCKET" ]] || return 1
+    tmux -S "$LIFECYCLE_SOCKET" kill-server
   fi
 }
 
 @test "Ghostty login shell ends with tmux even if the server exits unsuccessfully" {
-  # Exercise the complete login startup file, not just a copied branch.
-  cp stow/zsh/.zprofile "$HOME/.zprofile"
+  # Reproduce brew shellenv putting another tmux ahead of the recording stub,
+  # including on machines without Homebrew. Guard the actual login branch.
+  mkdir "$HOME/other-bin"
+  printf '#!/bin/sh\nexit 97\n' > "$HOME/other-bin/tmux"
+  chmod +x "$HOME/other-bin/tmux"
+  cat > "$HOME/guard.zsh" <<'ZSH'
+export PATH="$HOME/other-bin:$PATH"
+[[ $(command -v tmux) == "$HOME/other-bin/tmux" ]] || exit 98
+export PATH="$STUB_BIN:$PATH"
+[[ $(command -v tmux) == "$STUB_BIN/tmux" ]] || exit 99
+ZSH
+  grep -q '^if \[\[ -t 0' stow/zsh/.zprofile
+  sed '/^if \[\[ -t 0/i\
+source "$HOME/guard.zsh" || exit 99
+' stow/zsh/.zprofile > "$HOME/.zprofile"
   printf 'print OUTER_SHELL\nexit 0\n' > "$HOME/.zshrc"
   python3 - <<'PY'
 import os, pathlib, pty, subprocess
@@ -91,8 +111,6 @@ PY
 @test "real Ghostty-style login detaches without ending the server and exits on final session" {
   rm "$STUB_BIN/tmux"
   command -v tmux >/dev/null || skip "tmux missing"
-  mkdir -p "$SANDBOX/sockets"
-  export TMUX_TMPDIR="$SANDBOX/sockets"
   # Refuse to use a pre-existing server. The private directory is unique to
   # the test, and the normal login command uses its default socket.
   run tmux -f /dev/null new-session -ds demo 'sleep 60'
@@ -104,13 +122,14 @@ PY
   cp stow/zsh/.zprofile "$HOME/.zprofile"
   printf 'print OUTER_SHELL\nexit 0\n' > "$HOME/.zshrc"
   python3 - <<'PY'
-import errno, os, pathlib, pty, select, signal, subprocess, time
+import errno, os, pty, select, signal, subprocess, time
 env = dict(os.environ, ZDOTDIR=os.environ["HOME"], USER="demo",
            TERM="xterm", TERM_PROGRAM="ghostty")
+socket = env["LIFECYCLE_SOCKET"]
 def tmux(*args):
-    return subprocess.check_output(["tmux", *args], env=env, timeout=5).decode()
-assert pathlib.Path(tmux("display-message", "-p", "#{socket_path}").strip()).is_relative_to(env["TMUX_TMPDIR"])
-try:
+    return subprocess.check_output(["tmux", "-S", socket, *args], env=env, timeout=5).decode()
+assert tmux("display-message", "-p", "#{socket_path}").strip() == socket
+def exercise_login():
     for action in ("detach-client", "kill-session"):
         pid, master = pty.fork()
         if pid == 0:
@@ -128,6 +147,7 @@ try:
             while not tmux("list-clients").strip():
                 drain()
                 assert time.monotonic() < deadline, "client did not attach"
+            assert tmux("display-message", "-p", "#{socket_path}").strip() == socket
             tmux(action, "-s" if action == "detach-client" else "-t", "demo")
             deadline = time.monotonic() + 5
             while True:
@@ -148,8 +168,6 @@ try:
                 except ProcessLookupError:
                     pass
             os.close(master)
-finally:
-    subprocess.run(["tmux", "kill-server"], env=env, stderr=subprocess.DEVNULL,
-                   stdout=subprocess.DEVNULL, timeout=5)
+exercise_login()
 PY
 }

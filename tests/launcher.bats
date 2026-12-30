@@ -1,5 +1,10 @@
 #!/usr/bin/env bats
 
+@test "launcher core type-checks without imports from the AppKit target" {
+  command -v swiftc >/dev/null || skip "Swift unavailable"
+  swiftc -swift-version 5 -typecheck "$BATS_TEST_DIRNAME/../tools/launcher/Core.swift"
+}
+
 @test "launcher core and fake desktop actions" {
   command -v swiftc >/dev/null || skip "Swift unavailable"
   cd "$BATS_TEST_DIRNAME/.." || return 1

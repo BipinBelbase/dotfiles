@@ -46,11 +46,11 @@ with tempfile.TemporaryDirectory() as t:
     try:
         wait_for(b'~/one-project')
         key(b'\x07')
-        end=time.monotonic()+8
-        pins=root/'state/tmux-sessionizer/pins'
-        while time.monotonic()<end and not pins.exists(): time.sleep(.05)
-        assert pins.read_text().strip()==str(project), transcript
+        # Read through the redraw before checking disk. A full PTY can block
+        # fzf before it returns Ctrl+G to the picker, especially on macOS.
         wait_for(b'Pinned project |')
+        pins=root/'state/tmux-sessionizer/pins'
+        assert pins.read_text().strip()==str(project), transcript
         wait_for(b'~/one-project')
         key(b'\x10')
         wait_for(b'Pins >')
@@ -83,13 +83,19 @@ with tempfile.TemporaryDirectory() as t:
         assert str(project/'hello world.py') in log.read_text(),log.read_text()
         print('real fzf PTY pin → pins-only → files → literal editor arg passed')
     finally:
-        if not reaped:
-            try:
-                os.kill(pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                os.waitpid(pid, 0)
-            except ChildProcessError:
-                pass
         os.close(fd)
+        if not reaped:
+            # Never wait indefinitely for a failed picker or a blocked redraw.
+            for sig in (signal.SIGTERM, signal.SIGKILL):
+                try:
+                    os.kill(pid, sig)
+                except ProcessLookupError:
+                    break
+                deadline = time.monotonic() + 1
+                while time.monotonic() < deadline:
+                    if os.waitpid(pid, os.WNOHANG)[0]:
+                        reaped = True
+                        break
+                    time.sleep(.02)
+                if reaped:
+                    break
