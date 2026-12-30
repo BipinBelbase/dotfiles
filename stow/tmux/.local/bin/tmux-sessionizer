@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Go to a project. Open sessions are blocks; everything else is one search away.
+# Go to a project: search open sessions and folders, with a view of the selected one.
 #
-#   tmux-sessionizer              blocks, or search when nothing else is open
+#   tmux-sessionizer              search (session blocks if fzf is missing)
 #   tmux-sessionizer QUERY        search with the query filled in
 #   tmux-sessionizer --print [Q]  print the chosen folder instead of opening it
-#   tmux-sessionizer --sessions   open sessions only, even when there is just one
+#   tmux-sessionizer --sessions   open sessions as blocks, even when there is just one
 #   tmux-sessionizer --keys [Q]   searchable shortcut guide
 #   tmux-sessionizer --pins         pinned projects only
 #   tmux-sessionizer --files [DIR]   search files in one project
@@ -292,6 +292,20 @@ project_path() {
   esac
 }
 
+# The view under the search: a session's screen, or what a folder contains.
+# fzf cuts long lines itself.
+show_preview() {
+  local text path lines=${FZF_PREVIEW_LINES:-20}
+  case $1 in
+    '● '*)
+      text=$(tmux capture-pane -epJ -t "=${1#● }:" 2>/dev/null)
+      printf '%s\n' "$text" | tail -n "$lines" ;;
+    *)
+      path=$(project_path "$1")
+      [[ -n $path ]] && ls -p -- "$path" 2>/dev/null | head -n "$lines" ;;
+  esac
+}
+
 file_error() {
   message=$1
   [[ -n $saved_stty ]] || printf '%s\n' "$message" >&2
@@ -350,9 +364,9 @@ file_search() {
 # Stream candidates while the user types. An early Enter must wait for ranking.
 search() {
   local picked status query=$1 bindings='J:down,K:up,ctrl-f:abort' key='' path options=() pins_only=${2:-false} prompt view_header
-  # dd may have consumed Enter along with a fast query. Replay it only
+  # Enter may have been read along with a fast query. Replay it only
   # after the list is complete, never against a partial set of matches.
-  if [[ -n $saved_stty && $query == *$'\r' && ${#query} -gt 1 && ${query%?} != *[[:cntrl:]]* ]]; then
+  if $interactive && [[ $query == *$'\r' && ${#query} -gt 1 && ${query%?} != *[[:cntrl:]]* ]]; then
     bindings+=',load:accept'
   fi
   query=${query//[[:cntrl:]]/}
@@ -365,7 +379,7 @@ search() {
   # input order (sessions/history) still breaks ties among them.
   # Probe once per search, not once per keystroke. Keep older distro
   # builds usable and leave sessions-only ranking unchanged.
-  local scoring=() tie=index help_text normal_query="" pin_notice=""
+  local scoring=() view=() enter tie=index help_text normal_query="" pin_notice=""
   if ! $sessions_only; then
     help_text=$(FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --help </dev/null 2>/dev/null) || help_text=''
     if ! $print_only && [[ $help_text == *--expect* && $help_text == *--print-query* ]]; then
@@ -376,13 +390,22 @@ search() {
       if [[ $help_text == *'|pathname|'* ]]; then tie=pathname,index; fi
     fi
   fi
-  # Enter may arrive separately while blocks hand a query to fzf. Keep
-  # streaming on newer builds. Older versions must finish the initial scan.
-  if [[ -n $saved_stty && -n $query && $bindings != *load:accept* ]]; then
-    if FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --bind=enter:wait+accept --filter=probe <<<probe >/dev/null 2>&1; then
-      bindings+=',enter:wait+accept'
-    else
+  # Enter can arrive before the folders or the ranking. Without a query the first
+  # row is final and opens at once. A query waits for the scan. Older builds can't wait: they must
+  # finish the scan first when blocks hand over a query.
+  if $interactive && ! $print_only && [[ $bindings != *load:accept* ]]; then
+    enter='enter:transform:[ -z "$FZF_QUERY" ] && [ "${FZF_MATCH_COUNT:-0}" -gt 0 ] && echo accept || echo wait+accept'
+    if FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --bind=enter:wait+accept --bind="$enter" --filter=probe <<<probe >/dev/null 2>&1; then
+      view+=("--bind=$enter")
+    elif [[ -n $saved_stty && -n $query ]]; then
       scoring+=(--sync)
+    fi
+  fi
+  if $interactive && ! $print_only; then
+    read -r rows cols < <(stty size)
+    if ((rows >= 20 && cols >= 40)); then
+      export PICKER_SELF=${BASH_SOURCE[0]}
+      view+=('--preview="$PICKER_SELF" --preview {}' --preview-window=down:50%)
     fi
   fi
   while :; do
@@ -391,10 +414,10 @@ search() {
       prompt='Pins > ' view_header='Pinned projects only | Ctrl+P all | Ctrl+G unpin | Ctrl+T files | Enter go'
     fi
     if [[ -z ${options[0]:-} ]] && ! $print_only && ! $sessions_only; then
-      view_header='Enter go | J/K move | Esc back (upgrade fzf for mode keys)'
+      view_header='Enter go | Shift+J/K move | Esc close (upgrade fzf for mode keys)'
     fi
     [[ -z $pin_notice ]] || view_header="$pin_notice | $view_header"
-    picked=$(fzf ${scoring[@]+"${scoring[@]}"} ${options[@]+"${options[@]}"} --layout=reverse --no-multi --tiebreak="$tie" --prompt="$prompt" \
+    picked=$(fzf ${scoring[@]+"${scoring[@]}"} ${options[@]+"${options[@]}"} ${view[@]+"${view[@]}"} --layout=reverse --no-multi --tiebreak="$tie" --prompt="$prompt" \
       --header="$view_header" --query="$query" --bind="$bindings" \
       < <(if $pins_only; then list_pins; else $print_only || list_sessions; $sessions_only || list_folders; fi)
       status=$?
@@ -522,10 +545,28 @@ enter_screen() {
 }
 
 leave_screen() {
-  [[ -n $saved_stty ]] || return 0
-  stty "$saved_stty" 2>/dev/null
-  saved_stty=''
-  printf '\033[?7h\033[?25h\033[?1049l'
+  if [[ -n $saved_stty ]]; then
+    stty "$saved_stty" 2>/dev/null
+    saved_stty=''
+    printf '\033[?7h\033[?25h\033[?1049l'
+  fi
+  [[ -n $plain_stty ]] || return 0
+  stty "$plain_stty" 2>/dev/null
+  plain_stty=''
+}
+
+# Keys can arrive before fzf starts. The terminal would hand it Enter as Ctrl+J,
+# which moves down, so collect them here and act on a finished choice.
+early_keys() {
+  typed=$(dd bs=64 count=1 2>/dev/null; printf .)
+  typed=${typed%.}
+  typed=${typed//$'\n'/$'\r'}
+  case $typed in
+    *$'\033' | *$'\006') exit 0 ;;
+    *$'\033'*) typed='' ;; # an arrow key
+    $'\r'*) ((${#ids[@]} == 0)) || open_session "${ids[0]}" ;;
+  esac
+  stty min 1
 }
 
 # Sizes for the current popup: at most 3 blocks a row, and 4 sessions as 2 x 2.
@@ -581,14 +622,15 @@ draw_block() {
 
 # The last lines of the selected session fill the space under the blocks.
 draw_preview() {
-  local line=$1 room=$((rows - 2 - $1)) text fitted
+  local line=$1 room=$((rows - 2 - $1)) space=$((cols - left - 2)) text fitted
   ((room >= 5)) || return 0
   fit "${names[selected]}" 40
   at "$line" "$left"; printf '%s%s, right now%s' "$BOLD" "$fitted" "$RESET"
-  text=$(tmux capture-pane -p -t "${ids[selected]}:" 2>/dev/null)
+  text=$(tmux capture-pane -pJ -t "${ids[selected]}:" 2>/dev/null)
   while IFS= read -r text; do
     line=$((line + 1))
-    at "$line" $((left + 2)); printf '%s%s%s' "$DIM" "$text" "$RESET"
+    fit "$text" "$space"
+    at "$line" $((left + 2)); printf '%s%s%s' "$DIM" "$fitted" "$RESET"
   done < <(printf '%s\n' "$text" | tail -n $((room - 1)))
 }
 
@@ -724,11 +766,16 @@ blocks() {
 BOLD=$'\033[1m' DIM=$'\033[2m' REVERSE=$'\033[7m' RESET=$'\033[0m'
 ACCENT=$'\033[36m' YELLOW=$'\033[33m'
 ids=() names=() infos=() folders=() counts=()
-print_only=false sessions_only=false saved_stty='' message='' others_open=0
-selected=0 top=0 per_row=1 rows=0 cols=0
-header='● open | Enter go | J/K move | Ctrl+P pins | Ctrl+G pin/unpin | Ctrl+T files | Esc back'
+print_only=false sessions_only=false saved_stty='' plain_stty='' message='' others_open=0
+selected=0 top=0 per_row=1 rows=0 cols=0 interactive=false
+[[ -t 0 && -t 1 ]] && interactive=true
+header='● open | Enter go | Shift+J/K move | Ctrl+P pins | Ctrl+G pin/unpin | Ctrl+T files | Esc close'
 
 case ${1:-} in
+  --preview)
+    show_preview "${2:-}"
+    exit 0
+    ;;
   --keys)
     shift
     show_keys "$@"
@@ -756,17 +803,26 @@ case ${1:-} in
     ;;
 esac
 
+if $interactive && [[ -z ${1:-} ]]; then
+  trap leave_screen EXIT
+  trap 'exit 130' HUP TERM
+  plain_stty=$(stty -g)
+  stty -echo -icanon -icrnl min 0 time 0
+fi
 load_sessions
-# Project blocks need another session; sessions-only blocks can show just one.
+# Prefix d always shows blocks. Ctrl+F only falls back to them without fzf.
 if $sessions_only && ((${#ids[@]} == 0)); then
   printf 'No open sessions.\n'
   exit 0
 fi
-if [[ -z ${1:-} && -t 0 && -t 1 ]] && { $sessions_only || ((others_open > 0)); }; then
+if [[ -z ${1:-} ]] && $interactive &&
+  { $sessions_only || { ((others_open > 0)) && ! command -v fzf >/dev/null 2>&1; }; }; then
   read -r rows cols < <(stty size)
   if ((rows >= 10 && cols >= 30)); then
     blocks
     exit 0
   fi
 fi
-search "${1:-}"
+typed=''
+[[ -z $plain_stty ]] || early_keys
+search "${1:-$typed}"

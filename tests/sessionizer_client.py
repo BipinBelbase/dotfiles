@@ -108,11 +108,17 @@ class Lab:
         self.until(lambda: text not in self.screen(), f"{text!r} to go away")
 
     def lands_on(self, name):
-        self.until(lambda: self.current() == name and "Open sessions" not in self.screen(),
+        self.until(lambda: self.current() == name and "Open sessions" not in self.screen()
+                   and "Go to >" not in self.screen(),
                    f"session {name}")
 
-    def blocks(self):
+    def search(self):
         self.keys("C-f")
+        self.shows("Go to >")
+        self.shows("● ")
+
+    def blocks(self):
+        self.keys("C-Space", "d")
         self.shows("Open sessions")
         self.shows("Enter open")
 
@@ -172,20 +178,20 @@ def numbers(lab):
 
 
 def delete(lab):
-    """X asks first. Only a separate y deletes, never one typed ahead."""
+    """x asks first. Only a separate y deletes, never one typed ahead."""
     lab.start(*SIX)
     lab.inner("new-window", "-d", "-t", "=five:")
     lab.blocks()
-    lab.keys("X")
+    lab.keys("x")
     lab.shows("Delete five and its 2 windows?")
     lab.keys("n")
     lab.shows("Enter open")
-    lab.keys("-l", "Xy")
+    lab.keys("-l", "xy")
     lab.shows("Delete five")
     lab.keys("Escape")
     lab.shows("Enter open")
     assert lab.sessions() == set(SIX)
-    lab.keys("X")
+    lab.keys("x")
     lab.shows("Delete five")
     lab.keys("y")
     lab.hides("five")
@@ -198,7 +204,7 @@ def delete_here(lab):
     """Deleting the session you are in moves you to another one."""
     lab.start("one", "two")
     lab.blocks()
-    lab.keys("l", "X")
+    lab.keys("l", "x")
     lab.shows("Delete two?")
     lab.keys("y")
     lab.until(lambda: lab.sessions() == {"one"} and lab.current() == "one", "session one")
@@ -207,27 +213,22 @@ def delete_here(lab):
 
 
 def typing(lab):
-    """Letters that don't move start the search, and Esc returns to the blocks."""
+    """Ctrl+F is the search at once, every letter types, and one Esc closes it."""
     lab.start("one", "two")
-    lab.blocks()
-    for query in ("lab", "query", "xyz"):
+    for query in ("lab", "query", "xyz", "jk"):
+        lab.search()
+        assert "Open sessions" not in lab.screen()
         lab.keys("-l", query)
         lab.shows("Go to > " + query)
         lab.keys("Escape")
-        lab.shows("Enter open")
+        lab.lands_on("two")
     assert lab.sessions() == {"one", "two"}
-    lab.keys("-l", "alex")
-    lab.shows("Go to > alex")
-    lab.shows("~/Projects/alexandria")
-    lab.keys("Escape")
-    lab.shows("Enter open")
-    lab.keys("C-f")  # Ctrl+F again is search as well
-    lab.shows("Go to >")
-    lab.shows("● one")
-    lab.keys("C-f")
-    lab.shows("Enter open")
+    lab.search()
+    lab.keys("C-f")  # Ctrl+F again closes as well
+    lab.lands_on("two")
     # A fast typist: everything arrives before the search has opened.
-    lab.keys("-l", "/alexdocs")
+    lab.keys("C-f")
+    lab.keys("-l", "alexdocs")
     lab.shows("Go to > alexdocs")
     lab.shows("  1/")
     lab.keys("Enter")
@@ -235,22 +236,44 @@ def typing(lab):
     assert lab.inner("display-message", "-p", "-t", "=docs:", "#{session_path}").endswith("alexandria/docs")
 
 
-def burst(lab):
-    """A single read can contain the search text and the final Enter."""
+def preview(lab):
+    """The view follows the highlighted row and long lines are cut, never wrapped."""
     lab.start("one", "two")
+    for name in ("one", "two"):
+        lab.inner("send-keys", "-t", f"={name}:", f"clear; echo {name}-START{'x' * 88}END", "Enter")
+        lab.until(lambda: f"{name}-STARTx" in lab.inner("capture-pane", "-p", "-t", f"={name}:"), "output")
+    lab.search()
+    lab.shows("one-STARTx")
+    assert "END" not in "".join(l for l in lab.screen().splitlines() if "START" not in l), lab.screen()
+    lab.keys("J")
+    lab.shows("two-STARTx")
+    lab.hides("one-STARTx")
+    lab.keys("-l", "alexandria$")
+    lab.until(lambda: any(l.strip("│ ") == "docs/" for l in lab.screen().splitlines()), "the folder's contents")
+    lab.keys("Escape")
+    lab.lands_on("two")
     lab.blocks()
+    lab.shows("one-STARTx")
+    popup = [l for l in lab.screen().splitlines() if "xxx" in l and "│" in l]
+    assert len(popup) == 1 and popup[0].count("│") >= 2, lab.screen()
+
+
+def burst(lab):
+    """The search text and the final Enter can arrive before the search opens."""
+    lab.start("one", "two")
+    lab.keys("C-f")
     lab.keys("-l", "alexdocs\r")
     lab.lands_on("docs")
 
 
 def early_enter(lab):
-    """Enter arrives separately after dd hands off the query, before folders arrive."""
+    """Enter arrives before the folders do."""
     zoxide = lab.home / ".local/bin/zoxide"
     zoxide.write_text('#!/bin/sh\ntouch "$HOME/scanning"\nsleep 1\n')
     zoxide.chmod(0o755)
     lab.env["PATH"] = str(zoxide.parent) + os.pathsep + lab.env["PATH"]
     lab.start("one", "two")
-    lab.blocks()
+    lab.search()
     lab.keys("-l", "alexdocs")
     lab.until((lab.home / "scanning").exists, "folder discovery to start")
     lab.keys("Enter")
@@ -262,16 +285,15 @@ def early_enter(lab):
 def search_moves(lab):
     """Shift+J and Shift+K move in the search, and lower case still types."""
     lab.start("one", "two")
-    lab.blocks()
-    lab.keys("/")
+    lab.search()
     lab.shows("● two")
     lab.keys("J")
     lab.until(lambda: any(line.strip("│ ").startswith(("▌ ● two", "> ● two"))
                           for line in lab.screen().splitlines()), "the pointer on two")
     lab.keys("K", "Enter")
     lab.lands_on("one")
-    lab.blocks()
-    lab.keys("-l", "/jk")
+    lab.search()
+    lab.keys("-l", "jk")
     lab.shows("Go to > jk")
 
 
@@ -291,9 +313,8 @@ def same_name(lab):
     lab.start("one")
     for folder, name in (("api/src", "src"), ("web/src", "web_src"), ("api/src", "src"),
                          ("web/src", "web_src")):
-        lab.keys("C-f")
-        lab.until(lambda: "Open sessions" in lab.screen() or "Go to >" in lab.screen(), "the popup")
-        lab.keys("-l", f"/{folder}$" if "Open sessions" in lab.screen() else f"{folder}$")
+        lab.search()
+        lab.keys("-l", f"{folder}$")
         lab.shows("  1/")
         lab.keys("Enter")
         lab.until(lambda: lab.current() == name, name)
@@ -310,8 +331,8 @@ def renamed(lab):
     lab.until(lambda: lab.inner("display-message", "-p", "-t", "=editing:",
                                "#{pane_current_path}").endswith("/docs"), "cd docs")
     lab.inner("rename-session", "-t", "=editing", "renamed")
-    lab.blocks()
-    lab.keys("-l", "/alexandria$")
+    lab.search()
+    lab.keys("-l", "alexandria$")
     lab.shows("  1/")
     lab.keys("Enter")
     lab.lands_on("renamed")
@@ -387,7 +408,7 @@ def two_windows(lab):
     lab.keys("l", "Enter")
     lab.until(lambda: sorted((lab.current(0), lab.current(1))) == ["one", "three"], "one switch")
     lab.keys("C-f", terminal="u")
-    lab.shows("Open sessions", terminal="u")
+    lab.shows("Go to >", terminal="u")
 
 
 def outside(lab):
@@ -397,7 +418,7 @@ def outside(lab):
     default = lab.dir / f"tmux-{os.getuid()}"
     default.mkdir(mode=0o700)
     (default / "default").symlink_to(lab.dir / "inner")
-    lab.terminal("t", f"TMUX= TMUX_TMPDIR={lab.dir} {lab.picker}")
+    lab.terminal("t", f"TMUX= TMUX_TMPDIR={lab.dir} {lab.picker} --sessions")
     lab.shows("Open sessions")
     lab.keys("Enter")
     lab.until(lambda: lab.current() == "one", "an attached client")
@@ -419,7 +440,7 @@ def hang_up(lab):
 def new_window(lab):
     """The fallback for tmux before 3.3: the same blocks in a window."""
     lab.start("one", "two")
-    lab.inner("bind-key", "-n", "C-f", "new-window", f"exec {lab.picker}")
+    lab.inner("bind-key", "d", "new-window", f"exec {lab.picker} --sessions")
     lab.blocks()
     lab.keys("C-c")
     lab.hides("Open sessions")
@@ -438,7 +459,8 @@ def no_fzf(lab):
         (tools / tool).symlink_to(shutil.which(tool))
     lab.env["PATH"] = str(tools)
     lab.start("one", "two")
-    lab.blocks()
+    lab.keys("C-f")
+    lab.shows("Open sessions")
     lab.keys("a")
     lab.shows("Search needs fzf")
     lab.keys("Enter")
@@ -521,7 +543,7 @@ def shortcut_menu(lab):
 
 SCENARIOS = {f.__name__: f for f in (sessions_only, shortcut_menu,
     burst, early_enter,
-    layout, moving, numbers, delete, delete_here, typing, search_moves, only_session, same_name,
+    layout, moving, numbers, delete, delete_here, typing, preview, search_moves, only_session, same_name,
     renamed, type_ahead, odd_names, many, narrow, tiny, two_windows, outside, hang_up, new_window, no_fzf)}
 SIZES = {"many": (90, 30), "narrow": (50, 34), "tiny": (30, 11)}
 

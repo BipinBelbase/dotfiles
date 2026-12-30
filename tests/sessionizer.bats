@@ -30,19 +30,20 @@ press_keys_with_fzf() {
 @test "switcher: the Linux profile opens the same blocks" { press_keys linux-tmux layout; }
 @test "switcher: hjkl, Shift and arrows move, and edges hold still" { press_keys tmux moving; }
 @test "switcher: a digit opens its block" { press_keys tmux numbers; }
-@test "switcher: X deletes only after a separate y" { press_keys tmux delete; }
+@test "switcher: x deletes only after a separate y" { press_keys tmux delete; }
 @test "switcher: deleting the session you are in moves you on" { press_keys tmux delete_here; }
-@test "switcher: Enter right after Ctrl+F never reaches the shell" { press_keys tmux type_ahead; }
+@test "switcher: Enter right after Ctrl+F never reaches the shell" { press_keys_with_fzf tmux type_ahead; }
 @test "switcher: odd session names stay inside their blocks" { press_keys tmux odd_names; }
 @test "switcher: fifteen sessions scroll" { press_keys tmux many; }
 @test "switcher: a narrow window gets fewer columns" { press_keys tmux narrow; }
-@test "switcher: only the terminal that opened it switches" { press_keys tmux two_windows; }
+@test "switcher: only the terminal that opened it switches" { press_keys_with_fzf tmux two_windows; }
 @test "switcher: opens in a plain terminal and attaches" { press_keys tmux outside; }
 @test "switcher: ends when its terminal goes away" { press_keys tmux hang_up; }
 @test "switcher: works in a window where tmux has no popups" { press_keys tmux new_window; }
 @test "switcher: without fzf the blocks still work" { press_keys tmux no_fzf; }
 
-@test "switcher: typing searches and Esc returns to the blocks" { press_keys_with_fzf tmux typing; }
+@test "switcher: Ctrl+F searches at once and one Esc closes" { press_keys_with_fzf tmux typing; }
+@test "switcher: the view follows the highlighted row without wrapping" { press_keys_with_fzf tmux preview; }
 @test "switcher: Enter typed together with a query is preserved" { press_keys_with_fzf tmux burst; }
 @test "switcher: Enter during folder discovery waits for the matching project" { press_keys_with_fzf tmux early_enter; }
 @test "switcher: Shift+J and Shift+K move in the search" { press_keys_with_fzf tmux search_moves; }

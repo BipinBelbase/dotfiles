@@ -24,13 +24,12 @@ P ] | Paste latest tmux buffer |
 P o | Open current folder | o
 P e | Close other panes; asks y/n | e
 P r | Reload tmux config | r
-Enter / 1-9 | Picker: open selected or numbered block |
-h/j/k/l / arrows | Picker: move |
-/ | Picker: search (sessions and folders in Ctrl+F; sessions only in P d) |
-Shift+X / x | Delete selected session in project / sessions-only picker, then y |
+Enter / 1-9 | P d blocks: open selected or numbered session |
+h/j/k/l / arrows | P d blocks: move |
+/ | P d blocks: search session names |
 Shift+J / Shift+K / Ctrl+J / Ctrl+K / arrows | Search: down/up |
-Esc / Ctrl+C | Return from search or close picker |
-Ctrl+F (during search) | Return to blocks, or close if search opened directly |
+Esc / Ctrl+C | Close picker (P d search: back to blocks) |
+Ctrl+F (during search) | Close picker |
 x (sessions-only picker) | Ask before deleting selected session |
 / (shortcut menu) | Search all categories; Enter never executes a command |
 Ctrl+P (project picker) | Show pinned projects only; press again for all projects |
