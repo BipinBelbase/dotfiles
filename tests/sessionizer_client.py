@@ -109,7 +109,7 @@ class Lab:
 
     def lands_on(self, name):
         self.until(lambda: self.current() == name and "Open sessions" not in self.screen()
-                   and "Go to >" not in self.screen(),
+                   and "Go to >" not in self.screen() and "╭─" not in self.screen(),
                    f"session {name}")
 
     def search(self):
@@ -245,7 +245,7 @@ def preview(lab):
     lab.search()
     lab.shows("one-STARTx")
     assert "END" not in "".join(l for l in lab.screen().splitlines() if "START" not in l), lab.screen()
-    lab.keys("J")
+    lab.keys("L")
     lab.shows("two-STARTx")
     lab.hides("one-STARTx")
     lab.keys("-l", "alexandria$")
@@ -282,19 +282,62 @@ def early_enter(lab):
         lab.home / "Projects/alexandria/docs")
 
 
-def search_moves(lab):
-    """Shift+J and Shift+K move in the search, and lower case still types."""
-    lab.start("one", "two")
+def card(lab):
+    """The session whose card is drawn in reverse video, or None in the folder list."""
+    title = re.search(r"\033\[(?:\d+;)*7(?:;\d+)*m(?:\033\[[\d;]*m)*\s*● (\S+)",
+                      lab.outer("capture-pane", "-ep", "-t", "t:"))
+    return title and title[1]
+
+
+def cards(lab):
+    """Five cards a row; Shift+HJKL and arrows move over them and into the folders."""
+    lab.start(*SIX, "seven")  # six five four three two / one seven
     lab.search()
-    lab.shows("● two")
-    lab.keys("J")
-    lab.until(lambda: any(line.strip("│ ").startswith(("▌ ● two", "> ● two"))
-                          for line in lab.screen().splitlines()), "the pointer on two")
-    lab.keys("K", "Enter")
+    lab.until(lambda: card(lab) == "six", "the first card")
+    lines = lab.screen().splitlines()
+    row = next(i for i, l in enumerate(lines) if "● six" in l)
+    top = lines[row]
+    corners = [i for i, c in enumerate(lines[row - 1]) if c in "╭╮"]
+    assert len(corners) == 10, lab.screen()
+    for line in lines[row:row + 2]:
+        assert all(line[i:i + 1] == "│" for i in corners), lab.screen()  # borders line up
+    assert [n for n in SIX[::-1] if f"● {n}" in top] == ["six", "five", "four", "three", "two"], lab.screen()
+    assert any("● one" in l and "● seven" in l for l in lines), lab.screen()
+    for keys, name in ((["H", "K"], "six"), (["L", "L"], "four"), (["J"], "seven"), (["H"], "one"),
+                       (["K"], "six"), (["Right"], "five"), (["Left", "Down"], "one"), (["J"], None),
+                       (["J", "K"], None), (["K"], "one"), (["Down"], None), (["Up"], "one")):
+        lab.keys(*keys)
+        lab.until(lambda: card(lab) == name, f"{name} after {keys}")
+    lab.keys("Enter")
     lab.lands_on("one")
+
+
+def session_first(lab):
+    """An open session that matches comes before folders; otherwise folders answer."""
+    lab.start("one", "docs", "two")
     lab.search()
-    lab.keys("-l", "jk")
-    lab.shows("Go to > jk")
+    lab.keys("-l", "docs")
+    lab.until(lambda: card(lab) == "docs" and "● one" not in lab.screen(), "only the docs card")
+    lab.shows("~/Projects/alexandria/docs")
+    lab.keys("J")
+    lab.until(lambda: card(lab) is None, "the folder list")
+    lab.keys("K")
+    lab.until(lambda: card(lab) == "docs", "the card again")
+    lab.keys("Enter")
+    lab.lands_on("docs")
+    lab.search()
+    lab.keys("-l", "alexandria$")
+    lab.shows("  1/")
+    lab.until(lambda: card(lab) is None and "● " not in lab.screen(), "no cards")
+    lab.keys("Enter")
+    lab.lands_on("alexandria")
+    lab.search()
+    lab.keys("-l", "zzz")
+    lab.shows("  0/")
+    lab.keys("BSpace", "BSpace", "BSpace")
+    lab.until(lambda: card(lab) == "docs", "every card again")
+    lab.keys("-l", "one\r")  # typed at once: the old selection must not win
+    lab.lands_on("one")
 
 
 def only_session(lab):
@@ -543,9 +586,9 @@ def shortcut_menu(lab):
 
 SCENARIOS = {f.__name__: f for f in (sessions_only, shortcut_menu,
     burst, early_enter,
-    layout, moving, numbers, delete, delete_here, typing, preview, search_moves, only_session, same_name,
+    layout, moving, numbers, delete, delete_here, typing, preview, cards, session_first, only_session, same_name,
     renamed, type_ahead, odd_names, many, narrow, tiny, two_windows, outside, hang_up, new_window, no_fzf)}
-SIZES = {"many": (90, 30), "narrow": (50, 34), "tiny": (30, 11)}
+SIZES = {"cards": (170, 42), "many": (90, 30), "narrow": (50, 34), "tiny": (30, 11)}
 
 if __name__ == "__main__":
     profile, scenario = sys.argv[1:]
