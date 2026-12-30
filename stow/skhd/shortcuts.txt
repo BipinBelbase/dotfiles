@@ -1,5 +1,6 @@
 Cmd+Return | Open Ghostty on Space 3 | cmd - return
 Cmd+Shift+Return | Open Zen on Space 2 | cmd + shift - return
+Cmd+d | Open or close TenDesks | cmd - d
 Cmd+Shift+e | BSP layout | cmd + shift - e
 Cmd+Shift+Space | Float and center window | cmd + shift - space
 Cmd+Shift+s | Stack layout | cmd + shift - s
@@ -14,7 +15,6 @@ Cmd+Shift+1-9/0 | Send window to Space without following | cmd + shift - 1,cmd +
 Cmd+Ctrl+1-9/0 | Send window and follow | cmd + ctrl - 1,cmd + ctrl - 2,cmd + ctrl - 3,cmd + ctrl - 4,cmd + ctrl - 5,cmd + ctrl - 6,cmd + ctrl - 7,cmd + ctrl - 8,cmd + ctrl - 9,cmd + ctrl - 0
 Cmd+Shift+r | Restart and check window manager | cmd + shift - r
 Cmd+Shift+arrows | Resize window | cmd + shift - left,cmd + shift - right,cmd + shift - up,cmd + shift - down
-Cmd+D | Raycast configured locally until TenDesks trial and explicit cutover |
 Cmd+Tab | Switch macOS apps (system default) |
 Cmd+M | Minimize current window (system default) |
 Option+mouse drag | Move or resize eligible tiled window (yabai) |
