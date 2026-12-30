@@ -7,6 +7,8 @@
 
 REPO_ROOT="$(cd -- "$BATS_TEST_DIRNAME/.." && pwd -P)"
 export REPO_ROOT
+# Imported test helpers must not leave bytecode in the checkout.
+export PYTHONDONTWRITEBYTECODE=1
 
 # System directories only; Homebrew and user tool paths are left out on
 # purpose so real package managers can never be reached by accident.
@@ -22,6 +24,12 @@ setup_sandbox() {
   mkdir -p "$HOME" "$STUB_BIN"
   : >"$CALLS"
   export HOME STUB_BIN CALLS SANDBOX
+  # A different HOME is not enough when the calling shell exports these.
+  unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
+  unset NVIM NVIM_APPNAME
+  export ZDOTDIR="$HOME" NVIM_LOG_FILE="$SANDBOX/nvim.log"
+  export XDG_RUNTIME_DIR="$SANDBOX/runtime" PYTHONDONTWRITEBYTECODE=1
+  mkdir -m 700 "$XDG_RUNTIME_DIR"
 }
 
 # stub NAME [SHELL-BODY]

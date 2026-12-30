@@ -37,8 +37,13 @@ class Lab:
         self.config = self.home / ".tmux.conf"
         self.config.symlink_to(REPO / "stow" / profile / ".tmux.conf")
         self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith(("TMUX", "FZF_", "LC_"))}
-        self.env.update(HOME=str(self.home), TERM="xterm-256color", LANG="C.UTF-8",
+                    if not k.startswith(("TMUX", "FZF_", "LC_", "XDG_"))
+                    and k not in ("NVIM", "NVIM_APPNAME")}
+        runtime = self.dir / "runtime"
+        runtime.mkdir(mode=0o700)
+        self.env.update(HOME=str(self.home), ZDOTDIR=str(self.home),
+                        XDG_RUNTIME_DIR=str(runtime), NVIM_LOG_FILE=str(self.dir / "nvim.log"),
+                        TERM="xterm-256color", LANG="C.UTF-8",
                         SHELL="/bin/sh", PS1="$ ", _ZO_DATA_DIR=str(self.dir / "zoxide"))
         if sys.platform == "darwin":
             self.env["LANG"] = "en_US.UTF-8"
@@ -236,6 +241,22 @@ def burst(lab):
     lab.blocks()
     lab.keys("-l", "alexdocs\r")
     lab.lands_on("docs")
+
+
+def early_enter(lab):
+    """Enter arrives separately after dd hands off the query, before folders arrive."""
+    zoxide = lab.home / ".local/bin/zoxide"
+    zoxide.write_text('#!/bin/sh\ntouch "$HOME/scanning"\nsleep 1\n')
+    zoxide.chmod(0o755)
+    lab.env["PATH"] = str(zoxide.parent) + os.pathsep + lab.env["PATH"]
+    lab.start("one", "two")
+    lab.blocks()
+    lab.keys("-l", "alexdocs")
+    lab.until((lab.home / "scanning").exists, "folder discovery to start")
+    lab.keys("Enter")
+    lab.lands_on("docs")
+    assert lab.inner("display-message", "-p", "-t", "=docs:", "#{session_path}") == str(
+        lab.home / "Projects/alexandria/docs")
 
 
 def search_moves(lab):
@@ -499,7 +520,7 @@ def shortcut_menu(lab):
 
 
 SCENARIOS = {f.__name__: f for f in (sessions_only, shortcut_menu,
-    burst,
+    burst, early_enter,
     layout, moving, numbers, delete, delete_here, typing, search_moves, only_session, same_name,
     renamed, type_ahead, odd_names, many, narrow, tiny, two_windows, outside, hang_up, new_window, no_fzf)}
 SIZES = {"many": (90, 30), "narrow": (50, 34), "tiny": (30, 11)}

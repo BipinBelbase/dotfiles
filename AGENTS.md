@@ -1,8 +1,11 @@
-# Instructions for AI helpers
+# Working on these dotfiles
+
+Start with the [contributor guide](CONTRIBUTING.md) for the source map,
+test commands and handoff. The precautions below apply on the live Mac.
 
 ## Current setup
 
-The user explicitly approved the live Mac cutover on 2026-09-30. This
+The user explicitly approved the live Mac cutover on 2026-09-30. On that Mac, the
 `~/dotfiles` checkout on `main` is now the maintained configuration. Read
 `docs/CUTOVER_REPORT.md` before changing paths and inspect Git status and live
 symlink targets. `docs/MIGRATION_STATUS.md` records the earlier preparation;

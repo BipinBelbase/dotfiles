@@ -1,7 +1,8 @@
 # Shortcut menu verification
 
 Branch `feat/shortcut-menu` starts at the combined terminal branch
-`feat/terminal-workflow` (`920fe03`). Nothing is merged or applied to the Mac.
+`feat/terminal-workflow` (`920fe03`). This is the historical report from before that work was merged into main.
+For the current candidate use [the single integration checklist](../../INTEGRATION_CHECK.md).
 
 ## What changes
 

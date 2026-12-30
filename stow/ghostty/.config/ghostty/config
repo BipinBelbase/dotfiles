@@ -76,7 +76,8 @@ window-width = 110
 window-height = 42
 font-size = 26
 
-# Keep close confirmation enabled and quit after the final window.
+# Keep close confirmation enabled. Close the surface when its command exits.
+wait-after-command = false
 quit-after-last-window-closed = true
 
 

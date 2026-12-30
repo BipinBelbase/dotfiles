@@ -15,4 +15,6 @@ if ! command -v bats >/dev/null 2>&1; then
   exit 1
 fi
 
+# Imported Python helpers must not leave bytecode in a review checkout.
+export PYTHONDONTWRITEBYTECODE=1
 exec bats "$@" "$repo_root/tests"

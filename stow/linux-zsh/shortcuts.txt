@@ -19,4 +19,4 @@ ff --keys rename | Search all shortcuts |
 j personal api | Change folder using zoxide/fuzzy search |
 fzd | Choose directory |
 tm NAME | Open/create session |
-tks NAME | Immediately close exact session; use with care |
+tks NAME | Immediately close exact session; use with care | tks

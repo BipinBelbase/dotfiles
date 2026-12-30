@@ -1,7 +1,11 @@
 # Dotfiles roadmap
 
-**Next: D01, the read-only checker.** Nothing below changes the working Mac
-until an implementation has been reviewed and tested. For the commands that
+**Current release:** verify the [single integration candidate](INTEGRATION_CHECK.md)
+on the Mac before changing the live checkout. The terminal, launcher and
+engineering improvements are included there; the installer roadmap below
+remains open. **Next roadmap task: D01, the read-only checker.**
+Nothing below changes the working Mac until an implementation has been
+reviewed and tested. For the commands that
 exist today, use the [Mac guide](../INSTALL_MAC.md) or [Linux guide](PLANNING_FOR_LINUX.md).
 
 ## What stays the same
@@ -123,8 +127,9 @@ until this behavior is covered by interruption tests.
 
 ## Work queue
 
-- [ ] **D01: Read-only doctor.** Review the existing prototype before adding
-  it. Check destination type, resolved source, missing/broken/wrong symlinks,
+- [ ] **D01: Read-only doctor.** Review the current installer checks and the
+  yabai-specific doctor before adding a general checker. Check destination
+  type, resolved source, missing/broken/wrong symlinks,
   required commands, and optional modules. Distinguish present executable
   from working app. Test for no writes and no calls to tools or package
   managers. Keep existing installers unchanged. First review checkpoint:

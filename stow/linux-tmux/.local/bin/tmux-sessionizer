@@ -6,6 +6,8 @@
 #   tmux-sessionizer --print [Q]  print the chosen folder instead of opening it
 #   tmux-sessionizer --sessions   open sessions only, even when there is just one
 #   tmux-sessionizer --keys [Q]   searchable shortcut guide
+#   tmux-sessionizer --pins         pinned projects only
+#   tmux-sessionizer --files [DIR]   search files in one project
 #
 # The macOS and Linux profiles hold the same file (tests/sessionizer.bats checks).
 # It must run on macOS's own bash 3.2: no associative arrays, no mapfile and no
@@ -52,10 +54,47 @@ session_name() {
   printf '%s' "${name:-home}"
 }
 
-# One session per folder. When another folder already owns the name, add the
-# parent's name, then its parent's, so api/src and web/src stay apart.
-open_folder() {
+# Resolve a file-mode target without attaching or falling back to an
+# unknown session. The established folder-opening path below is unchanged.
+resolve_folder() {
   local folder=$1 parent=$1 name owner id match=''
+  session_target='' session_exists=false
+  # A rename changes the label, not the project. Use the session's starting
+  # directory, never the current pane's (an editor may have changed it).
+  # If several sessions started here, fall back to the normal name rules.
+  while IFS=: read -r id owner; do
+    [[ $owner == "$folder" ]] || continue
+    if [[ -n $match ]]; then match=''; break; fi
+    match=$id
+  done < <(tmux list-sessions -F '#{session_id}:#{session_path}' 2>/dev/null)
+  if [[ -n $match ]]; then
+    session_target=$match session_exists=true
+    return 0
+  fi
+
+  name=$(session_name "$folder")
+  while tmux has-session -t "=$name" 2>/dev/null; do
+    owner=$(tmux display-message -p -t "=$name:" '#{session_path}' 2>/dev/null)
+    [[ $owner == "$folder" ]] && break
+    [[ -n $owner ]] || return 1
+    parent=${parent%/*}
+    if [[ -n $parent ]]; then name=$(session_name "$parent")_$name
+    else name=${name}_; fi
+  done
+
+  session_target=$name
+  if tmux has-session -t "=$name" 2>/dev/null; then
+    session_target="=$name" session_exists=true
+  fi
+}
+
+# Existing project-opening behavior; keep this path independent of file mode.
+open_folder() {
+  local folder=$1 parent=$1 name owner id match='' cwd
+  # tmux treats a trailing semicolon as a separator even in literal argv.
+  [[ $folder != *';' ]] || { file_error 'Trailing semicolon paths are not supported in session mode.'; return $?; }
+  # new-session expands -s and -c as tmux formats, not just shell arguments.
+  cwd=${folder//#/##}
   # A rename changes the label, not the project. Use the session's starting
   # directory, never the current pane's (an editor may have changed it).
   # If several sessions started here, fall back to the normal name rules.
@@ -78,33 +117,122 @@ open_folder() {
 
   if [[ -z ${TMUX:-} ]]; then
     leave_screen
-    exec tmux new-session -A -s "$name" -c "$folder"
+    exec tmux new-session -A -s "${name//#/##}" -c "$cwd"
   fi
   if ! tmux has-session -t "=$name" 2>/dev/null; then
-    tmux new-session -ds "$name" -c "$folder" || return 1
+    tmux new-session -ds "${name//#/##}" -c "$cwd" || return 1
   fi
   open_session "=$name"
+}
+
+# Never send keystrokes to an existing shell/editor or replace its buffer.
+# A new tmux window runs nvim directly with a separate literal file argument.
+open_file() {
+  local folder=$1 file=$2 target window editor cwd
+  [[ -d $folder && -f $file ]] || return 1
+  # tmux parses trailing semicolons as command separators even in argv.
+  # Fail closed rather than accidentally interpreting a filename as syntax.
+  [[ $folder != *';' && $file != *';' ]] || { printf 'Trailing semicolon paths are not supported in file mode.\n' >&2; return 1; }
+  cwd=${folder//#/##}
+  editor=$(command -v nvim) || { printf 'File search needs nvim.\n' >&2; return 1; }
+  [[ $editor == /* && $editor != *';' ]] || return 1
+  resolve_folder "$folder" || return 1
+  target=$session_target
+  if ! $session_exists; then
+    tmux new-session -ds "${target//#/##}" -c "$cwd" || return 1
+    target="=$target"
+  fi
+  window=$(tmux new-window -d -P -F '#{window_id}' -t "$target:" -c "$cwd" "$editor" -- "$file") || return 1
+  [[ $window == @* ]] || return 1
+  tmux select-window -t "$window" || return 1
+  command -v zoxide >/dev/null 2>&1 && zoxide add "$folder" 2>/dev/null
+  open_session "$target"
 }
 
 # ------------------------------------------------------------------------ search
 
 # Every folder under HOME except the ones nobody opens as a project.
 walk() {
-  local skip_mac=()
+  local skip_mac=() emit_git=()
+  # On the bounded shallow pass only, let a .git directory/worktree marker
+  # identify its parent without invoking git once for every folder.
+  if [[ ${1:-} == --roots ]]; then
+    shift
+    emit_git=(-name .git -print -prune -o)
+  fi
   [[ $OSTYPE == darwin* ]] && skip_mac=(-o -name Library -o -name raycast -o -name .DS_Store
     -o -name .Trash -o -path "$HOME/Applications" -o -path "$HOME/Movies" -o -path "$HOME/Music")
-  find "$HOME" "$@" -type d \( -name .git -o -name node_modules -o -name .cache \
+  # A line-delimited picker cannot represent control characters in paths.
+  # Prune the offending directory before emitting it or any descendants.
+  find "$HOME" "$@" -type d -name '*[[:cntrl:]]*' -prune -o \
+    ${emit_git[@]+"${emit_git[@]}"} -type d \( -name .git -o -name node_modules -o -name .cache \
     -o -name .local -o -name .oh-my-zsh -o -name .tmux -o -name .venv \
     -o -name .npm -o -name __pycache__ ${skip_mac[@]+"${skip_mac[@]}"} \) -prune -o \
     -type d -print 2>/dev/null
 }
 
+# A pin is a real absolute path; the file belongs to the machine, not Git.
+pins_path="${XDG_STATE_HOME:-$HOME/.local/state}/tmux-sessionizer/pins"
+
+list_pins() {
+  local folder
+  [[ ! -L ${pins_path%/*} && -f $pins_path && ! -L $pins_path ]] || return 0
+  while IFS= read -r folder; do
+    [[ $folder == /* && $folder != *[[:cntrl:]]* && -d $folder ]] || continue
+    printf '%s\n' "$folder"
+  done <"$pins_path" | awk '!seen[$0]++'
+}
+
+toggle_pin() (
+  local folder=$1 dir=${pins_path%/*} temp notice
+  [[ $folder == /* && $folder != *[[:cntrl:]]* && -d $folder ]] || return 1
+  umask 077
+  # Permit an explicitly configured XDG root, but never follow an unexpected
+  # link at our own application directory.
+  [[ ! -L $dir ]] || return 1
+  mkdir -p "$dir" || return 1
+  [[ ! -L $dir ]] || return 1
+  # Serialise simultaneous pickers and replace the list atomically.
+  mkdir "$dir/.lock" 2>/dev/null || { printf 'Pins are busy; try again.\n' >&2; return 1; }
+  trap '[[ -z ${temp:-} ]] || rm -f -- "$temp"; rmdir "$dir/.lock"' EXIT
+  # An unexpected directory or special file is not a valid pin store.
+  # In particular, mv to a directory would falsely report success.
+  [[ ! -L $pins_path && ( ! -e $pins_path || -f $pins_path ) ]] || return 1
+  temp=$(mktemp "$dir/.pins.XXXXXX") || return 1
+  if [[ -f $pins_path ]] && grep -Fqx -- "$folder" "$pins_path"; then
+    grep -Fvx -- "$folder" "$pins_path" >"$temp" || [[ $? == 1 ]] || return 1
+    notice="Unpinned project"
+  else
+    if [[ -f $pins_path ]]; then cat "$pins_path" >"$temp" || return 1; fi
+    printf '%s\n' "$folder" >>"$temp" || return 1
+    notice="Pinned project"
+  fi
+  mv -- "$temp" "$pins_path" || return 1
+  printf '%s\n' "$notice"
+)
+
 # Most used folders first (zoxide), then shallow ones, then the deep rest.
 # Prints HOME as ~, because the same long prefix on every line hides the names.
 list_folders() {
   {
-    zoxide query -l 2>/dev/null
-    walk -maxdepth 3
+    # History may contain deleted folders or reintroduce directories pruned
+    # by walk. Normalize trailing slashes before deduping; keep valid external roots.
+    zoxide query -l 2>/dev/null | while IFS= read -r folder; do
+      while [[ $folder != / && $folder == */ ]]; do folder=${folder%/}; done
+      [[ $folder == /* && $folder != *[[:cntrl:]]* && -d $folder ]] || continue
+      if [[ $folder == "$HOME/"* ]]; then
+        case /${folder#"$HOME/"}/ in
+          */.git/*|*/node_modules/*|*/.cache/*|*/.local/*|*/.oh-my-zsh/*|*/.tmux/*|*/.venv/*|*/.npm/*|*/__pycache__/*) continue ;;
+          */Library/*|*/raycast/*|*/.DS_Store/*|*/.Trash/*|/Applications/*|/Movies/*|/Music/*)
+            [[ $OSTYPE == darwin* ]] && continue ;;
+        esac
+      fi
+      printf '%s\n' "$folder"
+    done
+    walk --roots -maxdepth 3 | awk '
+      /\/\.git$/ { sub(/\/\.git$/, ""); print; fflush(); next }
+      { shallow[++n] = $0 }
+      END { for (i = 1; i <= n; i++) print shallow[i] }'
     walk
   } | awk -v home="$HOME" '
     seen[$0]++ { next }
@@ -121,10 +249,107 @@ list_sessions() {
   done
 }
 
+# Git hooks and shells can export a different repository or index. Only use
+# metadata belonging to the selected project. Git itself lists the local
+# environment names; clear them inside this subprocess, not the caller.
+project_git() (
+  local names name
+  names=$(command git rev-parse --local-env-vars 2>/dev/null) || return 1
+  while IFS= read -r name; do
+    [[ $name == GIT_* && $name != *[!A-Z0-9_]* ]] || return 1
+    unset "$name"
+  done <<<"$names"
+  command git -c core.fsmonitor=false -C "$@"
+)
+
+# File names are read NUL-delimited so an embedded newline cannot become a
+# second selectable path. Avoid dependency trees and Git internals even if
+# a tracked file happens to be inside one. Git supplies ignore rules in repos.
+list_files() {
+  local root=$1 path
+  if [[ -e $root/.git ]]; then
+    project_git "$root" ls-files -z --cached --others --exclude-standard 2>/dev/null
+  else
+    (cd -- "$root" && find . -type d \( -name .git -o -name node_modules -o -name .venv -o -name .cache -o -name __pycache__ -o -name vendor \) -prune -o -type f -print0 2>/dev/null)
+  fi | while IFS= read -r -d '' path; do
+    path=${path#./}
+    [[ $path != *[[:cntrl:]]* && -f $root/$path && ! -L $root/$path ]] || continue
+    case /$path/ in
+      */.git/*|*/node_modules/*|*/.venv/*|*/.cache/*|*/__pycache__/*|*/vendor/*) continue ;;
+    esac
+    printf '%s\n' "$path"
+  done | awk '!seen[$0]++ {print; fflush()}'
+}
+
+# Decode a project/session row without evaluating it as a shell command.
+project_path() {
+  local row=$1
+  case $row in
+    '● '*) tmux display-message -p -t "=${row#● }:" '#{session_path}' 2>/dev/null ;;
+    '~') printf '%s\n' "$HOME" ;;
+    [~]/*) printf '%s/%s\n' "$HOME" "${row#'~/'}" ;;
+    /*) printf '%s\n' "$row" ;;
+  esac
+}
+
+file_error() {
+  message=$1
+  [[ -n $saved_stty ]] || printf '%s\n' "$message" >&2
+  return "${2:-1}"
+}
+
+file_search() {
+  local project=$1 root=$1 file status git_root home_root
+  if ! command -v fzf >/dev/null 2>&1; then
+    file_error 'File search needs fzf.'
+    return $?
+  fi
+  [[ -d $project && $project != *[[:cntrl:]]* ]] || { file_error 'Choose an existing project folder for file search.'; return $?; }
+  if [[ $project != /* ]]; then
+    project=$(cd -- "$project" && pwd -P) || { file_error 'Could not resolve project folder.'; return $?; }
+  fi
+  # Use the repository root for file names, but keep the selected starting
+  # directory as the session's identity.
+  root=$(cd -- "$project" && pwd -P) || { file_error 'Could not resolve project folder.'; return $?; }
+  if git_root=$(project_git "$root" rev-parse --show-toplevel 2>/dev/null); then
+    git_root=$(cd -- "$git_root" && pwd -P) || { file_error 'Could not resolve file-search root.'; return $?; }
+    [[ $root == "$git_root" || $root == "$git_root/"* ]] || {
+      file_error 'Git root is outside the selected project ancestry.'
+      return $?
+    }
+    root=$git_root
+  fi
+  # Compare physical paths: a symlinked HOME must not permit a whole-home crawl.
+  home_root=$(cd -- "$HOME" 2>/dev/null && pwd -P) || { file_error 'Could not resolve home folder.'; return $?; }
+  [[ -d $root && $root != / && $root != "$home_root" && $root != *[[:cntrl:]]* ]] || {
+    file_error 'Choose a project folder before searching files.'
+    return $?
+  }
+  file=$(fzf --layout=reverse --no-multi --prompt='Files > ' \
+    --header="Files in $root | Enter = new Neovim window | Esc / Ctrl+T = back" \
+    --bind='J:down,K:up,ctrl-t:abort,ctrl-f:abort' < <(list_files "$root"))
+  status=$?
+  if ((status != 0)); then
+    ((status == 1 || status == 130)) && return 0
+    file_error "File search failed (fzf status $status)." "$status"
+    return $?
+  fi
+  [[ -n $file && $file != /* && $file != *[[:cntrl:]]* ]] || { file_error 'Invalid file selection.'; return $?; }
+  case /$file/ in */../*|*/./*) file_error 'Invalid file selection.'; return $? ;; esac
+  local parent
+  parent=$root
+  if [[ $file == */* ]]; then
+    parent=$(cd -- "$root/${file%/*}" 2>/dev/null && pwd -P) || { file_error 'File folder no longer exists.'; return $?; }
+  fi
+  [[ $parent == "$root" || $parent == "$root/"* ]] || { file_error 'File is outside the selected project.'; return $?; }
+  [[ -f $root/$file && ! -L $root/$file ]] || { file_error 'File no longer exists or is a symlink.'; return $?; }
+  open_file "$project" "$root/$file" || { file_error 'Could not open selected file in tmux.'; return $?; }
+}
+
 # search QUERY: opens what is picked. Returns when cancelled.
-# The list comes through <( ) and not a pipe, so picking never waits for find.
+# Stream candidates while the user types. An early Enter must wait for ranking.
 search() {
-  local picked status query=$1 bindings='J:down,K:up,ctrl-f:abort'
+  local picked status query=$1 bindings='J:down,K:up,ctrl-f:abort' key='' path options=() pins_only=${2:-false} prompt view_header
   # dd may have consumed Enter along with a fast query. Replay it only
   # after the list is complete, never against a partial set of matches.
   if [[ -n $saved_stty && $query == *$'\r' && ${#query} -gt 1 && ${query%?} != *[[:cntrl:]]* ]]; then
@@ -136,17 +361,97 @@ search() {
     [[ -n $saved_stty ]] || { printf 'tmux-sessionizer requires fzf.\n' >&2; exit 1; }
     return 0
   fi
-  picked=$(fzf --layout=reverse --no-multi --tiebreak=index --prompt='Go to > ' \
-    --header="$header" --query="$query" --bind="$bindings" \
-    < <($print_only || list_sessions; $sessions_only || list_folders))
-  status=$?
-  if ((status != 0)); then
-    # No match (1) and Esc (130) are normal. Anything else is a real fzf error.
-    ((status == 1 || status == 130)) && return 0
-    message="fzf failed (status $status)."
-    [[ -n $saved_stty ]] || { printf '%s\n' "$message" >&2; exit "$status"; }
-    return 0
+  # Use fzf itself for ranking. New versions can prefer basename matches;
+  # input order (sessions/history) still breaks ties among them.
+  # Probe once per search, not once per keystroke. Keep older distro
+  # builds usable and leave sessions-only ranking unchanged.
+  local scoring=() tie=index help_text normal_query="" pin_notice=""
+  if ! $sessions_only; then
+    help_text=$(FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --help </dev/null 2>/dev/null) || help_text=''
+    if ! $print_only && [[ $help_text == *--expect* && $help_text == *--print-query* ]]; then
+      options=("--expect=ctrl-p,ctrl-g,ctrl-t" --print-query)
+    fi
+    if [[ $help_text == *--scheme* ]]; then
+      scoring=(--scheme=path)
+      if [[ $help_text == *'|pathname|'* ]]; then tie=pathname,index; fi
+    fi
   fi
+  # Enter may arrive separately while blocks hand a query to fzf. Keep
+  # streaming on newer builds. Older versions must finish the initial scan.
+  if [[ -n $saved_stty && -n $query && $bindings != *load:accept* ]]; then
+    if FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --bind=enter:wait+accept --filter=probe <<<probe >/dev/null 2>&1; then
+      bindings+=',enter:wait+accept'
+    else
+      scoring+=(--sync)
+    fi
+  fi
+  while :; do
+    prompt='Go to > ' view_header=$header
+    if $pins_only; then
+      prompt='Pins > ' view_header='Pinned projects only | Ctrl+P all | Ctrl+G unpin | Ctrl+T files | Enter go'
+    fi
+    if [[ -z ${options[0]:-} ]] && ! $print_only && ! $sessions_only; then
+      view_header='Enter go | J/K move | Esc back (upgrade fzf for mode keys)'
+    fi
+    [[ -z $pin_notice ]] || view_header="$pin_notice | $view_header"
+    picked=$(fzf ${scoring[@]+"${scoring[@]}"} ${options[@]+"${options[@]}"} --layout=reverse --no-multi --tiebreak="$tie" --prompt="$prompt" \
+      --header="$view_header" --query="$query" --bind="$bindings" \
+      < <(if $pins_only; then list_pins; else $print_only || list_sessions; $sessions_only || list_folders; fi)
+      status=$?
+      printf '.'
+      exit "$status")
+    status=$?
+    picked=${picked%.}
+    picked=${picked%$'\n'}
+    # Fzf may report no match while still emitting an expected control key.
+    if ((status == 1)) && [[ $picked == *$'\n'ctrl-p || $picked == *$'\n'ctrl-p$'\n' ]]; then status=0; fi
+    if ((status != 0)); then
+      # No match (1) and Esc (130) are normal. Anything else is a real fzf error.
+      ((status == 1 || status == 130)) && return 0
+      message="fzf failed (status $status)."
+      [[ -n $saved_stty ]] || { printf '%s\n' "$message" >&2; exit "$status"; }
+      return 0
+    fi
+
+    if [[ -n ${options[0]:-} && $picked == *$'\n'* ]]; then
+      query=${picked%%$'\n'*}
+      picked=${picked#*$'\n'}
+      key=${picked%%$'\n'*}
+      if [[ $picked == *$'\n'* ]]; then picked=${picked#*$'\n'}; else picked=''; fi
+      case $key in
+        ctrl-p)
+          if $pins_only; then
+            pins_only=false query=$normal_query
+          else
+            normal_query=$query
+            pins_only=true query=''
+          fi
+          pin_notice=''
+          bindings='J:down,K:up,ctrl-f:abort'
+          continue
+          ;;
+        ctrl-g)
+          path=$(project_path "$picked")
+          [[ -n $path ]] || continue
+          if ! pin_notice=$(toggle_pin "$path"); then
+            message='Could not update pin.'
+            [[ -n $saved_stty ]] || printf '%s\n' "$message" >&2
+            return 0
+          fi
+          continue
+          ;;
+        ctrl-t)
+          path=$(project_path "$picked")
+          pin_notice=''
+          file_search "$path" || return $?
+          continue
+          ;;
+        '') ;;
+        *) return 0 ;;
+      esac
+    fi
+    break
+  done
 
   case $picked in
     '● '*) open_session "=${picked#● }" ;;
@@ -318,8 +623,8 @@ draw_frame() {
   elif ((cols < 64)); then
     printf '%sEnter%s open  %stype%s to search' "$BOLD" "$RESET" "$BOLD" "$RESET"
   else
-    printf '%sEnter%s open  %shjkl%s move  %stype%s to search  %sX%s delete  %sEsc%s close' \
-      "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET"
+    printf '%sEnter%s open  %shjkl%s move  %stype%s search  Ctrl+P pins  Ctrl+T files  X delete  Esc close' \
+      "$BOLD" "$RESET" "$BOLD" "$RESET" "$BOLD" "$RESET"
   fi
 }
 
@@ -401,6 +706,12 @@ blocks() {
       x) if $sessions_only; then prefix=''; delete_selected || return 0
          else search "$prefix$key$typed"; typed='' prefix=''; fi ;;
       $'\003' | $'\033') return 0 ;;
+      $'\020') if ! $sessions_only; then search '' true; typed='' prefix=''; fi ;;
+      $'\024')
+        if ! $sessions_only; then
+          file_search "$(tmux display-message -p -t "${ids[selected]}:" '#{session_path}' 2>/dev/null)"
+          typed='' prefix=''
+        fi ;;
       / | $'\006') search "$typed"; typed='' prefix='' ;;
       [[:cntrl:]]) ;;
       *) if ! $sessions_only; then search "$prefix$key$typed"; typed='' prefix=''; fi ;;
@@ -415,12 +726,21 @@ ACCENT=$'\033[36m' YELLOW=$'\033[33m'
 ids=() names=() infos=() folders=() counts=()
 print_only=false sessions_only=false saved_stty='' message='' others_open=0
 selected=0 top=0 per_row=1 rows=0 cols=0
-header='● = open session   Enter = go   Shift+J/K = down/up   Esc = back'
+header='● open | Enter go | J/K move | Ctrl+P pins | Ctrl+G pin/unpin | Ctrl+T files | Esc back'
 
 case ${1:-} in
   --keys)
     shift
     show_keys "$@"
+    exit $?
+    ;;
+  --pins)
+    load_sessions
+    search "${2:-}" true
+    exit $?
+    ;;
+  --files)
+    file_search "${2:-$PWD}"
     exit $?
     ;;
   --sessions)

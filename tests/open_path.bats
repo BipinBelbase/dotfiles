@@ -2,7 +2,7 @@
 
 @test "real tmux Prefix o passes one literal directory to the desktop helper" {
   command -v tmux >/dev/null || skip "tmux missing"
-  PYTHONPATH="$BATS_TEST_DIRNAME" python3 - <<'PY'
+  PYTHONPATH="$BATS_TEST_DIRNAME" python3 -B - <<'PY'
 from sessionizer_client import Lab
 import os, tempfile
 

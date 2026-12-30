@@ -1,7 +1,7 @@
 # Terminal field guide
 
-Use the [Mac trial](SHORTCUT_MENU_REPORT.md#mac-trial) to check Ghostty and
-macOS keyboard shortcuts in disposable sessions.
+Use the [single integration checklist](../../INTEGRATION_CHECK.md) to check
+Ghostty and macOS keyboard shortcuts in disposable sessions.
 
 ## the 7 keys to learn first
 
@@ -35,6 +35,8 @@ pane at the last redraw. Treat it as potentially private when sharing a screen.
 | h j k l or arrows | Move left, down, up or right |
 | Type `lab` | `l` moves right, then `a` starts a search for `la`, then `b` completes it |
 | `/` or Ctrl+F | Start a fresh query, ignoring any earlier movement |
+| Ctrl+P | Open pinned projects only |
+| Ctrl+T | Search files in the selected session's starting folder (Git root if present) |
 | Shift+X, then a separate y | Delete the selected session after checking the name. Any other answer cancels. |
 | Esc or Ctrl+C | Close |
 
@@ -48,6 +50,9 @@ can select a block immediately, so check which screen is visible.
 | Type lowercase | Filter open sessions (●) and folders. Lowercase also finds capitals. |
 | Shift+J / Shift+K | Down / up. Arrows and Ctrl+J / Ctrl+K also work. |
 | Enter | Switch to a session or open the folder as a project |
+| Ctrl+P | Switch between normal search and pinned projects only |
+| Ctrl+G | Pin or unpin the highlighted project (or the session's starting folder) |
+| Ctrl+T | Search files in the highlighted project |
 | Esc or Ctrl+F | Back to blocks, or close if search opened directly |
 
 With no other session or too little space, search opens directly. Narrow views
@@ -70,18 +75,93 @@ are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
 - `j personal alex` changes **this shell** to a zoxide match, or opens the
   chooser. `fzd alex` always asks. Check `pwd` before running a risky command.
 - Search streams open sessions, zoxide results if installed, shallow folders
-  and deeper folders into fzf. Matching can reorder them. A query and Enter
+  and deeper folders into fzf. The bounded shallow pass recognizes .git
+  directory/file markers up to depth three (project roots up to depth two)
+  and puts their parent folders before ordinary shallow folders, after
+  history. There is no extra home scan or per-candidate Git command. On both profiles, fzf builds with path
+  scoring favor matches after a slash (for example, `pro` favors
+  `~/programming` over `~/Notes/File Provider`). Newer fzf builds also
+  break equal-score ties in favor of the last folder name, not an ancestor.
+  Other ties retain the input order, so open sessions, frequently used paths
+  and shallow Git roots stay near the top without overriding better text
+  matches. Type multiple terms such as `x y m` to match `xxx-yyy-mmm` using
+  fzf's normal extended search. For an exact ending, type `api$`; ordinary typing is still fuzzy.
+  Older fzf builds retain their existing input-order fallback. A query and Enter
   read together at the blocks wait for the scan to finish before choosing.
   Normal interactive selection can finish earlier.
 - The scan starts at HOME. It skips Git internals, dependency and cache trees,
   including `.venv` and `node_modules`. The Mac profile also prunes Library,
-  Trash and the top-level Applications, Music and Movies folders. Spaces work.
-  Embedded newlines are unsupported.
+  Trash and the top-level Applications, Music and Movies folders. The same
+  exclusions apply to zoxide history under HOME. Deleted history folders
+  are omitted, repeated paths with trailing slashes are deduplicated, and
+  valid external locations from history are retained. Spaces work.
+  Folder scans prune names with control characters (including newlines and
+  tabs); the line-based picker cannot display these safely. No persistent
+  index or background scanner is needed.
 - A unique matching session starting directory wins even after a rename.
   Multiple sessions started there use the name rules. The last folder name
   becomes the session name. Periods and colons become underscores. Linux also
   normalizes other punctuation and spaces. If `api/src` owns `src`, then
   `web/src` becomes `web_src`. Symlinks can give one folder different paths.
+
+### Pins and files (optional modes)
+
+See [design decisions and sources](PICKER_DESIGN.md) and [on-demand key guide](PREFIX_HINTS.md).
+
+- In projects, highlight a folder or session and press **Ctrl+G** to pin it.
+  Press the same key again to unpin it. The header confirms the change.
+  This never opens or kills a session.
+  **Ctrl+P** opens the pins-only list; press it again to return to all projects
+  with your previous search query restored.
+  From the block overview, Ctrl+P goes straight to pins. A pin is a folder,
+  not a session name: it stays available after the session closes or is
+  renamed. Missing folders are hidden until they exist again.
+- Your private list is `${XDG_STATE_HOME:-$HOME/.local/state}/tmux-sessionizer/pins`.
+  A linked application directory or pins file is refused; an explicitly linked
+  XDG state root is supported. The list is not committed to dotfiles.
+  Pins do **not** alter normal search or zoxide ranking. It is a small text file, with an atomic replacement and a lock to
+  prevent simultaneous writes. If a picker crashes leaving a stale `.lock`
+  directory beside it, remove that directory only after all pickers are closed.
+- **Ctrl+T** searches files in the highlighted project or session, using its
+  Git root if it is inside a repository. Git environment variables from
+  another checkout are ignored, and an unrelated worktree root is refused.
+  In a Git repository, Git lists tracked and non-ignored untracked files.
+  Otherwise the existing system `find` scans just that directory. Git internals, dependency directories,
+  caches, symlink files and control-character filenames are excluded.
+  HOME and filesystem root are not file-search scopes.
+- Enter in file search opens the file in a **new Neovim window in the matching
+  tmux session** (or creates the project session if closed). It does not send
+  commands into another editor or replace an unsaved buffer. File paths are
+  passed as direct tmux command arguments, not an interpolated shell command.
+  Hashes in session names and starting paths are passed literally, not as
+  tmux formats. Trailing semicolon paths are refused when opening sessions
+  or files because tmux can parse them as syntax.
+  Esc or Ctrl+T goes back. A second tmux client on the same session may see
+  the selected window change.
+- Additional commands: `tmux-sessionizer --pins`,
+  `tmux-sessionizer --files ~/projects/example`. They work without changing
+  the original Ctrl+F / Prefix f / ff routes. With old fzf lacking expected-key
+  support, these direct commands still open the optional modes, but toggling
+  modes/pins inside fzf requires an updated fzf. Missing Neovim only affects
+  opening a file, and changing directories with `--print` remains folder-only.
+
+Design sources: [fzf extended search and bindings](https://github.com/junegunn/fzf#search-syntax),
+[zoxide history](https://github.com/ajeetdsouza/zoxide/wiki/Algorithm),
+[fd ignore behavior](https://github.com/sharkdp/fd#hidden-and-ignored-files)
+and [tmux command arguments](https://man.openbsd.org/tmux.1). No new
+dependency, daemon, full-home file index or replacement folder finder.
+
+### Search performance note
+
+On a synthetic 28,441-directory candidate set in the Linux development
+environment, two alternatives to the original shallow/deep streaming scan
+were tried and rejected: a per-directory Bash frontier loop (877 ms versus
+268 ms median) and an awk/xargs frontier pass (269 ms versus 247 ms). Five
+warm alternating runs of the final candidate and original measured about
+278 ms and 336 ms respectively with a fake fzf sink. These noisy scan-only
+measurements are not Mac timings or proof of a universal speedup. Keep the
+simple streaming scan; measure real interactive latency on the Mac before
+claiming performance gains.
 
 ## Edit and run
 
@@ -160,8 +240,11 @@ per pane. The bright border marks the active pane.
 
 1. Save with `:wa` and check for errors in **each editor process**. Stop any
    expensive jobs you no longer need. Prefix D keeps remaining processes alive.
-   A normal detach exits the waiting login shell. The Mac Ghostty config asks
-   the app to quit when its final window closes. A close warning is conditional.
+   In Ghostty, the login shell replaces itself with tmux (`exec`), so
+   detaching or ending the server closes its terminal surface even when tmux
+   exits with an error. When the final window closes, Ghostty quits. An
+   unusually fast startup failure may still show Ghostty’s diagnostic screen.
+   Other terminals keep their startup-failure recovery shell.
 2. If only the terminal disappeared, reopen it and check Prefix s. If the
    server is still running, select the project. If the server died or the Mac
    restarted, recreate the session with Ctrl+F and restart jobs yourself.
@@ -174,10 +257,46 @@ per pane. The bright border marks the active pane.
 `q` Enter exits a zsh shell. The last pane can close its window and session.
 Killing a session can discard unsaved work for other attached clients too.
 With `detach-on-destroy off`, tmux normally moves to another surviving session.
-`tks api` immediately kills the exact session named `api`. The Mac legacy
-`tksa` still destroys the whole server without confirmation. Avoid it.
+`tks api` immediately kills the exact session named `api`. On Mac,
+`tksa` asks once before killing the entire current tmux server.
+Save every open editor and stop jobs safely first: a confirmation does not
+save files or stop work gracefully. All attached tmux clients on that server
+exit; Ghostty quits if no other windows remain. Decline or press Enter to cancel.
+Cmd+Q quits Ghostty without deliberately killing the server; tmux sessions
+can still be accessed on reopening. Mac restart/shutdown does not preserve
+the in-memory sessions.
 
 Other shell commands are `tls` (list), `tm api` (open or create), `tma`
 (attach), `tas api` (attach by name), `trs old new` (rename) and `reloadtm`.
-Use `NO_TMUX=1 zsh -l` from a plain shell to bypass auto-attach, or `/bin/zsh -f`
-to bypass normal startup. [See the isolated Mac check and review report](HANDOFF.md).
+For recovery use Apple Terminal with a shell that skips startup
+(`/bin/zsh -f`), or use `NO_TMUX=1 zsh -l` from an existing plain shell.
+Missing tmux retains a usable shell; no command installs anything automatically.
+See the [isolated Mac check and review report](HANDOFF.md).
+
+### Mac lifecycle verification (before merging)
+
+Run `bats tests/ghostty_lifecycle.bats` and the full `tests/run.sh` on
+the candidate checkout. The lifecycle tests cover real zsh login startup
+with a fake tmux, successful and failed exits, explicit recovery, nested
+shells, and cancellation or approval of complete shutdown. They do not
+test the macOS GUI.
+
+Use disposable sessions on a separate server and a temporary home for the
+GUI trial. Confirm the candidate login profile is in use. Open Ghostty,
+create two test sessions, then:
+
+- Cmd+Q and reopen: both sessions should still exist.
+- Prefix+x, then y: the selected session ends; the other remains.
+- Prefix+D: the client exits, but the remaining session survives.
+- Reopen, end the final session: the surface closes; if it was the final
+  Ghostty window, the app quits. Confirm no plain shell remains.
+- Open two disposable sessions again. Run `tksa` and decline, then verify
+  both still exist. Run it again and confirm; only the isolated server and
+  its clients should end.
+- Check the recovery shell with `NO_TMUX=1`. If tmux cannot start, use
+  another terminal or Ghostty's diagnostic to investigate before retrying.
+
+Do not run shutdown checks against the live server. Do not disable
+Ghostty's close warnings or short-lived process diagnostics.
+See Ghostty's [shell detection](https://ghostty.org/docs/features/shell-integration)
+and [surface exit options](https://ghostty.org/docs/config/reference#wait-after-command).
