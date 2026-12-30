@@ -1,16 +1,16 @@
-# One candidate, one Mac review
+# Integration record and future Mac checks
 
-The integration branch combines the project picker (including TenDesks),
-Ghostty/tmux lifecycle and contributor documentation. The earlier native
-launcher and search polish are already ancestors of the picker. The previous
-terminal and shortcut guide are in main. Keep the old branches intact until
-the tested integration is accepted.
+Updated 31 December 2026. The integration work is now merged into `main`.
+The historical integration and installer-roadmap candidate branches have
+been removed; their tested tips remain ancestors of `5c67b19`. The owner
+reports the work finished. Do not try to check out the deleted branches
+or repeat the merge.
 
 ## Coverage: what is included, what is not
 
-The branch review checked ancestry against all five work branches, not just
-their names. Each tip below is an ancestor of this candidate; the terminal
-and shortcut-menu work already exists in main.
+The branch review checked ancestry against all five original work branches.
+The following were included in the integration candidate, not five new
+branches to test:
 
 | Original work | Tip | Where to check behavior |
 | --- | --- | --- |
@@ -20,30 +20,32 @@ and shortcut-menu work already exists in main.
 | Ghostty/tmux lifecycle | `4073710` | [Lifecycle checks](config-reference/tmux/REFERENCE.md#mac-lifecycle-verification-before-merging) |
 | Engineering review | `e605b3c` | [Contributor guide](../CONTRIBUTING.md), [review](ENGINEERING_REVIEW.md) |
 
-The integrated release candidate includes all the above work. Inclusion
-is not proof that every behavior passes on the physical Mac.
+The integrated workflow includes the fzf-based project picker, pins and file
+mode, read-only shortcuts, tmux/Neovim recovery and TenDesks. The final
+merged state also adds Shift+X confirmed card closure and retires five
+shell shortcuts. Cmd+D is mapped to TenDesks and Raycast is removed from
+the maintained Brewfile. See the [current handoff](config-reference/tmux/HANDOFF.md)
+for operating instructions.
 
-- Project workflow: retain fzf, zoxide and find; open sessions first on an
-  empty search; matching relevance, Git-root and history tie-breaking;
-  pins-only mode, pin/unpin, scoped file search and safe Neovim opening.
-- Terminal workflow: existing keymaps, previous project, session-only
-  picker, both shortcut-guide keys, original status bar, save/recover,
-  and deliberate detach/close behavior.
-- TenDesks: ten desktop tiles, real icons, search/navigation, optional local
-  questions, and a missing-yabai fallback. The real GUI, global hotkey and
-  window focusing are Mac checks, not Linux test results.
+Mac candidate test results, as reported by the owner's Mac Codex:
 
-The broader [cross-platform roadmap](ROADMAP.md) remains a separate
-maintenance queue. This candidate does **not** complete D01–D05, certify
-all Linux distributions, add Windows support, add a root license, or
-implement automatic repair or installer resume. Keep the unfinished items
-visible. The immediate priority is accepting this release on the Mac,
-not expanding it indefinitely before testing.
+| Tested candidate | Commit | Passed | Failed | Skipped |
+| --- | --- | ---: | ---: | ---: |
+| Integration | `141933d` | 178 | 0 | 18 |
+| Installer roadmap | `cf8ac2d` | 191 | 0 | 21 |
+
+These are candidate results, not fresh tests of the final merged revision.
+The source review verified ancestry and current files. The latest live
+Mac GUI and later runtime changes have not been independently verified.
+See the [installer evidence](INSTALLER_REVIEW.md) and [roadmap](ROADMAP.md)
+for actual cross-platform scope. No clean install on every supported
+distribution or native Windows support is implied.
 
 ## 1. Identify the exact revision
 
-Use a separate checkout. Never switch the live symlinked checkout just to
-test an experiment. From a plain shell outside tmux:
+Only run this when you need to investigate an actual problem or validate
+a future change. Use a separate checkout; never switch the live symlinked
+checkout for an experiment. From a plain shell outside tmux:
 
 ```sh
 cd ~/dotfiles
@@ -51,61 +53,49 @@ git status -sb
 git remote get-url origin
 git fetch origin
 review=$(mktemp -d /tmp/dotfiles-review.XXXXXX)
-git worktree add --detach "$review" origin/herbie/integration
+git worktree add --detach "$review" origin/main
 cd "$review"
 git rev-parse HEAD
-git diff --check origin/main...HEAD
-git diff --stat origin/main...HEAD
+git diff --check
 tests/run.sh --print-output-on-failure
 ```
 
-Stop on unexpected changes, failures or missing tools. Record the commit
-and each failed or skipped test. CI or a Linux run cannot establish actual
-AppKit, Ghostty, skhd or yabai behavior.
+Stop on unexpected changes, failures or missing tools. Record the exact
+commit and failed/skipped tests. CI or Linux cannot prove physical Mac
+keyboard input, AppKit, Ghostty, skhd or yabai behavior.
 
 ## 2. Try ordinary work without touching the real sessions
 
-A detached worktree isolates tracked files only. It shares the account,
-GUI apps, permissions and default tmux socket. Changing HOME alone does
-not isolate the default server. Use a separate test account for GUI work.
-Inside the trial pane run `tmux display -p '#{socket_path} #S'` and
-confirm the socket is the lab's `$lab/server` and the session is `trial`.
-From the outer shell always address that server with `tmux -S "$lab/server"`.
-Stop if the socket differs or if a helper uses the live server.
+A detached worktree isolates tracked files only. It shares the account, GUI,
+permissions and default tmux socket. Changing HOME alone does not isolate
+that socket. Use a separate test account for GUI work; confirm that the
+trial pane's `tmux display -p '#{socket_path} #S'` shows the disposable
+`$lab/server` and session `trial`. From outside that pane always use
+`tmux -S "$lab/server"`. Stop if any helper points at live sessions.
 
 - [Isolated terminal setup](config-reference/tmux/HANDOFF.md#7-commands):
-  use the temporary HOME and private socket; if already in the detached
-  worktree, skip the duplicate worktree setup.
+  temporary HOME and private socket. Skip duplicate worktree setup.
 - [Picker checklist](config-reference/tmux/PICKER_DESIGN.md#test-in-this-order-not-on-the-live-configuration):
-  search, pin, file mode, previous project, session-only mode and both
-  shortcut-guide keys. Verify that an unsaved editor buffer survives.
+  search, pins, file mode, session-only view, both shortcut-guide keys and
+  unsaved editor buffers. Also test Shift+X cancellation and confirmation
+  against disposable sessions only.
 - [Lifecycle checklist](config-reference/tmux/REFERENCE.md#mac-lifecycle-verification-before-merging):
-  do not use your personal tmux server for kill tests. The GUI check needs
-  a disposable Ghostty setup with the candidate login profile and private
-  tmux server. If isolation cannot be confirmed, stop and mark it untested.
-- [TenDesks trial](launcher/MAC_CHECK.md): first run
-  `tools/launcher/install.sh --check`, which builds without installing.
-  Installing or changing a global key is a separate explicit decision.
-  Keep Raycast and Cmd+D as they are until the owner approves the trial.
+  do not run kill tests against personal work.
+- [TenDesks trial](launcher/MAC_CHECK.md): `tools/launcher/install.sh --check`
+  builds without installing. Do not modify global shortcuts, install tools
+  or restart real services merely to verify a change.
 
 ## 3. Review once, then decide
 
-The final diff should preserve the existing Mac shortcuts, app routing and
-ordinary status line. No global setting changes are necessary for the
-isolated tests. Examine all changes against the latest main. If main or the
-candidate changed since testing, retest the resulting tree.
+For future changes preserve the current shortcuts, real app routing and
+ordinary status line. Compare against the exact base commit. Verify in an
+isolated checkout before applying any runtime change to main; no need to
+reintegrate the retired candidates. Keep a branch only when work genuinely
+needs review, and verify ancestry before deletion.
 
-After actual Mac verification and explicit approval, merge the single
-candidate into main from a clean, separate checkout, keep the merge commit
-ID, and run the complete suite again before publishing. Leave the current
-live installation alone until the owner approves updating it. Keep the
-old branches until the new setup works; then verify ancestry before
-deleting any branch. Never delete a branch containing unmerged work.
-
-Review [the installer precautions](../INSTALL_MAC.md) before applying
-changes. If a merged change needs rollback, inspect its exact merge commit
-and first parent before reverting that merge in a new review checkout.
-Git history cannot restore an unsaved buffer or stopped process.
+Read the [installer precautions](../INSTALL_MAC.md) before applying a new
+installation or recovery. Review exact commit and parent before rolling
+back a merge. Git cannot restore an unsaved buffer or a killed job.
 
 ## Cloud integration evidence · 30 December 2026
 
