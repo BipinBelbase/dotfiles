@@ -136,10 +136,12 @@ func search(_ query: String, windows: [Window], programs: [Program]) -> [Target]
 
 enum Mode {
     case type, navigate
-    mutating func escape(_ text: inout String) -> Bool {
-        if self == .navigate { return true }
-        if text.isEmpty { self = .navigate } else { text = "" }
-        return false
+    // Shift+H/J/K/L works while typing and enters navigation, where plain keys also move.
+    mutating func direction(_ key: String, shift: Bool) -> String? {
+        let lower = key.lowercased()
+        guard ["h", "j", "k", "l"].contains(lower), shift || self == .navigate else { return nil }
+        self = .navigate
+        return lower
     }
     func jump(_ key: String) -> Int? {
         guard self == .navigate, key.count == 1, let n = Int(key) else { return nil }

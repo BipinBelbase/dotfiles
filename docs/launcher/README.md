@@ -20,11 +20,11 @@ before assigning Cmd+D. You can also double-click the app in Finder.
 | While open | Keys |
 |---|---|
 | Search | Type any letters, including h j k l. Search by app, window title or desktop number. |
-| Select | Arrows on the grid, ↑ ↓ in results. Return opens the selection. Click any tile or result. |
-| Clear | Esc clears text. Esc with an empty field enters navigation. |
-| Navigate | h j k l move left, down, up, right. 1–9 jump immediately. 0 jumps to desktop 10. |
-| Resume typing | i or / in navigation. Esc in navigation closes. |
-| Ask | Type `? your question` and press Return. Select text to copy. Esc cancels. |
+| Select | Arrows or Shift+H/J/K/L on the grid, ↑ ↓ or Shift+J/K in results. Return opens the selection. Click any tile or result. |
+| Close | Esc closes from anywhere, including with text typed. |
+| Navigate | Shift+H/J/K/L also enters navigation. There, plain h j k l move left, down, up, right. 1–9 jump immediately. 0 jumps to desktop 10. |
+| Resume typing | i or / in navigation. |
+| Ask | Type `? your question` and press Return. Capitals type normally here. Select text to copy. Esc cancels and closes. |
 
 Desktop numbers appear in the upper-left. A separate Current label and check
 mark show your actual desktop; the outline shows your selection. Larger app

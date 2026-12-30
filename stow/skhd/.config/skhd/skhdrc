@@ -14,6 +14,7 @@
 ]
 cmd - return : /opt/homebrew/bin/yabai -m space --focus 3; /usr/bin/open -a Ghostty
 cmd + shift - return : /opt/homebrew/bin/yabai -m space --focus 2; /usr/bin/open -a Zen
+cmd - d : /usr/bin/open "$HOME/Applications/TenDesks.app"
 
 # Change window layout (BSP / float / stack)
 cmd + shift - e : yabai -m space --layout bsp
