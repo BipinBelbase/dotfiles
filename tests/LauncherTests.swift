@@ -52,10 +52,14 @@ struct Checks {
         precondition(Set(map.values) == Set(1...10))
         precondition(routes("unknown\n" + config.replacingOccurrences(of: " space=", with: " ;space=")).isEmpty)
         var mode = Mode.type
-        var text = "hjkl"
-        precondition(mode.jump("0") == nil && !mode.escape(&text))
-        precondition(text.isEmpty && !mode.escape(&text))
-        precondition(mode.jump("0") == 10 && mode.escape(&text))
+        for key in ["h", "j", "k", "l"] { precondition(mode.direction(key, shift: false) == nil) }
+        precondition(mode.direction("A", shift: true) == nil && mode == .type && mode.jump("0") == nil)
+        for key in ["h", "j", "k", "l"] {
+            mode = .type
+            precondition(mode.direction(key.uppercased(), shift: true) == key && mode == .navigate)
+            precondition(mode.direction(key, shift: false) == key)
+        }
+        precondition(mode.jump("0") == 10)
         precondition(moved(4, "l", grid: true, count: 10) == 4)
         precondition(moved(4, "j", grid: true, count: 10) == 9)
         precondition(moved(39, "j", grid: false, count: 40) == 39)

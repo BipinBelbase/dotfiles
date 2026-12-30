@@ -194,18 +194,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
         if !event.modifierFlags.intersection([.control, .option]).isEmpty { return false }
         if event.keyCode == 53 {
-            pending = nil
-            submitWhenReady = false
-            var value = input.stringValue
-            if mode.escape(&value) { dismiss() }
-            else {
-                input.stringValue = value
-                message = ""
-                if mode == .navigate { panel.makeFirstResponder(nil) }
-                else { panel.makeFirstResponder(input) }
-                index = max(0, min(9, (snapshot?.current ?? 1) - 1))
-                refresh()
-            }
+            dismiss()
             return true
         }
         if event.keyCode == 36 || event.keyCode == 76 {
@@ -218,11 +207,18 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         if mode == .navigate && (key == "i" || key == "/") {
             mode = .type
             panel.makeFirstResponder(input)
+            input.currentEditor()?.selectedRange = NSRange(location: input.stringValue.utf16.count, length: 0)
             render()
             return true
         }
         let arrows: [UInt16: String] = [123: "h", 124: "l", 125: "j", 126: "k"]
-        let direction = arrows[event.keyCode] ?? (mode == .navigate ? key : "")
+        let wasTyping = mode == .type
+        let direction = arrows[event.keyCode]
+            ?? (asking ? nil : mode.direction(key, shift: event.modifierFlags.contains(.shift))) ?? ""
+        if wasTyping, mode == .navigate {
+            panel.makeFirstResponder(nil)
+            render()
+        }
         if ["j", "k"].contains(direction) || (grid && ["h", "l"].contains(direction)) {
             if asking { return false }
             if snapshot == nil { movedDuringLoad = true }
@@ -426,14 +422,14 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         body.subviews = []
         badge.stringValue = mode == .type ? "Search" : "Navigate"
         hint.stringValue = mode == .type
-            ? "↑ ↓ Select     Return Open     Esc Clear / Navigate"
+            ? "↑ ↓ or ⇧ H J K L Select     Return Open     Esc Close"
             : "h j k l Move     1–9 / 0 Jump     Return Open     i / Search     Esc Close"
         if snapshot == nil { hint.stringValue = "Loading desktops and apps…" }
         else if snapshot?.windows == nil || snapshot?.current == nil {
-            hint.stringValue = "yabai unavailable or incomplete · App search still works · Esc Navigate"
+            hint.stringValue = "yabai unavailable or incomplete · App search still works · Esc Close"
         }
         if !message.isEmpty { hint.stringValue = message }
-        if asking { display("Press Return to ask Apple’s on-device model. Esc cancels."); return }
+        if asking { display("Press Return to ask Apple’s on-device model. Esc closes."); return }
         if grid {
             for i in 0..<10 { desktopTile(i) }
         } else {

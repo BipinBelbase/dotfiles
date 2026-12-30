@@ -13,8 +13,9 @@ Keep your live checkout on its usual branch. Pause at any failure and keep Rayca
    MacBook display; move the selection away from Current and make sure both
    states remain distinguishable. Empty tiles should say Empty. Click outside
    to dismiss. Open again. Check Activity Monitor shows one TenDesks process.
-3. Type hjkl. Esc clears, Esc enters navigation, h j k l and arrows move,
-   i and / return to typing. Esc twice from empty search closes.
+3. Type hjkl and confirm the letters appear. Shift+H/J/K/L moves and enters
+   navigation, where plain h j k l and arrows also move. i and / return to
+   typing. One Esc closes from search, results and navigation.
    Try Return on an empty desktop and 0 in navigation. Check Spaceman and
    `/opt/homebrew/bin/yabai -m query --spaces --space` after switching.
 
