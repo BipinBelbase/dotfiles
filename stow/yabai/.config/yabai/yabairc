@@ -65,7 +65,6 @@ yabai -m rule --add app="App Store" manage=off
 yabai -m rule --add app="System Information" manage=off
 yabai -m rule --add title="Preferences" manage=off
 yabai -m rule --add title="^General.*" manage=off
-yabai -m rule --add app="Raycast" manage=off
 yabai -m rule --add app="Stretchly" manage=off
 yabai -m rule --add app="^GIMP$" manage=off
 yabai -m rule --add app="^VMware Fusion$" manage=off
