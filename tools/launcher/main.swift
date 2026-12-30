@@ -37,7 +37,8 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     var searching = false
     var message = ""
     var grid: Bool { input.stringValue.isEmpty }
-    var asking: Bool { input.stringValue.hasPrefix("?") }
+    var askedWithTab = false
+    var asking: Bool { askedWithTab || input.stringValue.hasPrefix("?") }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         panel.level = .floating
@@ -51,10 +52,15 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         surface.material = .popover
         surface.blendingMode = .behindWindow
         surface.state = .active
-        surface.wantsLayer = true
-        surface.layer?.cornerRadius = 22
-        surface.layer?.cornerCurve = .continuous
-        surface.layer?.masksToBounds = true
+        // A layer radius leaves the blurred backdrop square, so mask the whole window.
+        let radius: CGFloat = 22
+        let mask = NSImage(size: NSSize(width: radius * 2 + 1, height: radius * 2 + 1), flipped: false) { rect in
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        mask.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        mask.resizingMode = .stretch
+        surface.maskImage = mask
         panel.contentView = surface
 
         let icon = NSImageView(frame: DesktopTileLayout.searchIconFrame)
@@ -69,7 +75,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
         input.focusRingType = .none
         input.isBordered = false
-        input.placeholderString = "Search apps, windows or desktops    ·    ? Ask locally"
+        input.placeholderString = "Search apps, windows or desktops    ·    Tab Ask AI"
         input.font = .systemFont(ofSize: 21)
         input.isBezeled = false
         input.drawsBackground = false
@@ -127,6 +133,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         movedDuringLoad = false
         message = notice
         input.stringValue = ""
+        askedWithTab = false
         mode = .type
         index = 0
         render()
@@ -152,6 +159,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     func controlTextDidChange(_ obj: Notification) {
         pending = nil
         submitWhenReady = false
+        askedWithTab = false
         mode = .type
         message = ""
         index = 0
@@ -203,6 +211,12 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             cancel()
             return true
         }
+        if event.keyCode == 48, question(input.stringValue) != nil {
+            askedWithTab = true
+            if mode == .navigate { resumeTyping() }
+            ask()
+            return true
+        }
         if event.keyCode == 36 || event.keyCode == 76 {
             if asking { ask() }
             else if searching { submitWhenReady = true }
@@ -211,9 +225,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
         if let n = mode.jump(key) { execute(.desk(n)); return true }
         if mode == .navigate && (key == "i" || key == "/") {
-            mode = .type
-            panel.makeFirstResponder(input)
-            input.currentEditor()?.selectedRange = NSRange(location: input.stringValue.utf16.count, length: 0)
+            resumeTyping()
             render()
             return true
         }
@@ -236,10 +248,22 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         return mode == .navigate
     }
 
+    func resumeTyping() {
+        mode = .type
+        panel.makeFirstResponder(input)
+        input.currentEditor()?.selectedRange = NSRange(location: input.stringValue.utf16.count, length: 0)
+    }
+
     func ask() {
-        let question = input.stringValue.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty else { return }
+        guard let question = question(input.stringValue) else { return }
+        // A search still running must not draw over the answer or open a result.
+        queryRevision += 1
+        ranking?.cancel()
+        searching = false
+        submitWhenReady = false
         response?.cancel()
+        badge.stringValue = "Ask AI"
+        hint.stringValue = "Apple AI on this Mac     Edit text to search again     Esc Close"
         display("Thinking on this Mac…")
         response = Task {
             let result = await answer(question)
@@ -428,7 +452,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         body.subviews = []
         badge.stringValue = mode == .type ? "Search" : "Navigate"
         hint.stringValue = mode == .type
-            ? "↑ ↓ or ⇧ H J K L Select     Return Open     Esc Close"
+            ? "↑ ↓ or ⇧ H J K L Select     Return Open     Tab Ask AI     Esc Close"
             : "h j k l Move     1–9 / 0 Jump     Return Open     i / Search     Esc Close"
         if snapshot == nil { hint.stringValue = "Loading desktops and apps…" }
         else if snapshot?.windows == nil || snapshot?.current == nil {

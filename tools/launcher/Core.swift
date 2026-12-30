@@ -149,6 +149,13 @@ enum Mode {
     }
 }
 
+// A leading "?" is optional: Tab asks about whatever is typed.
+func question(_ text: String) -> String? {
+    var asked = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if asked.hasPrefix("?") { asked = asked.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines) }
+    return asked.isEmpty ? nil : asked
+}
+
 func moved(_ index: Int, _ key: String, grid: Bool, count: Int) -> Int {
     let width = grid ? 5 : 1
     switch key {

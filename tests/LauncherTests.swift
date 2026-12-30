@@ -60,6 +60,8 @@ struct Checks {
             precondition(mode.direction(key, shift: false) == key)
         }
         precondition(mode.jump("0") == 10)
+        precondition(question("what is a prime") == "what is a prime" && question("?  why ") == "why")
+        precondition(question("") == nil && question(" ? ") == nil && question("?") == nil)
         precondition(moved(4, "l", grid: true, count: 10) == 4)
         precondition(moved(4, "j", grid: true, count: 10) == 9)
         precondition(moved(39, "j", grid: false, count: 40) == 39)
