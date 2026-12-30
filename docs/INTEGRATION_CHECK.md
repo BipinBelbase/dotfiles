@@ -113,3 +113,39 @@ computer, with fzf replaced by a full-list consumer, took median 254 ms
 before and 311 ms after. The extra 57 ms is the measured tradeoff for
 pruning unsafe names in that fixture, not a Mac or first-input result.
 All old work branches remain ancestors; Mac verification is still needed.
+
+### Dedicated cloud review: Git scope and literal tmux arguments
+
+Two file-mode failures were reproduced with actual temporary Git
+repositories. A foreign `GIT_DIR`, `GIT_WORK_TREE` or index redirected
+the selected project's discovery; a configured `core.worktree` could
+also point outside the selected directory. The fixes clear Git's local
+environment variables in a subprocess and reject a resolved Git root
+that is not an ancestor of the selected physical path. The linked Git
+worktree regression test verifies legitimate worktrees still work.
+
+The tmux review found that direct argv is not sufficient for every
+argument: `new-session -s` and `-c` are interpreted as tmux formats.
+The picker now escapes literal hashes when creating sessions, including
+from file mode, and refuses a trailing semicolon in a folder to be
+opened in tmux. A plain directory-change request using `--print` still
+returns the actual path. Tests capture literal argv in both outside and
+inside tmux paths without invoking a real user's tmux server.
+
+Sources: [Git hook environment](https://git-scm.com/docs/githooks.html),
+[Git rev-parse](https://git-scm.com/docs/git-rev-parse),
+[tmux parsing and formats](https://man.openbsd.org/tmux.1),
+[tmux 3.5a new-session implementation](https://github.com/tmux/tmux/blob/3.5a/cmd-new-session.c)
+and [pane spawning](https://github.com/tmux/tmux/blob/3.5a/spawn.c).
+
+The four failing boundary tests were reproduced before the fixes; all
+five new tests passed after (including the linked worktree control).
+The prior Git-only full suite had 153 passing tests, 30 socket-blocked
+failures and eight skips. See the final suite result below for the
+combined change. The real tmux socket and final Mac GUI are still
+unverified here.
+
+Combined full Linux suite: **155 passed, 30 socket-blocked failures, eight
+skipped (193 total)**. No other failures, no untracked test artifacts,
+and both sessionizer copies remain byte-identical. No new dependencies,
+new shortcuts, settings changes or installation were needed.

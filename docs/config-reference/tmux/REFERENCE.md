@@ -122,16 +122,19 @@ See [design decisions and sources](PICKER_DESIGN.md) and [on-demand key guide](P
   prevent simultaneous writes. If a picker crashes leaving a stale `.lock`
   directory beside it, remove that directory only after all pickers are closed.
 - **Ctrl+T** searches files in the highlighted project or session, using its
-  Git root if it is inside a repository. On a Git repository, Git lists
-  tracked and non-ignored untracked files. Otherwise the existing system
-  `find` scans just that directory. Git internals, dependency directories,
+  Git root if it is inside a repository. Git environment variables from
+  another checkout are ignored, and an unrelated worktree root is refused.
+  In a Git repository, Git lists tracked and non-ignored untracked files.
+  Otherwise the existing system `find` scans just that directory. Git internals, dependency directories,
   caches, symlink files and control-character filenames are excluded.
   HOME and filesystem root are not file-search scopes.
 - Enter in file search opens the file in a **new Neovim window in the matching
   tmux session** (or creates the project session if closed). It does not send
   commands into another editor or replace an unsaved buffer. File paths are
   passed as direct tmux command arguments, not an interpolated shell command.
-  Trailing semicolon names are refused because tmux can parse them as syntax.
+  Hashes in session names and starting paths are passed literally, not as
+  tmux formats. Trailing semicolon paths are refused when opening sessions
+  or files because tmux can parse them as syntax.
   Esc or Ctrl+T goes back. A second tmux client on the same session may see
   the selected window change.
 - Additional commands: `tmux-sessionizer --pins`,

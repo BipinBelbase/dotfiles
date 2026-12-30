@@ -90,7 +90,11 @@ resolve_folder() {
 
 # Existing project-opening behavior; keep this path independent of file mode.
 open_folder() {
-  local folder=$1 parent=$1 name owner id match=''
+  local folder=$1 parent=$1 name owner id match='' cwd
+  # tmux treats a trailing semicolon as a separator even in literal argv.
+  [[ $folder != *';' ]] || { file_error 'Trailing semicolon paths are not supported in session mode.'; return $?; }
+  # new-session expands -s and -c as tmux formats, not just shell arguments.
+  cwd=${folder//#/##}
   # A rename changes the label, not the project. Use the session's starting
   # directory, never the current pane's (an editor may have changed it).
   # If several sessions started here, fall back to the normal name rules.
@@ -113,10 +117,10 @@ open_folder() {
 
   if [[ -z ${TMUX:-} ]]; then
     leave_screen
-    exec tmux new-session -A -s "$name" -c "$folder"
+    exec tmux new-session -A -s "${name//#/##}" -c "$cwd"
   fi
   if ! tmux has-session -t "=$name" 2>/dev/null; then
-    tmux new-session -ds "$name" -c "$folder" || return 1
+    tmux new-session -ds "${name//#/##}" -c "$cwd" || return 1
   fi
   open_session "=$name"
 }
@@ -135,7 +139,7 @@ open_file() {
   resolve_folder "$folder" || return 1
   target=$session_target
   if ! $session_exists; then
-    tmux new-session -ds "$target" -c "$cwd" || return 1
+    tmux new-session -ds "${target//#/##}" -c "$cwd" || return 1
     target="=$target"
   fi
   window=$(tmux new-window -d -P -F '#{window_id}' -t "$target:" -c "$cwd" "$editor" -- "$file") || return 1
@@ -241,13 +245,26 @@ list_sessions() {
   done
 }
 
+# Git hooks and shells can export a different repository or index. Only use
+# metadata belonging to the selected project. Git itself lists the local
+# environment names; clear them inside this subprocess, not the caller.
+project_git() (
+  local names name
+  names=$(command git rev-parse --local-env-vars 2>/dev/null) || return 1
+  while IFS= read -r name; do
+    [[ $name == GIT_* && $name != *[!A-Z0-9_]* ]] || return 1
+    unset "$name"
+  done <<<"$names"
+  command git -c core.fsmonitor=false -C "$@"
+)
+
 # File names are read NUL-delimited so an embedded newline cannot become a
 # second selectable path. Avoid dependency trees and Git internals even if
 # a tracked file happens to be inside one. Git supplies ignore rules in repos.
 list_files() {
   local root=$1 path
   if [[ -e $root/.git ]]; then
-    git -c core.fsmonitor=false -C "$root" ls-files -z --cached --others --exclude-standard 2>/dev/null
+    project_git "$root" ls-files -z --cached --others --exclude-standard 2>/dev/null
   else
     (cd -- "$root" && find . -type d \( -name .git -o -name node_modules -o -name .venv -o -name .cache -o -name __pycache__ -o -name vendor \) -prune -o -type f -print0 2>/dev/null)
   fi | while IFS= read -r -d '' path; do
@@ -290,8 +307,14 @@ file_search() {
   # Use the repository root for file names, but keep the selected starting
   # directory as the session's identity.
   root=$(cd -- "$project" && pwd -P) || { file_error 'Could not resolve project folder.'; return $?; }
-  if git_root=$(git -C "$project" rev-parse --show-toplevel 2>/dev/null); then root=$git_root; fi
-  root=$(cd -- "$root" && pwd -P) || { file_error 'Could not resolve file-search root.'; return $?; }
+  if git_root=$(project_git "$root" rev-parse --show-toplevel 2>/dev/null); then
+    git_root=$(cd -- "$git_root" && pwd -P) || { file_error 'Could not resolve file-search root.'; return $?; }
+    [[ $root == "$git_root" || $root == "$git_root/"* ]] || {
+      file_error 'Git root is outside the selected project ancestry.'
+      return $?
+    }
+    root=$git_root
+  fi
   # Compare physical paths: a symlinked HOME must not permit a whole-home crawl.
   home_root=$(cd -- "$HOME" 2>/dev/null && pwd -P) || { file_error 'Could not resolve home folder.'; return $?; }
   [[ -d $root && $root != / && $root != "$home_root" && $root != *[[:cntrl:]]* ]] || {

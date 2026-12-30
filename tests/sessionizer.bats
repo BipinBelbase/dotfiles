@@ -460,3 +460,115 @@ press_keys_with_fzf() {
     [ "$(LC_ALL=C sort "$CALLS.list" | tr '\n' '|')" = '~|~/normal project|' ]
   done
 }
+
+@test "switcher: file mode ignores Git environment from a different project" {
+  command -v git >/dev/null || skip "git missing"
+  local chosen="$HOME/chosen" foreign="$SANDBOX/other repository"
+  mkdir -p "$chosen/sub" "$foreign"
+  git -C "$chosen" init -q
+  git -C "$foreign" init -q
+  touch "$chosen/sub/expected.py" "$foreign/foreign.py"
+  git -C "$chosen" add sub
+  git -C "$foreign" add foreign.py
+  stub fzf 'cat >"$CALLS.list"; exit 130'
+  export PATH="$STUB_BIN:$PATH"
+  run env GIT_DIR="$foreign/.git" GIT_WORK_TREE="$foreign" \
+    GIT_INDEX_FILE="$foreign/.git/index" "$PICKER" --files "$chosen/sub"
+  assert_status 0
+  grep -Fx 'sub/expected.py' "$CALLS.list"
+  run grep -F 'foreign.py' "$CALLS.list"
+  assert_status 1
+}
+
+@test "switcher: file mode refuses a Git root outside the selected folder ancestry" {
+  command -v git >/dev/null || skip "git missing"
+  local chosen="$HOME/chosen" foreign="$SANDBOX/other"
+  mkdir -p "$chosen" "$foreign"
+  git -C "$chosen" init -q
+  git -C "$chosen" config core.worktree "$foreign"
+  touch "$foreign/not-selected.py"
+  stub fzf 'cat >"$CALLS.list"; exit 130'
+  export PATH="$STUB_BIN:$PATH"
+  run "$PICKER" --files "$chosen"
+  assert_status 1
+  assert_output_contains 'Git root is outside the selected project ancestry'
+  [ ! -e "$CALLS.list" ]
+}
+
+@test "switcher: file mode still uses the selected linked Git worktree" {
+  command -v git >/dev/null || skip "git missing"
+  local repo="$HOME/source" worktree="$HOME/linked project" other="$SANDBOX/other"
+  mkdir -p "$repo/sub" "$other"
+  git -C "$repo" init -q
+  git -C "$other" init -q
+  touch "$repo/sub/worktree.py" "$other/not-selected.py"
+  git -C "$repo" add sub
+  git -C "$repo" -c user.name=Test -c user.email=test@example.invalid commit -qm initial
+  git -C "$repo" worktree add --detach "$worktree" HEAD
+  [ -f "$worktree/.git" ]
+  stub fzf 'cat >"$CALLS.list"; exit 130'
+  export PATH="$STUB_BIN:$PATH"
+  run env GIT_DIR="$other/.git" GIT_WORK_TREE="$other" "$PICKER" --files "$worktree/sub"
+  assert_status 0
+  [ "$(cat "$CALLS.list")" = 'sub/worktree.py' ]
+}
+
+@test "switcher: new tmux sessions receive literal names and working directories" {
+  export PROJECT="$HOME/#(literal) #{session_name}"
+  mkdir -p "$PROJECT"
+  touch "$PROJECT/document.py"
+  stub zoxide 'exit 0'
+  stub nvim 'exit 0'
+  stub tmux '
+    case "$1" in
+      new-session) printf "%s\n" "$@" >"$SANDBOX/session.args" ;;
+      new-window) printf "%s\n" "$@" >"$SANDBOX/window.args"; echo "@1" ;;
+      attach-session|select-window|switch-client) exit 0 ;;
+      *) exit 1 ;;
+    esac'
+  stub fzf '
+    if [ "$1" = --help ]; then echo "Usage"; exit; fi
+    cat >/dev/null
+    printf "%s\n" "${PICKED:-$PROJECT}"'
+  export PATH="$STUB_BIN:$PATH"
+  unset TMUX
+  # Darwin preserves punctuation in session names. tmux expands -s and -c
+  # as formats, so both arguments must escape literal hashes.
+  local raw_name="${PROJECT##*/}"
+  local escaped_name="${raw_name//#/##}" escaped_cwd="${PROJECT//#/##}"
+  run env OSTYPE=darwin25 "$PICKER" query
+  assert_status 0
+  grep -Fx "$escaped_name" "$SANDBOX/session.args"
+  grep -Fx "$escaped_cwd" "$SANDBOX/session.args"
+  run env OSTYPE=darwin25 TMUX=fake "$PICKER" query
+  assert_status 0
+  grep -Fx "$escaped_name" "$SANDBOX/session.args"
+  grep -Fx "$escaped_cwd" "$SANDBOX/session.args"
+  run env OSTYPE=darwin25 PICKED=document.py "$PICKER" --files "$PROJECT"
+  assert_status 0
+  grep -Fx "$escaped_name" "$SANDBOX/session.args"
+  grep -Fx "$escaped_cwd" "$SANDBOX/session.args"
+  grep -Fx "$escaped_cwd" "$SANDBOX/window.args"
+  grep -Fx "$PROJECT/document.py" "$SANDBOX/window.args"
+}
+
+@test "switcher: a trailing semicolon folder cannot become tmux syntax" {
+  export PROJECT="$HOME/project;"
+  mkdir -p "$PROJECT"
+  stub zoxide 'exit 0'
+  stub tmux 'exit 1'
+  stub fzf '
+    if [ "$1" = --help ]; then echo "Usage"; exit; fi
+    cat >/dev/null; printf "%s\n" "$PROJECT"'
+  export PATH="$STUB_BIN:$PATH"
+  unset TMUX
+  run env OSTYPE=darwin25 "$PICKER" query
+  assert_status 1
+  assert_output_contains 'Trailing semicolon'
+  run grep -E 'tmux (new-session|switch-client|attach-session)' "$CALLS"
+  assert_status 1
+  # A plain shell cd from --print does not pass the path to tmux.
+  run "$PICKER" --print
+  assert_status 0
+  [ "$output" = "$PROJECT" ]
+}
