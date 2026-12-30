@@ -124,7 +124,6 @@ These windows are left floating or managed by macOS:
 - System Settings and System Preferences
 - App Store
 - System Information
-- Raycast
 - Stretchly
 - GIMP
 - VMware Fusion
