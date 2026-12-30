@@ -123,8 +123,6 @@ cask "notion"
 cask "ollama-app"
 # IDE for professional Python development
 cask "pycharm"
-# Control your tools with a few keystrokes
-cask "raycast"
 # Music streaming service
 cask "spotify"
 # Open-source code editor
