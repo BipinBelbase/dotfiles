@@ -444,3 +444,19 @@ press_keys_with_fzf() {
   grep -F -- '--header=Unpinned project | ' "$SANDBOX/args4"
   grep -Fx -- '--query=proj' "$SANDBOX/args5"
 }
+
+@test "switcher: folder names with control characters cannot create phantom rows" {
+  stub fzf 'cat >"$CALLS.list"; exit 130'
+  stub zoxide 'printf "%s\n" "$HOME/tab	project"'
+  export PATH="$STUB_BIN:$PATH"
+  # The suffix is a real directory outside HOME. Before the fix, find's
+  # newline output made it look like an independent search result.
+  mkdir -p "$SANDBOX/other" "$HOME/normal project" \
+    "$HOME/line"$'\n'"$SANDBOX/other/.git" "$HOME/tab"$'\t'"project"
+  for os in darwin25 linux-gnu; do
+    run env OSTYPE="$os" "$PICKER" --print
+    assert_status 0
+    grep -Fx "$TILDE/normal project" "$CALLS.list"
+    [ "$(LC_ALL=C sort "$CALLS.list" | tr '\n' '|')" = '~|~/normal project|' ]
+  done
+}

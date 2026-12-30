@@ -158,7 +158,10 @@ walk() {
   fi
   [[ $OSTYPE == darwin* ]] && skip_mac=(-o -name Library -o -name raycast -o -name .DS_Store
     -o -name .Trash -o -path "$HOME/Applications" -o -path "$HOME/Movies" -o -path "$HOME/Music")
-  find "$HOME" "$@" ${emit_git[@]+"${emit_git[@]}"} -type d \( -name .git -o -name node_modules -o -name .cache \
+  # A line-delimited picker cannot represent control characters in paths.
+  # Prune the offending directory before emitting it or any descendants.
+  find "$HOME" "$@" -type d -name '*[[:cntrl:]]*' -prune -o \
+    ${emit_git[@]+"${emit_git[@]}"} -type d \( -name .git -o -name node_modules -o -name .cache \
     -o -name .local -o -name .oh-my-zsh -o -name .tmux -o -name .venv \
     -o -name .npm -o -name __pycache__ ${skip_mac[@]+"${skip_mac[@]}"} \) -prune -o \
     -type d -print 2>/dev/null
@@ -208,7 +211,7 @@ list_folders() {
     # by walk. Normalize trailing slashes before deduping; keep valid external roots.
     zoxide query -l 2>/dev/null | while IFS= read -r folder; do
       while [[ $folder != / && $folder == */ ]]; do folder=${folder%/}; done
-      [[ $folder == /* && -d $folder ]] || continue
+      [[ $folder == /* && $folder != *[[:cntrl:]]* && -d $folder ]] || continue
       if [[ $folder == "$HOME/"* ]]; then
         case /${folder#"$HOME/"}/ in
           */.git/*|*/node_modules/*|*/.cache/*|*/.local/*|*/.oh-my-zsh/*|*/.tmux/*|*/.venv/*|*/.npm/*|*/__pycache__/*) continue ;;

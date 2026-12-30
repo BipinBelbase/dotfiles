@@ -95,8 +95,9 @@ are ignored. In Ctrl+F, lowercase x still searches and Shift+X deletes.
   exclusions apply to zoxide history under HOME. Deleted history folders
   are omitted, repeated paths with trailing slashes are deduplicated, and
   valid external locations from history are retained. Spaces work.
-  Embedded newlines are unsupported. No persistent index or background
-  scanner is needed.
+  Folder scans prune names with control characters (including newlines and
+  tabs); the line-based picker cannot display these safely. No persistent
+  index or background scanner is needed.
 - A unique matching session starting directory wins even after a rename.
   Multiple sessions started there use the name rules. The last folder name
   becomes the session name. Periods and colons become underscores. Linux also

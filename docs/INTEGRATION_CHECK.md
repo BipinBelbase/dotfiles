@@ -92,3 +92,24 @@ Swift/AppKit, live Mac shortcuts and GUI lifecycle were not measured.
 The two Neovim 0.11 cases and the root-only case also remain unverified
 in this environment. Run the complete suite and manual trials on the Mac
 before accepting this candidate.
+
+### 10:20 review: prevent malformed project rows
+
+A directory name containing a newline could split the folder scan into two
+picker rows, including a suffix matching a real directory outside HOME.
+The new test reproduced this before the fix. Both platform scripts now
+prune directories with control characters before emitting any descendants;
+history rows containing visible control characters are filtered as well.
+No dependencies, shortcuts, ordinary filenames or pin order changed.
+Zoxide's history is still line-delimited; this check does not establish
+how zoxide stores names containing newlines.
+
+14 focused cases passed (including the real fzf terminal test); the full
+Linux suite then reported **150 passed, 30 socket-blocked failures, eight
+skips (188 total)**. No other failures or generated artifacts. The new
+test passed separately after the documentation/locale adjustment.
+Five warm alternating scans of 20,101 synthetic rows on the same Linux
+computer, with fzf replaced by a full-list consumer, took median 254 ms
+before and 311 ms after. The extra 57 ms is the measured tradeoff for
+pruning unsafe names in that fixture, not a Mac or first-input result.
+All old work branches remain ancestors; Mac verification is still needed.
