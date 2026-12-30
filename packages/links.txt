@@ -1,0 +1,28 @@
+mac|.zshrc|stow/zsh/.zshrc
+mac|.zprofile|stow/zsh/.zprofile
+mac|.bashrc|stow/bash/.bashrc
+mac|.tmux.conf|stow/tmux/.tmux.conf
+mac|.local/bin/tmux-sessionizer|stow/tmux/.local/bin/tmux-sessionizer
+mac|.local/bin/tmux_sessionizer.sh|stow/tmux/.local/bin/tmux-sessionizer
+mac|.config/skhd|stow/skhd/.config/skhd
+mac|.skhdrc|stow/skhd/.skhdrc
+mac|.config/yabai|stow/yabai/.config/yabai
+mac|.yabairc|stow/yabai/.yabairc
+mac|Library/Application Support/Code/User/settings.json|stow/vscode/Library/Application Support/Code/User/settings.json
+mac|Library/Application Support/Code/User/keybindings.json|stow/vscode/Library/Application Support/Code/User/keybindings.json
+mac|.config/ghostty|stow/ghostty/.config/ghostty
+linux|.bashrc|stow/fedora-bash/.bashrc
+linux|.zshrc|stow/linux-zsh/.zshrc
+both|.p10k.zsh|stow/zsh/.p10k.zsh
+linux|.tmux.conf|stow/linux-tmux/.tmux.conf
+both|.local/bin/apps|stow/zsh/.local/bin/apps
+linux|.local/bin/tmux-sessionizer|stow/linux-tmux/.local/bin/tmux-sessionizer
+linux|.local/bin/dotfiles-copy|stow/linux-tmux/.local/bin/dotfiles-copy
+linux|.local/bin/dotfiles-open|stow/linux-tmux/.local/bin/dotfiles-open
+linux|.local/bin/open|stow/linux-tmux/.local/bin/open
+both|.config/nvim|stow/nvim/.config/nvim
+both|.ideavimrc|stow/ideavim/.ideavimrc
+linux|.config/ghostty/config|stow/linux-ghostty/.config/ghostty/config
+linux|.config/Code/User/settings.json|stow/vscode/Library/Application Support/Code/User/settings.json
+linux|.config/Code/User/keybindings.json|stow/vscode/Library/Application Support/Code/User/keybindings.json
+linux|.config/Code/User/tasks.json|stow/vscode/Library/Application Support/Code/User/tasks.json

@@ -8,25 +8,10 @@ BFILE="$DOTFILES/packages/Brewfile"
 TPM_DIR="$HOME/.tmux/plugins/tpm"
 TPM_PARENT="$(dirname "$TPM_DIR")"
 typeset -A FILES
-FILES=(
-    .zshrc "stow/zsh/.zshrc"
-    .zprofile "stow/zsh/.zprofile"
-    .p10k.zsh "stow/zsh/.p10k.zsh"
-    .local/bin/apps "stow/zsh/.local/bin/apps"
-    .bashrc "stow/bash/.bashrc"
-    .ideavimrc "stow/ideavim/.ideavimrc"
-    .tmux.conf "stow/tmux/.tmux.conf"
-    .local/bin/tmux-sessionizer "stow/tmux/.local/bin/tmux-sessionizer"
-    .local/bin/tmux_sessionizer.sh "stow/tmux/.local/bin/tmux-sessionizer"
-    .config/nvim "stow/nvim/.config/nvim"
-    .config/skhd "stow/skhd/.config/skhd"
-    .skhdrc "stow/skhd/.skhdrc"
-    .config/yabai "stow/yabai/.config/yabai"
-    .yabairc "stow/yabai/.yabairc"
-    "Library/Application Support/Code/User/settings.json" "stow/vscode/Library/Application Support/Code/User/settings.json"
-    "Library/Application Support/Code/User/keybindings.json" "stow/vscode/Library/Application Support/Code/User/keybindings.json"
-    .config/ghostty "stow/ghostty/.config/ghostty"
-)
+while IFS='|' read -r platform destination relative_source; do
+    [[ "$platform" == linux ]] && continue
+    FILES[$destination]="$relative_source"
+done < "$DOTFILES/packages/links.txt"
 
 # === FLAGS ===
 DRY_RUN=false
