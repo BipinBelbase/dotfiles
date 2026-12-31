@@ -48,7 +48,7 @@ Reviewed against Neovim 0.12.5 and the locally installed LazyVim revision `99970
 2. Use **Space f f** to open a file and **Space h a** to pin it. Use **Space 1–5** for files you revisit often.
 3. Use **Space /** for project text, **gd** for a definition, and **Ctrl+o** to return.
 4. Edit, use **Space c f** to format, then **Space f s** to save.
-5. For a small supported file, **Space r r** saves and runs it. Python uses `uv run` in a project with `uv.lock`, then the nearest `.venv`, then `python3`. Press Ctrl+\ then Ctrl+n to leave Terminal mode, then q to close the runner float (after checking the output). For an actual project, run its normal test/build command in a tmux pane or terminal.
+5. For a small supported file, **Space r r** saves and runs it. Python uses `uv run` in a project with `uv.lock`, then the nearest `.venv`, then `python3`. Pyright reads the same `.venv`, so packages installed there are not marked as missing; `Space c v` picks another environment. Press Ctrl+\ then Ctrl+n to leave Terminal mode, then q to close the runner float (after checking the output). For an actual project, run its normal test/build command in a tmux pane or terminal.
 6. Use **Space D b**, then **Space D c** when you need a breakpoint and debugger.
 
 ## Remember the three layers
