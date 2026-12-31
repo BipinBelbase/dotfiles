@@ -231,5 +231,10 @@ noninteractive shells should use the actual tool names they require.
 All 12 Zsh organization regressions pass in the isolated Linux environment,
 including enhanced and standard command dispatch, tool removal/restoration,
 and distro names. Shell syntax and shortcut inventory validation pass.
-The prior full-suite counts above precede this small correction; the Mac
-physical workflow remains unverified.
+Final full suite on the exact alias-correction tree (commit `baf6b8a`):
+**189 passed, 35 failed, 9 skipped (233 total)**. All 34 private-socket
+failure identities and nine skips match the earlier run. The additional
+Fedora/Arch preview snapshot failure is the same inherited fontconfig cache
+issue reproduced on the untouched prior candidate. Both new alias tests pass;
+no new failing test attributable to this correction. The physical Mac workflow
+remains unverified. This verification note is documentation-only.
