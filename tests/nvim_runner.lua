@@ -17,6 +17,24 @@ local function run()
         filetype = "c"
         contents = { "#include <stdio.h>", 'int main(void) { puts("runner-ok"); return 0; }' }
     end
+    if scenario == "uv" or scenario == "venv" then
+        -- Fake interpreters print their name, so the test needs no network.
+        local project = directory .. "/project"
+        file = project .. "/src/app.py"
+        vim.fn.mkdir(project .. "/src", "p")
+        vim.fn.mkdir(project .. "/.venv/bin", "p")
+        vim.fn.mkdir(directory .. "/bin", "p")
+        local function fake(path, name)
+            vim.fn.writefile({ "#!/bin/sh", 'echo "' .. name .. ' runner-ok $*"' }, path)
+            vim.fn.setfperm(path, "rwxr-xr-x")
+        end
+        fake(directory .. "/bin/uv", "used-uv")
+        fake(project .. "/.venv/bin/python", "used-venv")
+        vim.env.PATH = directory .. "/bin:" .. vim.env.PATH
+        if scenario == "uv" then
+            vim.fn.writefile({}, project .. "/uv.lock")
+        end
+    end
     vim.fn.writefile(contents, file)
     vim.cmd.edit(vim.fn.fnameescape(file))
     vim.bo.filetype = filetype
@@ -30,6 +48,10 @@ local function run()
         local lines = vim.api.nvim_buf_get_lines(buffer, 0, -1, false)
         return table.concat(lines, "\n"):find("runner-ok", 1, true) ~= nil
     end) == 0, "runner did not print expected output: " .. table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n"))
+    if scenario == "uv" or scenario == "venv" then
+        local output = table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n")
+        assert(output:find("used-" .. scenario, 1, true), "wrong Python environment: " .. output)
+    end
     assert(vim.fn.filereadable(directory .. "/runner-injected") == 0, "filename executed shell substitution")
 
     if scenario == "close" then

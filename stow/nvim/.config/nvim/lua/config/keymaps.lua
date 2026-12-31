@@ -176,6 +176,21 @@ do
         end
     end, { desc = "Save file " })
 
+    -- Use the environment that has the file's packages: a uv project, then the
+    -- nearest .venv, then python3. Never turn another project into a uv one.
+    local function python_command(file)
+        local directory = vim.fs.dirname(file)
+        if vim.fn.executable("uv") == 1 and vim.fs.root(directory, "uv.lock") then
+            return { "uv", "run", "--project", directory, "python", file }
+        end
+        local venv = vim.fs.root(directory, ".venv")
+        local python = venv and (venv .. "/.venv/bin/python")
+        if python and vim.fn.executable(python) == 1 then
+            return { python, file }
+        end
+        return { "python3", file }
+    end
+
     -- pick the right compile/run command and fire it
     local function run_current_file()
         vim.cmd("write") -- save
@@ -189,7 +204,7 @@ do
         local cmd_map = {
             c = { "bash", "-c", 'gcc "$1" -o "$2" && "$2"', "runner", file, stem },
             cpp = { "bash", "-c", 'g++ "$1" -o "$2" && "$2"', "runner", file, stem },
-            python = { "python3", file },
+            python = python_command(file),
             java = {
                 "bash",
                 "-c",
