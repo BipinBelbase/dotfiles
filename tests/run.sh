@@ -15,6 +15,11 @@ if ! command -v bats >/dev/null 2>&1; then
   exit 1
 fi
 
+# macOS's per-user temp path can push nested Bats tmux sockets past 104 bytes.
+if [[ $OSTYPE == darwin* ]]; then
+  export TMPDIR=/tmp
+fi
+
 # Imported Python helpers must not leave bytecode in a review checkout.
 export PYTHONDONTWRITEBYTECODE=1
 exec bats "$@" "$repo_root/tests"

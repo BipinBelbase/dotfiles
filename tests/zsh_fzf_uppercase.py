@@ -33,8 +33,11 @@ for profile in ("zsh", "linux-zsh"):
             if select.select([fd], [], [], 0.1)[0]:
                 buf.extend(os.read(fd, 4096))
         os.write(fd, b"JK")
-        # Leave time for the matching result to be selected.
-        time.sleep(0.25)
+        # Drain terminal output until fzf has filtered the three input rows.
+        while b"1/3" not in buf:
+            assert time.monotonic() < deadline, (profile, bytes(buf[-500:]))
+            if select.select([fd], [], [], 0.1)[0]:
+                buf.extend(os.read(fd, 4096))
         os.write(fd, b"\r")
         while True:
             child, status = os.waitpid(pid, os.WNOHANG)

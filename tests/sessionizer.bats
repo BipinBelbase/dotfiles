@@ -176,7 +176,7 @@ press_keys_with_fzf() {
   echo "zle -N found; bindkey '^R' found" >"$SANDBOX/brew/opt/fzf/shell/key-bindings.zsh"
   sed -n '/^zvm_after_init() {/,/^}/p' stow/zsh/.zshrc >"$SANDBOX/hook"
   for brew in "$SANDBOX/brew" /nowhere; do
-    HOMEBREW_PREFIX=$brew run zsh -fic 'source "$SANDBOX/hook"; zvm_after_init; bindkey "^R"; bindkey "^F"'
+    HOMEBREW_PREFIX=$brew run zsh -fic 'bindkey -e; source "$SANDBOX/hook"; zvm_after_init; bindkey "^R"; bindkey "^F"'
     assert_status 0
     assert_output_contains '"^F" tmux_sessionizer_widget'
     if [ "$brew" = /nowhere ]; then

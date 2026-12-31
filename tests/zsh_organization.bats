@@ -135,6 +135,7 @@ setup() {
 }
 
 @test "both profiles refresh tmux aliases when a dependency disappears and returns" {
+  unset TMUX TMUX_PANE
   stub tmux
   mkdir "$SANDBOX/fallback-bin"
   ln -s "$ZSH_BIN" "$SANDBOX/fallback-bin/zsh"
