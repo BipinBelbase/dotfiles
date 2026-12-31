@@ -102,3 +102,30 @@ PYTHON
     assert_status 0
   done
 }
+
+@test "Neovim gives Pyright the project's own .venv" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.10") | cquit | endif' -c qa || skip "needs Neovim 0.10"
+  mkdir -p "$SANDBOX/project/.venv/bin" "$SANDBOX/project/package" "$SANDBOX/plain"
+  printf '#!/bin/sh\n' >"$SANDBOX/project/.venv/bin/python"
+  chmod +x "$SANDBOX/project/.venv/bin/python"
+  cat >"$SANDBOX/check.lua" <<'LUA'
+local repo, sandbox = arg[1], arg[2]
+local pyright
+for _, spec in ipairs(dofile(repo .. "/stow/nvim/.config/nvim/lua/plugins/lsp_masons.lua")) do
+  if spec[1] == "neovim/nvim-lspconfig" then pyright = spec.opts.servers.pyright end
+end
+local function python(root)
+  local config = { root_dir = root, settings = {} }
+  pyright.before_init({}, config)
+  return config.settings.python and config.settings.python.pythonPath
+end
+assert(python(sandbox .. "/project/package") == sandbox .. "/project/.venv/bin/python")
+assert(python(sandbox .. "/plain") == nil)
+assert(python(nil) == nil)
+LUA
+  run nvim --headless -u NONE -i NONE -l "$SANDBOX/check.lua" "$REPO_ROOT" "$SANDBOX"
+  assert_status 0
+}

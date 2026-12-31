@@ -27,6 +27,18 @@ return {
             inlay_hints = { enabled = false },
             ---@type lspconfig.options
             servers = {
+                -- Read packages from the project's own .venv (uv makes one), so an
+                -- installed import is not marked as an error. Space c v still overrides.
+                pyright = {
+                    before_init = function(_, config)
+                        local venv = config.root_dir and vim.fs.root(config.root_dir, ".venv")
+                        local python = venv and (venv .. "/.venv/bin/python")
+                        if python and vim.fn.executable(python) == 1 then
+                            config.settings.python = config.settings.python or {}
+                            config.settings.python.pythonPath = python
+                        end
+                    end,
+                },
                 tsserver = {
                     settings = {
                         typescript = {
