@@ -1,0 +1,145 @@
+# Zsh maintenance guide
+
+This is the configuration for the Mac and Linux terminal, not a new shell
+framework. Keep frequent commands short, but make unusual or destructive
+actions explicit.
+
+## Where to edit
+
+- [Mac login (.zprofile)](../../stow/zsh/.zprofile): Homebrew shell environment
+  and the existing guarded Ghostty/tmux login lifecycle. Do not put interactive
+  aliases or key bindings here.
+- [Mac interactive (.zshrc)](../../stow/zsh/.zshrc): instant prompt, paths,
+  plugin loading, aliases, navigation utilities, project/tmux functions, keys,
+  and Mac-only utilities, in that order. Keep related commands together.
+- [Linux interactive (.zshrc)](../../stow/linux-zsh/.zshrc): equivalent shared
+  behavior, Linux package/editor paths and existing guarded auto-attach.
+- [Mac shortcut catalog](../../stow/zsh/shortcuts.txt) /
+  [Linux shortcut catalog](../../stow/linux-zsh/shortcuts.txt): update the
+  matching entry with each public shortcut change. The shortcut catalog test
+  checks both directions. Prompt and platform-specific dotfiles stay separate.
+
+The Mac profile declares 18 unique aliases and 16 functions (including the
+two internal keyboard hooks): 34 definitions overall, compared with the
+previous 23 aliases and 15 functions (38 definitions). Optional aliases exist only when the
+tool is available. The Linux profile declares 11 aliases and six functions.
+Plugin-provided commands are separate.
+
+This organization intentionally keeps two platform profiles. No fragmented
+module tree, new symlink, plugin manager, dependency or installer change.
+
+## Daily commands
+
+Keep using Ctrl+F to search/switch projects, Ctrl+P for pins, scoped Ctrl+T
+for files, Ctrl+Space then Tab to switch between the previous two projects.
+Shift+H/J/K/L still navigate cards in the project picker. Ctrl+R and ordinary
+fzf searches can now accept literal uppercase J/K; arrow keys still navigate.
+Ctrl+Y accepts a suggestion when installed. See the
+[terminal field guide](tmux/REFERENCE.md) for all project controls.
+
+| Command | Decision |
+| --- | --- |
+| q, c, .., back (Mac) | Keep frequent exit, clear and navigation shortcuts. q exits the shell; a last pane may end its session. |
+| vim, lg, python | Keep optional aliases when the target tool exists. Without Neovim, vim keeps its ordinary meaning. |
+| ls, ll | Use eza when installed, system ls otherwise. |
+| ff, j, fzd, tm, tma, tls | Keep current project and session workflows. fzd is also j's fallback. |
+| reload | Syntax-check and source the current ZDOTDIR/.zshrc; do not re-run plugin initialization or auto-attach. New shell for plugin list/theme changes. |
+| mkd DIR | Only enter the new directory if mkdir succeeded; accepts one quoted path. |
+| cd PATH (Mac) | Retain existing listing and file-opening behavior. File-opening still returns failure (important for `cd file && command`). Use `builtin cd` for the standard operation, `vim FILE` to open a file explicitly. |
+| cat, find | Standard commands now. Use bat/fd explicitly (some distros provide batcat/fdfind). |
+| poweroff, reboot (Mac) | Removed immediate sudo shutdown aliases. Use macOS's explicit Power menu instead. |
+| brew | Ordinary Homebrew, no longer overwrites the repository's desired Brewfile after install/remove. |
+| brew-snapshot (Mac) | Prints installed-state Brewfile for review without touching the desired list. |
+| ai, app, battery, sleepnow, apple, help, linux | Keep when target dependency exists. No guesses about which commands are unused. |
+| extract, size, catr, jo, appledock, yabaireload | Retain existing optional utilities. jo reports missing fd/fzf and does not open an empty selection. appledock and recovery menu change system state; use deliberately. |
+
+To review installed packages after a deliberate package change, run:
+
+```zsh
+brew-snapshot > "$HOME/Brewfile.snapshot"
+diff -u "$HOME/dotfiles/packages/Brewfile" "$HOME/Brewfile.snapshot"
+```
+
+The desired list is edited deliberately, not blindly replaced. Homebrew's
+[manual](https://docs.brew.sh/Manpage#bundle-subcommand) documents the stdout
+(`--file=-`) and dump options. The separate `apps` tool retains its existing
+package-management behavior; review its operations before use.
+
+## A safe review
+
+From a separate worktree, run syntax and focused regression tests:
+
+```sh
+zsh -n stow/zsh/.zprofile
+zsh -n stow/zsh/.zshrc
+zsh -n stow/linux-zsh/.zshrc
+bats --print-output-on-failure tests/zsh_organization.bats
+python3 tests/shortcut_catalog.py .
+tests/run.sh --print-output-on-failure
+```
+
+Do not switch the active symlinked checkout just to try this candidate.
+An isolated cloud test proves shell behavior, not physical Mac keyboard,
+real Homebrew plugins, Ghostty, AppKit or yabai. After review, on the intended
+Mac verify a fresh login, Ctrl+F, Ctrl+R uppercase search, Ctrl+Y, `reload`,
+`cat`/`find`, the Brewfile snapshot, and recovery in disposable sessions.
+Keep active tmux jobs and unsaved work untouched. Open a fresh shell for
+first adoption; thereafter reload is intended for aliases/functions and paths.
+Plugin/theme changes and an upgraded dependency should be tried in a fresh
+shell, not by repeatedly sourcing a plugin.
+
+## Productivity audit (no additional features)
+
+Cmd+D, Ctrl+F pins/scoped files, Prefix Tab and the searchable shortcut menu
+cover the frequent operations. Do not add another launcher, UI, plugin or
+shell framework. Use per-project commands documented alongside the project
+(e.g. `uv run pytest -q` or `uv run python experiment.py`) rather than more
+globals. Keep a small NEXT.md or the existing handoff for resuming work after
+a reboot. The speed win is avoiding repetitive decisions, not chasing a
+synthetic startup-time decimal.
+
+Possible separate fixes only if real use justifies them: investigate Harpoon's
+cwd-dependent key with autochdir (relative paths and data migration require
+care); review the Space rr runner's handling of apostrophes and its floating
+terminal q callback scope. These are source-level findings, not verified
+failures in the real editor. No Neovim changes in this branch.
+
+## Cleanup verification — 31 December 2026
+
+Branch: `herbie/zsh-final-cleanup`, based on
+`1be83e4b753d9e693e239192533ed8b7de40ce91` (main). Changes are confined
+to the shell profiles, shortcut references, documentation and tests.
+
+Eight new regression cases cover: stable PATH/fpath and one-time plugin
+loading after two reloads, refusing invalid rc syntax before any execution,
+missing optional tools, retired aliases and preservation of other fzf options,
+mkdir failure, ordinary brew and stdout-only snapshot, actual uppercase JK
+input to fzf in a pseudo-terminal, and Mac login file re-source/command-login
+and nested-shell bypass. All eight failed on the untouched base and passed
+on the candidate. The actual fzf reproduction previously produced an empty
+query and selected alpha; now it preserves JK and selects JK target.
+Existing tests also checked startup/lifecycle through simulated login, Ctrl+F
+pending-line restoration, Ctrl+R fzf binding, editor aliases, custom cd exit
+status, shortcut catalog, syntax and ShellCheck.
+
+| Full suite | Passed | Failed (socket blocked) | Skipped | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Original main | 174 | 34 | 9 | 217 |
+| Cleanup candidate | 182 | 34 | 9 | 225 |
+
+All **34 exact same failing test names** in both full runs include the
+environment's private tmux socket error, Operation not permitted. They are
+not passing tests. The nine skips are the same in both runs (two socket,
+two Neovim version, one root-only, four Swift/AppKit). No other failures.
+These were disposable Linux-host tests with Zsh 5.9, fzf 0.60 devel and tmux
+3.5a; no install, real Mac GUI, package operation, or live session involved.
+
+A small startup check used temporary HOME/ZDOTDIR, no user plugins and
+30 alternating bare `zsh -dfic 'source "$1"'` runs per profile. Median
+Mac-profile shell startup on this **Linux host** was 4.92 ms before and
+4.44 ms after; Linux profile 5.32 ms before and 5.42 ms after. These are
+not real Mac timings or proof of meaningful overall acceleration. The
+benefits here are correct search and predictable commands, reloads and edits.
+
+No CI run was requested. Test the actual Mac before merging runtime config;
+do not rerun the whole installer simply to reorganize these linked files.

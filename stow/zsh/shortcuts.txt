@@ -5,15 +5,15 @@ ai | Start Claude CLI | ai
 lg | Open lazygit | lg
 c | Clear terminal | c
 app | List applications | app
-poweroff / reboot | Shut down / reboot machine; use with care | poweroff,reboot
 sleepnow | Sleep Mac | sleepnow
 battery | Show battery status | battery
 ls / ll | List files / details | ls,ll
-cat / find | Display file / find paths | cat,find
+cat / find | Standard file display and path search |
+bat / fd | Enhanced display and search when installed (Linux alternatives: batcat/fdfind) |
 apple | Show system details | apple
 help | Open navi help | help
 linux | Connect to configured server | linux
-reload | Reload zsh config | reload
+reload | Syntax-check and reload zsh without loading plugins twice | reload
 back | Previous directory | back
 q | Exit current shell | q
 tma | Attach a tmux session | tma
@@ -34,6 +34,6 @@ cd PATH | Change directory; on a file, open in editor and return failure | cd
 size PATH | Display file or directory size |
 catr START END FILE | Print a range of lines |
 jo | Fuzzy-find a file under home and open it in Vim |
-brew install/uninstall | Homebrew wrapper updates desired package list | brew
+brew-snapshot | Print installed packages as a Brewfile for review | brew-snapshot
 appledock SECONDS | Change Dock delay and restart Dock; changes settings |
 NO_TMUX=1 zsh -l | Start a shell without auto-attaching to tmux |

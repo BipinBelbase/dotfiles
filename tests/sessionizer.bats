@@ -195,15 +195,18 @@ press_keys_with_fzf() {
   assert_output_contains '"^F" tmux_sessionizer_widget'
 }
 
-@test "zsh: both profiles move with Shift+J and Shift+K in every fuzzy list" {
+@test "zsh: both profiles preserve global fzf preferences, not uppercase navigation" {
   command -v zsh >/dev/null || skip "zsh not installed"
   for rc in stow/zsh/.zshrc stow/linux-zsh/.zshrc; do
-    grep -A1 -F '[[ ${FZF_DEFAULT_OPTS:-} == *J:down* ]] ||' "$rc" >"$SANDBOX/opts"
-    # Twice, because the reload alias sources the file again.
-    run env FZF_DEFAULT_OPTS=--cycle zsh -fc 'source "$SANDBOX/opts"; source "$SANDBOX/opts"; print -r -- $FZF_DEFAULT_OPTS'
+    run env NO_TMUX=1 HOMEBREW_PREFIX="$HOME" FZF_DEFAULT_OPTS='--bind=J:down,K:up --cycle' zsh -dfic '
+      source "$1"; source "$1"
+      print -r -- "$FZF_DEFAULT_OPTS"
+    ' zsh "$rc"
     assert_status 0
-    [ "$output" = "--bind=J:down,K:up --cycle" ]
+    [ "$output" = "--cycle" ]
   done
+  grep -F -- "J:down,K:up" stow/tmux/.local/bin/tmux-sessionizer
+  cmp stow/tmux/.local/bin/tmux-sessionizer stow/linux-tmux/.local/bin/tmux-sessionizer
 }
 
 @test "bare vi zsh keeps Ctrl+F without plugins and ignores orphaned fzf keys" {

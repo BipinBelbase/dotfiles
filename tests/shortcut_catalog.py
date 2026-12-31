@@ -54,7 +54,7 @@ def zsh(path):
         bind = re.match(r"\s*bindkey\s+(?:'([^']+)'|(-v))(?:\s|$)", line)
         # Explicit function declarations are also public commands in these profiles;
         # bare helper declarations include private widgets and are documented separately.
-        command = re.match(r"\s*function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", line)
+        command = re.match(r"\s*function\s+([A-Za-z_][A-Za-z0-9_-]*)\s*\(", line)
         if alias:
             names.add(alias[1])
         if command:

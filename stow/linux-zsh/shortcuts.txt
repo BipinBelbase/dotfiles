@@ -4,10 +4,11 @@ vim file / vim -r file | Open Neovim / recover from swap | vim
 c | Clear terminal | c
 q | Exit current shell | q
 python | Run Python 3 | python
-reload | Reload zsh config | reload
+reload | Syntax-check and reload zsh without loading plugins twice | reload
 update | Update system packages for this distro | update
 ls / ll | List files / details | ls,ll
-cat / find | Display file / find paths | cat,find
+cat / find | Standard file display and path search |
+bat / fd | Enhanced display and search when installed (Linux alternatives: batcat/fdfind) |
 tma | Attach a session | tma
 tls | List sessions | tls
 Ctrl+F | Project picker | ^F

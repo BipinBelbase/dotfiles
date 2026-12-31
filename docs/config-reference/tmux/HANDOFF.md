@@ -40,34 +40,11 @@ An already-open Zsh process may still retain them; a fresh shell loads the
 current definitions. Do not kill active sessions merely to refresh them.
 There is no need to re-run the installer for a documentation update.
 
-### Zsh maintenance (recommendations, not implemented)
+### Zsh maintenance
 
-[Mac startup](../../../stow/zsh/.zshrc) declares 23 aliases and 15
-functions (13 callable, two internal). [Mac login startup](../../../stow/zsh/.zprofile)
-sets Homebrew's environment and handles the guarded tmux auto-attach.
-[Linux Zsh](../../../stow/linux-zsh/.zshrc) has separate platform behavior.
-The searchable [Zsh shortcuts](../../../stow/zsh/shortcuts.txt) are checked
-by the shortcut catalog test. Oh My Zsh and fzf add runtime commands and keys.
-
-Originally there were 26 aliases and 17 functions before the final cleanup.
-Keep behavior that the owner uses; avoid new abstractions and unused-tool
-work. Organize by startup phase: login environment; early instant prompt;
-plugin and completion initialization; user aliases; navigation and project
-functions; bindings; platform tools. Keep a small readable file with clear
-headings first, and extract shared code only if proven beneficial on both
-platforms. Preserve vi-mode hook order and fzf and Ghostty behavior.
-
-Review usage before retiring optional shortcuts. Explicit tool names are
-safer than silently changing `cat` or `find`. Prefer a deliberate Brewfile
-snapshot over automatic writes; consider whether the custom `cd` behavior
-is worth retaining. Avoid short aliases for irreversible shutdown.
-Keep `fzd` as a helper for `j`; keep the two ZLE/plugin hooks. Scope uppercase
-fzf navigation to the project picker rather than history if the owner
-approves a behavior change. Profile startup before claiming speed gains.
-For any future refactor, check both platform startup files, real interactive
-keys, missing dependencies, shortcut catalog, shell status and startup
-timings in an isolated checkout. Do not replace trusted live links or
-restart live services during review.
+See the [Zsh maintenance guide](../ZSH.md) for the current cleanup candidate,
+the exact startup-file structure, command decisions and verification. The
+project picker and tmux lifecycle retain their existing controls.
 
 ## Historical engineering record
 
