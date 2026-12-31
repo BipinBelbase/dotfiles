@@ -18,10 +18,8 @@ let mapleader=" "
 nmap H <Action>(PreviousTab)
 nmap L <Action>(NextTab)
 
-" Leader + hjkl = move between split panes
+" Leader + h/l = move between split panes. Leader + j/k jump between errors below.
 nnoremap <leader>h <C-w>h
-nnoremap <leader>j <C-w>j
-nnoremap <leader>k <C-w>k
 nnoremap <leader>l <C-w>l
 
 " Disable accidental leader-leader (like <leader><leader> = <nop>)
@@ -108,8 +106,9 @@ nnoremap <leader>k :action GotoPreviousError<CR>
 " In PyCharm the closest is showing intention/inspection info at caret.
 nnoremap <leader>cb :action ShowIntentionActions<CR>
 
-" Open Problems tool window
-nnoremap <leader>ee :action ActivateProblemsViewToolWindow<CR>
+" Open Problems tool window. Same keys as Neovim. A mapping that starts with
+" <leader>e would make Space e wait a second before the project tree opens.
+nnoremap <leader>xx :action ActivateProblemsViewToolWindow<CR>
 
 " ---------------------------------
 " Find & Replace (your <leader>fr)

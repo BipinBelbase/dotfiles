@@ -1,6 +1,6 @@
 # PyCharm IdeaVim configured mappings; IDE actions depend on context.
 H / L (N) | Previous/next editor tab | nmap:H,nmap:L
-Space h/j/k/l (N) | Focus editor splits | nnoremap:<leader>h,nnoremap:<leader>j,nnoremap:<leader>k,nnoremap:<leader>l
+Space h/l (N) | Focus left/right editor split | nnoremap:<leader>h,nnoremap:<leader>l
 Space Space (N) | Disabled | nnoremap:<leader><leader>
 n / N (N) | Center next/previous search match | nnoremap:n,nnoremap:N
 J (N) | Join next line and preserve cursor | nnoremap:J
@@ -23,7 +23,7 @@ Space / | Find in path | nmap:<leader>/
 Space p v | Activate project tool window | nnoremap:<leader>pv
 Space j/k | Next/previous error | nnoremap:<leader>j,nnoremap:<leader>k
 Space c b | Show intention actions | nnoremap:<leader>cb
-Space e e | Open Problems | nnoremap:<leader>ee
+Space x x | Open Problems | nnoremap:<leader>xx
 Space f r | Replace in path | nnoremap:<leader>fr
 Q | Disabled Ex mode | nnoremap:Q
 Space t t / Ctrl+f | Open IDE terminal tool window | nnoremap:<leader>tt,nnoremap:<C-f>
