@@ -20,6 +20,7 @@ P h/j/k/l | Focus pane left/down/up/right | h,j,k,l
 P [ | Enter copy mode |
 v / y | Select / copy text in vi copy mode | copy-mode-vi v,copy-mode-vi y
 Ctrl+[ | Enter copy mode on supported tmux | root C-[
+Shift+Enter | New line in Claude Code or Codex, without sending |
 P ] | Paste latest tmux buffer |
 P o | Open current folder | o
 P e | Close other panes; asks y/n | e

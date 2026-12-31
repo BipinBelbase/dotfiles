@@ -216,6 +216,9 @@ from Escape. Prefix [ is the portable choice. Mac y sends the selection to
 `pbcopy`. Linux uses `dotfiles-copy`. On 3.3a the extra OSC 52 clipboard path
 is disabled to avoid a server crash. The helper and tmux buffer still work.
 
+Shift+Enter makes a new line in Claude Code and Codex instead of sending. After
+an update of this config, detach, attach again and restart them once.
+
 ### Find shortcuts
 
 Prefix / and Prefix ? open the same menu. Move with j/k or arrows, Enter opens

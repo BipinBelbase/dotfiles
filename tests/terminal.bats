@@ -260,3 +260,11 @@ PROMPT='> '
             os.waitpid(pid, 0)
 PY
 }
+
+@test "Shift+Enter, Esc and Ctrl+[ reach programs in tmux as different keys" {
+  rm "$STUB_BIN/tmux"
+  command -v tmux >/dev/null || skip "tmux missing"
+  for profile in tmux linux-tmux; do
+    python3 "$REPO_ROOT/tests/extended_keys.py" "$REPO_ROOT/stow/$profile/.tmux.conf"
+  done
+}
