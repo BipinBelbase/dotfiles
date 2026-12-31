@@ -52,6 +52,9 @@ if [[ ${_dotfiles_startup_done:-0} != 1 ]]; then
   [[ -r "$HOME/.p10k.zsh" ]] && source "$HOME/.p10k.zsh"
 fi
 
+# Ctrl+R can only find what is kept. Oh My Zsh drops everything past 10,000 commands.
+HISTSIZE=100000 SAVEHIST=100000
+
 # 3. User aliases. Preserve personal shortcuts when their tools exist.
 unalias reloadtm tas trs tks tksa 2>/dev/null
 unfunction tks tksa 2>/dev/null

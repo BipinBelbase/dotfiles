@@ -51,6 +51,8 @@ if [[ ${_dotfiles_startup_done:-0} != 1 ]]; then
   fi
 fi
 zstyle ':completion:*' menu select
+# Ctrl+R can only find what is kept. Oh My Zsh drops everything past 10,000 commands.
+HISTSIZE=100000 SAVEHIST=100000
 
 # 4. User aliases. Personal shortcuts are optional when their tools are absent.
 # Clear retired definitions from shells that previously sourced the old file.
