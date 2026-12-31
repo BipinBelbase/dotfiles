@@ -42,8 +42,8 @@ Ctrl+Y accepts a suggestion when installed. See the
 | q, c, .., back (Mac) | Keep frequent exit, clear and navigation shortcuts. q exits the shell; a last pane may end its session. |
 | vim, lg, python | Keep optional aliases when the target tool exists. Without Neovim, vim keeps its ordinary meaning. |
 | ls, ll | Use eza when installed, system ls otherwise. |
-| ff, j, fzd, tm, tma, tls | Keep current project and session workflows. fzd is also j's fallback. |
-| reload | Syntax-check and source the current ZDOTDIR/.zshrc; do not re-run plugin initialization or auto-attach. New shell for plugin list/theme changes. |
+| ff, j, fzd, tm, tma, tls | Keep current project and session workflows. fzd is also j's fallback. On reload, tma/tls disappear if tmux is missing; Linux tm is removed, Mac tm reports the missing tool. The aliases return when tmux is available again. |
+| reload | Syntax-check and source the current ZDOTDIR/.zshrc; do not re-run plugin initialization or auto-attach. Preserve active virtualenv/other PATH prefix priority and append only missing managed paths. New shell for plugin list/theme changes. |
 | mkd DIR | Only enter the new directory if mkdir succeeded; accepts one quoted path. |
 | cd PATH (Mac) | Retain existing listing and file-opening behavior. File-opening still returns failure (important for `cd file && command`). Use `builtin cd` for the standard operation, `vim FILE` to open a file explicitly. |
 | cat, find | Standard commands now. Use bat/fd explicitly (some distros provide batcat/fdfind). |
@@ -87,6 +87,26 @@ Keep active tmux jobs and unsaved work untouched. Open a fresh shell for
 first adoption; thereafter reload is intended for aliases/functions and paths.
 Plugin/theme changes and an upgraded dependency should be tried in a fresh
 shell, not by repeatedly sourcing a plugin.
+
+### Five-minute real Mac shell check
+
+In a disposable session using the candidate config, check the real plugin
+stack (the cloud fixtures are not a replacement for zsh-vi-mode/P10k):
+
+1. At a fresh prompt record `bindkey -M viins '^R'`,
+   `bindkey -M viins '^F'` and `bindkey -M viins '^Y'`.
+2. Run `print JK-test-history`, then Ctrl+R and type uppercase JK. Verify
+   it matches the history entry with both letters, rather than moving.
+   Recall with Enter if desired; cancel the test input.
+3. Type `print PRE` without Enter. Ctrl+F, Esc, then type `SERVED` and
+   Enter. Confirm the original pending line survives and prints PRESERVED.
+4. Type a prefix of a recent harmless history command, accept its visible
+   suggestion with Ctrl+Y, then clear the command.
+5. Run `reload` twice in that shell, compare the three bindkey outputs and
+   repeat steps 2–4. Confirm no duplicate PATH entries or surprise tmux
+   attach. If using an activated venv, compare `command -v python3` before
+   and after reload; it should still resolve to the venv. If a plugin or
+   binding differs, stop before merging.
 
 ## Productivity audit (no additional features)
 
@@ -143,3 +163,25 @@ benefits here are correct search and predictable commands, reloads and edits.
 
 No CI run was requested. Test the actual Mac before merging runtime config;
 do not rerun the whole installer simply to reorganize these linked files.
+
+### Independent review follow-up
+
+Review of the first cleanup commit (`f78a0e35`) found two inherited reload
+edge cases: Linux aliases/functions for tmux could remain when tmux vanished
+from PATH, and re-prepending managed PATH directories could displace an
+activated Python virtual environment. Both were reproduced before fixes.
+The final focused suite passed 10/10 regressions, including same-shell
+available/removed/re-added fake tmux and virtualenv interpreter precedence
+with an intentionally removed managed path. The 20-case combined Zsh, login,
+editor and picker subset passed. A fresh initial shell retains the prior
+managed PATH priority; reload preserves existing order and appends missing
+managed entries. No new tool/dependency or live configuration change.
+
+Full final run after both review fixes: **184 passed, 34 socket-blocked
+failures, 9 skips (227 total)**. The 34 failing names and socket-denial
+errors match the original main run exactly; the nine skips also match.
+Shell syntax, ShellCheck, and shortcut catalog passed. The two full-suite
+attempts interrupted by cloud reconnection are not counted. Repeated bare
+startup measurements after the final suite (same Linux-host fixture and 30
+alternating samples) gave 5.07 ms vs 5.15 ms for the Mac profile and 5.45 ms
+vs 5.32 ms for Linux. No meaningful startup speed difference is established.

@@ -21,7 +21,13 @@ if [[ -z ${HOMEBREW_PREFIX:-} ]]; then
 fi
 for directory in "$HOME/.local/bin" "$HOME/.cargo/bin" \
                  "$HOMEBREW_PREFIX/opt/rustup/bin" "$HOMEBREW_PREFIX/opt/openjdk/bin"; do
-  [[ -d $directory ]] && path=("$directory" "${path[@]}")
+  [[ -d $directory ]] || continue
+  if [[ ${_dotfiles_startup_done:-0} == 1 ]]; then
+    # An activated venv or other explicit prefix stays ahead of managed paths.
+    path+=("$directory")
+  else
+    path=("$directory" "${path[@]}")
+  fi
 done
 unset directory
 export PATH

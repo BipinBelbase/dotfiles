@@ -8,7 +8,12 @@ if [[ ${_dotfiles_startup_done:-0} != 1 ]]; then
 fi
 typeset -gU path fpath
 
-path=("$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.local/opt/nvim/bin" "${path[@]}")
+if [[ ${_dotfiles_startup_done:-0} == 1 ]]; then
+  # Preserve the order of active environments; unique path adds only missing entries.
+  path+=("$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.local/opt/nvim/bin")
+else
+  path=("$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.local/opt/nvim/bin" "${path[@]}")
+fi
 export PATH
 # Auto-attach only at a real prompt. Leave a usable shell on startup failure.
 if [[ ${_dotfiles_startup_done:-0} != 1 && -t 0 && -t 1 && -o interactive &&
@@ -105,6 +110,9 @@ if command -v tmux >/dev/null 2>&1; then
       tmux new-session -A -s "$session_name"
     fi
   }
+else
+  unalias tma tls 2>/dev/null
+  unfunction tm 2>/dev/null
 fi
 
 if [[ ${_dotfiles_startup_done:-0} != 1 ]] && command -v zoxide >/dev/null 2>&1; then

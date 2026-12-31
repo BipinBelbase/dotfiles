@@ -133,3 +133,59 @@ setup() {
   assert_status 0
   [ ! -s "$CALLS" ]
 }
+
+@test "both profiles refresh tmux aliases when a dependency disappears and returns" {
+  stub tmux
+  mkdir "$SANDBOX/fallback-bin"
+  ln -s "$ZSH_BIN" "$SANDBOX/fallback-bin/zsh"
+  for profile in zsh linux-zsh; do
+    : >"$CALLS"
+    cp "stow/$profile/.zshrc" "$HOME/.zshrc"
+    run env PATH="$STUB_BIN:$SANDBOX/fallback-bin" "$ZSH_BIN" -dfic '
+      source "$ZDOTDIR/.zshrc" || exit 1
+      (( $+aliases[tma] && $+aliases[tls] && $+functions[tm] )) || exit 2
+      PATH="$SANDBOX/fallback-bin"
+      reload || exit 3
+      (( ! $+aliases[tma] && ! $+aliases[tls] )) || exit 4
+      if [[ $1 == zsh ]]; then
+        tm unavailable >/dev/null 2>&1 && exit 5
+      else
+        (( ! $+functions[tm] )) || exit 6
+      fi
+      PATH="$STUB_BIN:$SANDBOX/fallback-bin"
+      reload || exit 7
+      (( $+aliases[tma] && $+aliases[tls] && $+functions[tm] )) || exit 8
+      eval tma && eval tls && tm session-test
+    ' zsh "$profile"
+    assert_status 0
+    grep -Fx 'tmux ls' "$CALLS"
+    grep -Fx 'tmux new-session -A -s session-test' "$CALLS"
+    [ "$(grep -c '^tmux ' "$CALLS")" -eq 3 ]
+  done
+}
+
+@test "reload keeps the activated virtualenv first and only appends missing managed paths" {
+  mkdir -p "$SANDBOX/venv/bin" "$HOME/.local/bin" "$HOME/.cargo/bin"
+  for folder in "$SANDBOX/venv/bin" "$HOME/.local/bin"; do
+    printf '#!/bin/sh\nexit 0\n' >"$folder/python3"
+    chmod +x "$folder/python3"
+  done
+  for profile in zsh linux-zsh; do
+    cp "stow/$profile/.zshrc" "$HOME/.zshrc"
+    run "$ZSH_BIN" -dfic '
+      source "$ZDOTDIR/.zshrc" || exit 1
+      path=("$SANDBOX/venv/bin" "${path[@]}")
+      export VIRTUAL_ENV="$SANDBOX/venv"
+      [[ "$(command -v python3)" == "$VIRTUAL_ENV/bin/python3" ]] || exit 2
+      reload || exit 3
+      [[ "${path[1]}" == "$VIRTUAL_ENV/bin" ]] || exit 4
+      [[ "$(command -v python3)" == "$VIRTUAL_ENV/bin/python3" ]] || exit 5
+      path=("${(@)path:#$HOME/.local/bin}")
+      before=("${path[@]}")
+      reload || exit 6
+      [[ "${path[1]}" == "$VIRTUAL_ENV/bin" && "${path[-1]}" == "$HOME/.local/bin" ]] || exit 7
+      [[ "${(j.:.)path[1,-2]}" == "${(j.:.)before}" ]] || exit 8
+    '
+    assert_status 0
+  done
+}
