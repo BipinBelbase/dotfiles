@@ -55,14 +55,8 @@ return {
                         [vim.diagnostic.severity.INFO] = "",
                     },
                 },
-                virtual_text = false,
-
-                -- This shows the inline text when errors founds
-                -- virtual_text = {
-                --     severity = vim.diagnostic.severity.ERROR, -- only red (errors)
-                --     spacing = 0,
-                --     source = "if_many", -- show source if many
-                -- },
+                -- Show the message only on the cursor line (Neovim 0.11+).
+                virtual_text = { current_line = true },
                 update_in_insert = false,
                 severity_sort = true,
             },
