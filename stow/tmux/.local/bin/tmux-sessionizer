@@ -467,7 +467,7 @@ card() {
         save_card "$FZF_QUERY"
         # Cards and an unfiltered list are final. A query waits for the scan.
         if ((selected >= 0)) || [[ -z $FZF_QUERY && ${FZF_MATCH_COUNT:-0} -gt 0 ]]; then printf accept
-        else printf 'wait+accept'; fi
+        elif [[ $PICKER_ENTER == wait+accept || ${FZF_MATCH_COUNT:-0} -gt 0 ]]; then printf '%s' "$PICKER_ENTER"; fi
         return
       fi ;;
   esac
@@ -582,10 +582,14 @@ search() {
   # Enter can arrive before the folders or the ranking. Without a query the first
   # row is final and opens at once. A query waits for the scan. Older builds can't wait: they must
   # finish the scan first when blocks hand over a query.
+  # fzf before 0.74 cannot wait, and it ignores a key bound to an unknown action.
+  # There Enter opens the best match so far.
+  export PICKER_ENTER=accept
   if $interactive && ! $print_only && [[ $bindings != *load:accept* ]]; then
     enter='enter:transform:[ -z "$FZF_QUERY" ] && [ "${FZF_MATCH_COUNT:-0}" -gt 0 ] && echo accept || echo wait+accept'
     if FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --bind=enter:wait+accept --bind="$enter" --filter=probe <<<probe >/dev/null 2>&1; then
       view+=("--bind=$enter")
+      PICKER_ENTER=wait+accept
     elif [[ -n $saved_stty && -n $query ]]; then
       scoring+=(--sync)
     fi

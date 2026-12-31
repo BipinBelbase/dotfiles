@@ -45,7 +45,19 @@ press_keys_with_fzf() {
 @test "switcher: Ctrl+F searches at once and one Esc closes" { press_keys_with_fzf tmux typing; }
 @test "switcher: the view follows the highlighted row without wrapping" { press_keys_with_fzf tmux preview; }
 @test "switcher: Enter typed together with a query is preserved" { press_keys_with_fzf tmux burst; }
-@test "switcher: Enter during folder discovery waits for the matching project" { press_keys_with_fzf tmux early_enter; }
+@test "switcher: Enter during folder discovery waits for the matching project" {
+  command -v fzf >/dev/null || skip "fzf not installed"
+  fzf --bind=enter:wait+accept --filter=x <<<x >/dev/null 2>&1 || skip "needs fzf 0.74 or newer"
+  press_keys tmux early_enter
+}
+@test "switcher: Enter opens a match when fzf is too old to wait" {
+  local real
+  real=$(command -v fzf) || skip "fzf not installed"
+  # Refuse the action the way fzf before 0.74 does.
+  printf '#!/bin/bash\n[[ "$*" != *wait+accept* ]] || { echo "unknown action: wait" >&2; exit 2; }\nexec %q "$@"\n' "$real" >"$STUB_BIN/fzf"
+  chmod +x "$STUB_BIN/fzf"
+  PATH="$STUB_BIN:$PATH" press_keys tmux typing
+}
 @test "switcher: Shift+HJKL moves over session cards and into the folders" { press_keys_with_fzf tmux cards; }
 @test "switcher: Shift+X closes a session card only after y" { press_keys_with_fzf tmux close_card; }
 @test "switcher: quitting the terminal keeps every session" { press_keys_with_fzf tmux terminal_quits; }
