@@ -29,6 +29,12 @@ def check(config, socket):
             time.sleep(0.05)
         raise AssertionError(f"{config}: timed out, sessions={sessions()}")
 
+    def attached(name):
+        wait_for(lambda: tmux("list-clients", "-F", "#{session_name}") == name)
+        # tmux 3.4 passes the prefix to the pane while it still draws a new client.
+        while select.select([master], [], [], 0.6)[0]:
+            os.read(master, 8192)
+
     def prompt(key, answer):
         os.write(master, b"\x00" + key)  # Ctrl+Space, then the prefix key
         data = b""
@@ -54,7 +60,7 @@ def check(config, socket):
             tmux("new-session", "-ds", name, "sleep 60")
         client = subprocess.Popen(command + ["attach", "-t", "alpha"],
                                   stdin=slave, stdout=slave, stderr=slave)
-        wait_for(lambda: tmux("list-clients", "-F", "#{session_name}") == "alpha")
+        attached("alpha")
         prompt(b"x", b"n")
         assert sessions() == {"alpha", "beta", "gamma"}
         prompt(b"x", b"y")
@@ -71,7 +77,7 @@ def check(config, socket):
         # Detach must leave the session attachable with the same name.
         client = subprocess.Popen(command + ["attach", "-t", current],
                                   stdin=slave, stdout=slave, stderr=slave)
-        wait_for(lambda: tmux("list-clients", "-F", "#{session_name}") == current)
+        attached(current)
         os.write(master, b"\x00D")
         assert client.wait(timeout=5) == 0
         assert sessions() == {current}
