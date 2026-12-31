@@ -52,9 +52,9 @@ if [[ ${_dotfiles_startup_done:-0} != 1 ]]; then
 fi
 zstyle ':completion:*' menu select
 
-# 4. User aliases. Never shadow cat/find or make optional tools mandatory.
+# 4. User aliases. Personal shortcuts are optional when their tools are absent.
 # Clear retired definitions from shells that previously sourced the old file.
-for old in poweroff reboot cat find reloadtm tas trs tks tksa gl; do
+for old in poweroff reboot reloadtm tas trs tks tksa gl; do
   unalias "$old" 2>/dev/null
 done
 unset old
@@ -109,6 +109,17 @@ if command -v eza >/dev/null; then
 else
   unalias ls 2>/dev/null
   alias ll='ls -lah'
+fi
+# Personal interactive shortcuts; use 'command cat/find' for standard syntax.
+if command -v bat >/dev/null 2>&1; then
+  alias cat='bat'
+else
+  unalias cat 2>/dev/null
+fi
+if command -v fd >/dev/null 2>&1; then
+  alias find='fd'
+else
+  unalias find 2>/dev/null
 fi
 if command -v fastfetch >/dev/null; then
   alias apple='fastfetch'

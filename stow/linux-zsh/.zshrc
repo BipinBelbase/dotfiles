@@ -52,8 +52,8 @@ if [[ ${_dotfiles_startup_done:-0} != 1 ]]; then
   [[ -r "$HOME/.p10k.zsh" ]] && source "$HOME/.p10k.zsh"
 fi
 
-# 3. User aliases. Standard cat/find keep their usual meaning.
-unalias cat find reloadtm tas trs tks tksa 2>/dev/null
+# 3. User aliases. Preserve personal shortcuts when their tools exist.
+unalias reloadtm tas trs tks tksa 2>/dev/null
 unfunction tks tksa 2>/dev/null
 
 alias ..='cd ..'
@@ -90,6 +90,21 @@ else
   alias ll='ls -lah'
 fi
 
+# Personal interactive shortcuts; use 'command cat/find' for standard syntax.
+if command -v bat >/dev/null 2>&1; then
+  alias cat='bat'
+elif command -v batcat >/dev/null 2>&1; then
+  alias cat='batcat'
+else
+  unalias cat 2>/dev/null
+fi
+if command -v fd >/dev/null 2>&1; then
+  alias find='fd'
+elif command -v fdfind >/dev/null 2>&1; then
+  alias find='fdfind'
+else
+  unalias find 2>/dev/null
+fi
 if command -v nvim >/dev/null 2>&1; then
   alias vim='nvim'
 else

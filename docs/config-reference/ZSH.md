@@ -19,10 +19,10 @@ actions explicit.
   matching entry with each public shortcut change. The shortcut catalog test
   checks both directions. Prompt and platform-specific dotfiles stay separate.
 
-The Mac profile declares 18 unique aliases and 16 functions (including the
-two internal keyboard hooks): 34 definitions overall, compared with the
+The Mac profile declares 20 unique aliases and 16 functions (including the
+two internal keyboard hooks): 36 definitions overall, compared with the
 previous 23 aliases and 15 functions (38 definitions). Optional aliases exist only when the
-tool is available. The Linux profile declares 11 aliases and six functions.
+tool is available. The Linux profile declares 13 aliases and six functions.
 Plugin-provided commands are separate.
 
 This organization intentionally keeps two platform profiles. No fragmented
@@ -46,7 +46,7 @@ Ctrl+Y accepts a suggestion when installed. See the
 | reload | Syntax-check and source the current ZDOTDIR/.zshrc; do not re-run plugin initialization or auto-attach. Preserve active virtualenv/other PATH prefix priority and append only missing managed paths. New shell for plugin list/theme changes. |
 | mkd DIR | Only enter the new directory if mkdir succeeded; accepts one quoted path. |
 | cd PATH (Mac) | Retain existing listing and file-opening behavior. File-opening still returns failure (important for `cd file && command`). Use `builtin cd` for the standard operation, `vim FILE` to open a file explicitly. |
-| cat, find | Standard commands now. Use bat/fd explicitly (some distros provide batcat/fdfind). |
+| cat, find | Preserve your interactive aliases to bat/fd (Linux also supports batcat/fdfind). Fall back to standard tools when unavailable. Use `command cat` or `command find` for standard syntax. |
 | poweroff, reboot (Mac) | Removed immediate sudo shutdown aliases. Use macOS's explicit Power menu instead. |
 | brew | Ordinary Homebrew, no longer overwrites the repository's desired Brewfile after install/remove. |
 | brew-snapshot (Mac) | Prints installed-state Brewfile for review without touching the desired list. |
@@ -82,7 +82,7 @@ Do not switch the active symlinked checkout just to try this candidate.
 An isolated cloud test proves shell behavior, not physical Mac keyboard,
 real Homebrew plugins, Ghostty, AppKit or yabai. After review, on the intended
 Mac verify a fresh login, Ctrl+F, Ctrl+R uppercase search, Ctrl+Y, `reload`,
-`cat`/`find`, the Brewfile snapshot, and recovery in disposable sessions.
+`cat`/`find` (enhanced and explicit standard commands), the Brewfile snapshot, and recovery in disposable sessions.
 Keep active tmux jobs and unsaved work untouched. Open a fresh shell for
 first adoption; thereafter reload is intended for aliases/functions and paths.
 Plugin/theme changes and an upgraded dependency should be tried in a fresh
@@ -216,3 +216,20 @@ preview. This inherited installer behavior is outside the command/runner
 scope and was not changed. No new failing test attributable to the follow-up.
 Mac physical keyboard, real plugin stack and other language toolchains still
 need their own checks. No CI run requested.
+
+### Personal alias correction — 31 December 2026
+
+The owner confirmed the convenience aliases are intentional. Both profiles
+now retain `cat` → bat and `find` → fd, with Linux distro-name alternatives
+batcat/fdfind and ordinary system commands when absent. Reload removes stale
+aliases when a tool disappears and restores them when it returns. For example,
+`cat example.py` is a highlighted view, while `command cat example.py` returns
+the original plain output; `find example` is the fd pattern search, while
+`command find . -name 'example.py'` uses standard find syntax. Scripts and
+noninteractive shells should use the actual tool names they require.
+
+All 12 Zsh organization regressions pass in the isolated Linux environment,
+including enhanced and standard command dispatch, tool removal/restoration,
+and distro names. Shell syntax and shortcut inventory validation pass.
+The prior full-suite counts above precede this small correction; the Mac
+physical workflow remains unverified.

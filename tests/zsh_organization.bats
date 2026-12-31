@@ -60,10 +60,10 @@ setup() {
 @test "both profiles retire obsolete aliases and remove only the former global fzf prefix" {
   for profile in zsh linux-zsh; do
     run env FZF_DEFAULT_OPTS='--bind=J:down,K:up --cycle' "$ZSH_BIN" -dfic '
-      alias cat=bat find=fd reloadtm=old tas=old trs=old
+      alias reloadtm=old tas=old trs=old
       tks() { :; }; tksa() { :; }
       source "$1" || exit 1
-      for name in cat find reloadtm tas trs; do
+      for name in reloadtm tas trs; do
         alias "$name" >/dev/null 2>&1 && exit 2
       done
       (( ! $+functions[tks] && ! $+functions[tksa] )) || exit 3
@@ -188,4 +188,49 @@ setup() {
     '
     assert_status 0
   done
+}
+
+@test "personal cat and find aliases run enhanced tools, preserve standard escape and fall back on reload" {
+  stub bat
+  stub fd
+  mkdir "$SANDBOX/standard-bin"
+  ln -s "$ZSH_BIN" "$SANDBOX/standard-bin/zsh"
+  for cmd in cat find; do
+    printf '#!/bin/sh\nprintf "standard-%s\n"\n' "$cmd" > "$SANDBOX/standard-bin/$cmd"
+    chmod +x "$SANDBOX/standard-bin/$cmd"
+  done
+  for profile in zsh linux-zsh; do
+    cp "stow/$profile/.zshrc" "$HOME/.zshrc"
+    : >"$CALLS"
+    run env PATH="$STUB_BIN:$SANDBOX/standard-bin" "$ZSH_BIN" -dfic '
+      source "$ZDOTDIR/.zshrc" || exit 1
+      [[ "${aliases[cat]}" == bat && "${aliases[find]}" == fd ]] || exit 2
+      eval "cat sample.txt" && eval "find sample" || exit 3
+      [[ "$(eval "command cat sample.txt")" == standard-cat ]] || exit 4
+      [[ "$(eval "command find .")" == standard-find ]] || exit 5
+      PATH="$SANDBOX/standard-bin"
+      reload || exit 6
+      (( ! $+aliases[cat] && ! $+aliases[find] )) || exit 7
+      [[ "$(eval "cat sample.txt")" == standard-cat && "$(eval "find .")" == standard-find ]] || exit 8
+      PATH="$STUB_BIN:$SANDBOX/standard-bin"
+      reload || exit 9
+      [[ "${aliases[cat]}" == bat && "${aliases[find]}" == fd ]] || exit 10
+    '
+    assert_status 0
+    grep -Fx 'bat sample.txt' "$CALLS"
+    grep -Fx 'fd sample' "$CALLS"
+  done
+}
+
+@test "Linux accepts batcat and fdfind distro names" {
+  stub batcat
+  stub fdfind
+  run env PATH="$STUB_BIN" "$ZSH_BIN" -dfic '
+    source stow/linux-zsh/.zshrc || exit 1
+    [[ "${aliases[cat]}" == batcat && "${aliases[find]}" == fdfind ]] || exit 2
+    eval "cat sample.txt" && eval "find sample"
+  '
+  assert_status 0
+  grep -Fx 'batcat sample.txt' "$CALLS"
+  grep -Fx 'fdfind sample' "$CALLS"
 }
