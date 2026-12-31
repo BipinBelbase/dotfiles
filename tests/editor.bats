@@ -103,6 +103,19 @@ PYTHON
   done
 }
 
+@test "Neovim Space rr builds a Dockerfile and runs a Makefile's first target" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.10") | cquit | endif' -c qa || skip "needs Neovim 0.10"
+  for scenario in dockerfile make; do
+    mkdir -p "$SANDBOX/$scenario"
+    run env RUNNER_REPO="$REPO_ROOT" RUNNER_TEST_DIR="$SANDBOX/$scenario" RUNNER_SCENARIO="$scenario" \
+      nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_runner.lua"
+    assert_status 0
+  done
+}
+
 @test "Neovim gives Pyright the project's own .venv" {
   command -v nvim >/dev/null || skip "Neovim missing"
   load helpers/common

@@ -198,6 +198,11 @@ do
         local ft = vim.bo.filetype
         local file = vim.fn.expand("%:p")
         local stem = vim.fn.expand("%:p:r")
+        -- Docker refuses paths and capitals in an image name, so use the folder's name.
+        local image = vim.fn.fnamemodify(file, ":h:t"):lower():gsub("[^a-z0-9]+", "-"):gsub("^%-", ""):gsub("%-$", "")
+        if image == "" then
+            image = "image"
+        end
 
         -- Pass paths as argv, never as shell source. Only chained commands
         -- need a shell; their script is constant and receives positional args.
@@ -225,8 +230,8 @@ do
             php = { "php", file },
             ruby = { "ruby", file },
             perl = { "perl", file },
-            make = { "make", "-C", vim.fn.fnamemodify(file, ":h"), "--", vim.fn.fnamemodify(file, ":t:r") },
-            dockerfile = { "docker", "build", "-t", stem, vim.fn.fnamemodify(file, ":h") },
+            make = { "make", "-C", vim.fn.fnamemodify(file, ":h"), "-f", file },
+            dockerfile = { "docker", "build", "-t", image, "-f", file, vim.fn.fnamemodify(file, ":h") },
         }
 
         local cmd = cmd_map[ft]
@@ -296,7 +301,7 @@ map("n", "<leader>rl", function()
 end, { desc = "Start live-server in tmux session" })
 
 -- Simply map <leader>fx to :!chmod +x %<CR>
-vim.keymap.set("n", "<leader>fx", ":!chmod +x %<CR>", { desc = "Make file executable (+x)" })
+vim.keymap.set("n", "<leader>fx", ":!chmod +x %:S<CR>", { desc = "Make file executable (+x)" })
 vim.keymap.set("n", "<C-q>", ":q<CR>", { noremap = true, silent = true })
 -- Resize splits using Ctrl + Arrow Keys
 vim.keymap.set("n", "<C-Up>", ":resize +2<CR>", { desc = "Increase Height" })

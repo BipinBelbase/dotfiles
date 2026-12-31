@@ -17,6 +17,18 @@ local function run()
         filetype = "c"
         contents = { "#include <stdio.h>", 'int main(void) { puts("runner-ok"); return 0; }' }
     end
+    if scenario == "dockerfile" or scenario == "make" then
+        -- Print the arguments instead of building anything.
+        vim.fn.mkdir(directory .. "/bin", "p")
+        vim.fn.mkdir(directory .. "/My API", "p")
+        local tool = scenario == "make" and "make" or "docker"
+        vim.fn.writefile({ "#!/bin/sh", 'printf "%s\\n" "$@" >"' .. directory .. '/args"', "echo runner-ok" }, directory .. "/bin/" .. tool)
+        vim.fn.setfperm(directory .. "/bin/" .. tool, "rwxr-xr-x")
+        vim.env.PATH = directory .. "/bin:" .. vim.env.PATH
+        file = directory .. "/My API/" .. (scenario == "make" and "Makefile" or "Dockerfile")
+        filetype = scenario
+        contents = { "" }
+    end
     if scenario == "uv" or scenario == "venv" then
         -- Fake interpreters print their name, so the test needs no network.
         local project = directory .. "/project"
@@ -51,6 +63,12 @@ local function run()
     if scenario == "uv" or scenario == "venv" then
         local output = table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n")
         assert(output:find("used-" .. scenario, 1, true), "wrong Python environment: " .. output)
+    end
+    if scenario == "dockerfile" or scenario == "make" then
+        local folder = directory .. "/My API"
+        local expected = scenario == "make" and { "-C", folder, "-f", file }
+            or { "build", "-t", "my-api", "-f", file, folder }
+        assert(vim.deep_equal(vim.fn.readfile(directory .. "/args"), expected), "wrong arguments")
     end
     assert(vim.fn.filereadable(directory .. "/runner-injected") == 0, "filename executed shell substitution")
 

@@ -115,8 +115,8 @@ The run-output float's q callback currently references a local function as thoug
 | Go / Lua | go run / lua |
 | Shell / Zsh | bash / zsh |
 | PHP / Ruby / Perl | php / ruby / perl |
-| Make | make in the file directory with the filename stem as target |
-| Dockerfile | docker build using the source stem as image tag |
+| Make | make in the file directory with that file; runs its first target |
+| Dockerfile | docker build of that file; the folder's name is the image name |
 
 These are simple file commands. They do not select every project's environment, test suite, compiler flags or dependency setup. Dockerfile's path-derived tag and Java/Make assumptions may not fit your project.
 
