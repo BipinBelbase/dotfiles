@@ -264,6 +264,7 @@ PY
 @test "Shift+Enter, Esc and Ctrl+[ reach programs in tmux as different keys" {
   rm "$STUB_BIN/tmux"
   command -v tmux >/dev/null || skip "tmux missing"
+  case $(tmux -V) in *' '[0-2].* | *' '3.[0-4]*) skip "needs tmux 3.5 or newer" ;; esac
   for profile in tmux linux-tmux; do
     python3 "$REPO_ROOT/tests/extended_keys.py" "$REPO_ROOT/stow/$profile/.tmux.conf"
   done

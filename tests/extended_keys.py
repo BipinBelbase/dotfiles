@@ -14,18 +14,18 @@ import termios
 import time
 from pathlib import Path
 
-# What Claude Code and Codex do: ask for extended keys, then read raw bytes.
+# Asks for extended keys as Claude Code and Codex do, or not, like a shell, then reads raw bytes.
 APP = """
 import os, sys, tty
 tty.setraw(0)
-os.write(1, b"\\x1b[>4;2mREADY")
+os.write(1, sys.argv[2].encode() + b"READY")
 with open(sys.argv[1], "ab", 0) as log:
     while True:
         log.write(os.read(0, 100) + b"\\n")
 """
 
 
-def main(config):
+def main(config, request):
     with tempfile.TemporaryDirectory(dir="/tmp") as directory:
         home, log = Path(directory), Path(directory) / "keys"
         tpm = home / ".tmux/plugins/tpm/tpm"
@@ -44,7 +44,7 @@ def main(config):
         child, terminal = pty.fork()
         if child == 0:
             os.execvpe("tmux", [*tmux, "-f", config, "new-session", sys.executable, "-I",
-                                str(home / "app.py"), str(log)], env)
+                                str(home / "app.py"), str(log), request], env)
         fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
         screen = b""
 
@@ -73,18 +73,23 @@ def main(config):
         try:
             until(lambda: b"READY" in screen and log.exists(), "the program did not start")
             until(lambda: b"\x1b[>4;" in screen, "tmux never asked the terminal for extended keys")
-            enter, shift_enter = press(b"\r"), press(b"\x1b[27;2;13~")
-            assert enter == b"\r", enter
-            assert shift_enter in (b"\x1b[27;2;13~", b"\x1b[13;2u"), shift_enter
+            shift_enter = press(b"\x1b[27;2;13~")
+            if request:
+                assert shift_enter in (b"\x1b[27;2;13~", b"\x1b[13;2u"), shift_enter
+            else:
+                # A shell must still get ordinary keys: Enter, a space, delete word.
+                assert shift_enter == b"\r", shift_enter
+                assert press(b"\x1b[27;2;32~") == b" "
+                assert press(b"\x1b[27;3;127~") == b"\x1b\x7f"
+            assert press(b"\r") == b"\r"
             assert press(b"\x1b") == b"\x1b"
-            # Ctrl+[ is copy mode where the config binds it (tmux 3.5 and newer).
-            if ask("#{>=:#{version},3.5}") == "1":
-                os.write(terminal, b"\x1b[27;5;91~")
-                until(lambda: ask("#{pane_in_mode}") == "1", "Ctrl+[ did not open copy mode")
+            os.write(terminal, b"\x1b[27;5;91~")
+            until(lambda: ask("#{pane_in_mode}") == "1", "Ctrl+[ did not open copy mode")
         finally:
             subprocess.run([*tmux, "kill-server"], env=env, check=False, stderr=subprocess.DEVNULL)
             os.close(terminal)
             os.waitpid(child, 0)
 
 
-main(sys.argv[1])
+for wanted in ("\x1b[>4;2m", ""):
+    main(sys.argv[1], wanted)
