@@ -210,7 +210,7 @@ press_keys_with_fzf() {
 @test "zsh: both profiles preserve global fzf preferences, not uppercase navigation" {
   command -v zsh >/dev/null || skip "zsh not installed"
   for rc in stow/zsh/.zshrc stow/linux-zsh/.zshrc; do
-    run env NO_TMUX=1 HOMEBREW_PREFIX="$HOME" FZF_DEFAULT_OPTS='--bind=J:down,K:up --cycle' zsh -dfic '
+    run env skip_global_compinit=1 NO_TMUX=1 HOMEBREW_PREFIX="$HOME" FZF_DEFAULT_OPTS='--bind=J:down,K:up --cycle' zsh -dfic '
       source "$1"; source "$1"
       print -r -- "$FZF_DEFAULT_OPTS"
     ' zsh "$rc"
