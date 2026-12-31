@@ -585,12 +585,12 @@ search() {
   # fzf before 0.74 cannot wait, and it ignores a key bound to an unknown action.
   # There Enter opens the best match so far.
   export PICKER_ENTER=accept
-  if $interactive && ! $print_only && [[ $bindings != *load:accept* ]]; then
+  if $interactive && ! $print_only; then
     enter='enter:transform:[ -z "$FZF_QUERY" ] && [ "${FZF_MATCH_COUNT:-0}" -gt 0 ] && echo accept || echo wait+accept'
     if FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf --bind=enter:wait+accept --bind="$enter" --filter=probe <<<probe >/dev/null 2>&1; then
-      view+=("--bind=$enter")
       PICKER_ENTER=wait+accept
-    elif [[ -n $saved_stty && -n $query ]]; then
+      [[ $bindings == *load:accept* ]] || view+=("--bind=$enter")
+    elif [[ $bindings != *load:accept* && -n $saved_stty && -n $query ]]; then
       scoring+=(--sync)
     fi
   fi
