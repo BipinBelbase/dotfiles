@@ -108,7 +108,13 @@ stack (the cloud fixtures are not a replacement for zsh-vi-mode/P10k):
    and after reload; it should still resolve to the venv. If a plugin or
    binding differs, stop before merging.
 
-## Productivity audit (no additional features)
+## Search development commands
+
+Use `ff --keys uv` or Prefix `/` then `/` to search everyday command examples
+without executing them. The [engineering workflow](ENGINEERING_WORKFLOW.md)
+explains the shared command catalog, uv, and project-specific run/test/next notes.
+
+## Productivity audit (no additional tools)
 
 Cmd+D, Ctrl+F pins/scoped files, Prefix Tab and the searchable shortcut menu
 cover the frequent operations. Do not add another launcher, UI, plugin or
@@ -118,11 +124,10 @@ globals. Keep a small NEXT.md or the existing handoff for resuming work after
 a reboot. The speed win is avoiding repetitive decisions, not chasing a
 synthetic startup-time decimal.
 
-Possible separate fixes only if real use justifies them: investigate Harpoon's
-cwd-dependent key with autochdir (relative paths and data migration require
-care); review the Space rr runner's handling of apostrophes and its floating
-terminal q callback scope. These are source-level findings, not verified
-failures in the real editor. No Neovim changes in this branch.
+Harpoon is unchanged: the owner reports resolving that workflow. The follow-up
+fixes Space rr filename quoting and its floating-terminal q callback, as requested.
+See the [Neovim guide](../../stow/nvim/.config/nvim/REFERENCE.md) for use.
+The original Zsh cleanup and measurements below preceded that follow-up.
 
 ## Cleanup verification — 31 December 2026
 
@@ -185,3 +190,29 @@ attempts interrupted by cloud reconnection are not counted. Repeated bare
 startup measurements after the final suite (same Linux-host fixture and 30
 alternating samples) gave 5.07 ms vs 5.15 ms for the Mac profile and 5.45 ms
 vs 5.32 ms for Linux. No meaningful startup speed difference is established.
+
+### Searchable commands and Space rr follow-up — 31 December 2026
+
+The existing guide now includes 37 command examples for Python/uv, FastAPI,
+Git, tests, Docker, AI/ML and local diagnostics. Nothing selected in the guide
+is executed. It has one editable catalog, with the project README and NEXT.md
+patterns documented in the engineering workflow. No new shell alias or key.
+Space rr now passes filenames as argument data and its buffer-local q mapping
+uses the callback directly. Harpoon and the launcher are unchanged.
+
+Focused combined suite: 24 passed, 1 skipped (Neovim 0.11 unavailable), zero
+failures. Real Neovim 0.10.4 ran Python and compiled C files with apostrophes
+and shell metacharacters, and q closed the runner float. Real fzf found
+`uv sync --locked` in the interactive guide; the stub test confirmed no uv command
+was executed on selection. A dependency-free uv scratch project successfully
+locked, synced and ran a sample Python script offline. The other example
+commands are references, not a claim that every tool is installed or tested.
+
+Full suite: 187 passed, 35 failed, 9 skipped (231 total). 34 failures and all
+9 skips match the prior candidate; the additional Linux installer dry-run
+snapshot failure was reproduced on the unchanged 7f4c356 tree under this
+environment. `fc-list` created a disposable HOME fontconfig cache during the
+preview. This inherited installer behavior is outside the command/runner
+scope and was not changed. No new failing test attributable to the follow-up.
+Mac physical keyboard, real plugin stack and other language toolchains still
+need their own checks. No CI run requested.

@@ -10,6 +10,7 @@ operating systems behave differently.
 | --- | --- |
 | Find a shortcut or see where an app opens | **[Mac shortcut guide and desktop map](docs/config-reference/QUICK_REFERENCE.md)** |
 | Look up editor and terminal controls | [Neovim](stow/nvim/.config/nvim/REFERENCE.md) · [tmux](docs/config-reference/tmux/REFERENCE.md) · [Zsh](docs/config-reference/ZSH.md) |
+| Find Python, Git, API and AI/ML commands; resume a project | [Engineering workflow](docs/config-reference/ENGINEERING_WORKFLOW.md) |
 | Try TenDesks on Mac | [Build and use the launcher](docs/launcher/README.md) · [Test and roll back](docs/launcher/MAC_CHECK.md) |
 | Review the complete next version | [Single integration checklist](docs/INTEGRATION_CHECK.md) |
 | Check or repair an existing Mac | [Mac setup and recovery](INSTALL_MAC.md) |

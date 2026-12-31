@@ -1,0 +1,39 @@
+# Command | What it does (and when to use it) | no configured binding
+# Examples: run from the relevant project root; change sample filenames and targets.
+pwd | Check current directory before running anything |
+git status --short --branch | See branch and uncommitted changes |
+git diff | Review unstaged changes |
+git diff --staged | Review staged changes before commit |
+git log -5 --oneline | See five recent commits |
+git fetch | Fetch remote refs without merging into current branch |
+uv --version | Check Python project manager version |
+uv init my-project | Create a new Python project directory; changes files |
+uv python list | Find available and installed Python versions |
+uv python pin 3.12 | Example: pin project Python version; changes .python-version |
+uv sync --locked | Restore project dependencies from existing up-to-date uv.lock |
+uv add requests | Example: add a runtime dependency; modifies pyproject.toml and uv.lock |
+uv add --dev pytest | Add testing dependency to dev group; modifies project files |
+uv run python main.py | Run project script in its managed environment |
+uv run python -c 'import sys; print(sys.executable)' | Inspect the Python interpreter actually used |
+uv run pytest -q | Run automated tests if pytest is installed in project |
+uv run pytest tests/test_api.py -x | Run a specific test file; stop on first failure |
+uv run ruff check . | Run lint checks if Ruff is a project dependency |
+uv run ruff format --check . | Check formatting without rewriting source |
+uv run fastapi dev main.py | Start local development API if FastAPI CLI is installed; adapt file path |
+curl -i http://127.0.0.1:8000/ | Test response and HTTP headers from a running local API |
+http://127.0.0.1:8000/docs | Open local FastAPI Swagger API docs in browser |
+uv run alembic current | Inspect database migration revision; configured Alembic project only |
+uv run alembic history | Inspect database migration history |
+docker compose ps | Check running services for this Compose project |
+docker compose logs --tail 100 | Inspect recent container logs; may contain private data |
+docker compose up -d | Start or recreate this project's containers; deliberate action |
+uv run python -c 'import torch; print(torch.__version__)' | Check PyTorch version in AI ML project |
+uv run python -c 'import torch; print(torch.backends.mps.is_available())' | Check availability of Apple Metal GPU for PyTorch |
+uv run python -c 'import torch; print(torch.cuda.is_available())' | Check CUDA GPU availability for PyTorch |
+uv run python experiment.py | Example: run ML or LLM training experiment; use actual script |
+uv run jupyter lab | Open notebook server if JupyterLab is installed in project |
+ollama list | List local LLM models if Ollama is installed |
+ollama ps | Inspect running local LLM models if Ollama is installed |
+rg -n 'TODO' . | Find text in project source with ripgrep |
+du -sh . | Estimate current project disk usage |
+top | Inspect running processes and resource usage; q to exit |

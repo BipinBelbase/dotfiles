@@ -102,6 +102,9 @@ the guide links. The files in the last column are the maintained sources.
 | Shell | `lg` opens lazygit, `back` returns to the last folder | [.zshrc](../../stow/zsh/.zshrc) |
 | Terminal appearance | Font, theme and padding | [Ghostty config](../../stow/ghostty/.config/ghostty/config) |
 
+For Python, Git, FastAPI, Docker and AI/ML command examples, use `ff --keys uv`
+(or any search term). See the [engineering workflow](ENGINEERING_WORKFLOW.md).
+
 ## Recovery when something stops working
 
 1. Run `yabaireload` in Zsh and choose **1** for status. If only Ghostty fails,

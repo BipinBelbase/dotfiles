@@ -170,6 +170,8 @@ for line in (root / "shortcuts.index").read_text().splitlines():
         if category in on_platform[target]:
             raise ValueError(f"duplicate {target} shortcut category: {category}")
         on_platform[target].add(category)
+# Example commands are read-only reference text, not declared bindings.
+checks.append((root / "engineering-commands.txt", set()))
 expected_index = {str(guide.relative_to(root)) for guide, _ in checks}
 if indexed != expected_index:
     print(f"Index missing: {expected_index - indexed}; unexpected: {indexed - expected_index}")

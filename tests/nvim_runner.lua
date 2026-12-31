@@ -1,0 +1,48 @@
+-- Exercise the real Space rr mapping and terminal in a clean Neovim instance.
+local function run()
+    local root = assert(vim.env.RUNNER_REPO)
+    local directory = assert(vim.env.RUNNER_TEST_DIR)
+    local scenario = assert(vim.env.RUNNER_SCENARIO)
+    vim.g.mapleader = " "
+    dofile(root .. "/stow/nvim/.config/nvim/lua/config/keymaps.lua")
+
+    local file = directory .. "/runner.py"
+    if scenario == "quoted" then
+        file = directory .. "/O'Brien $(touch runner-injected).py"
+    end
+    local filetype = "python"
+    local contents = { "print('runner-ok')" }
+    if scenario == "compile" then
+        file = directory .. "/O'Brien $(touch runner-injected).c"
+        filetype = "c"
+        contents = { "#include <stdio.h>", 'int main(void) { puts("runner-ok"); return 0; }' }
+    end
+    vim.fn.writefile(contents, file)
+    vim.cmd.edit(vim.fn.fnameescape(file))
+    vim.bo.filetype = filetype
+    local editor = vim.api.nvim_get_current_win()
+
+    vim.api.nvim_feedkeys(" rr", "mx", false)
+    local float = vim.api.nvim_get_current_win()
+    assert(float ~= editor and vim.api.nvim_win_get_config(float).relative == "editor", "runner did not open float")
+    local buffer = vim.api.nvim_get_current_buf()
+    assert(vim.fn.wait(5000, function()
+        local lines = vim.api.nvim_buf_get_lines(buffer, 0, -1, false)
+        return table.concat(lines, "\n"):find("runner-ok", 1, true) ~= nil
+    end) == 0, "runner did not print expected output: " .. table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n"))
+    assert(vim.fn.filereadable(directory .. "/runner-injected") == 0, "filename executed shell substitution")
+
+    if scenario == "close" then
+        vim.cmd("stopinsert")
+        vim.api.nvim_feedkeys("q", "mx", false)
+        assert(not vim.api.nvim_win_is_valid(float), "normal-mode q did not close the runner float")
+        assert(vim.api.nvim_get_current_win() == editor, "q did not return to the editor")
+    end
+end
+
+local ok, err = xpcall(run, debug.traceback)
+if not ok then
+    io.stderr:write(err .. "\n")
+    vim.cmd("cquit")
+end
+vim.cmd("qa!")

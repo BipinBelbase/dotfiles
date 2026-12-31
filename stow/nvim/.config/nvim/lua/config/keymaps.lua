@@ -150,8 +150,8 @@ do
             float_term.buf,
             "n",
             "q",
-            "<Cmd>lua close_float()<CR>",
-            { nowait = true, noremap = true, silent = true }
+            "",
+            { callback = close_float, nowait = true, noremap = true, silent = true }
         )
     end
 
@@ -184,40 +184,34 @@ do
         local file = vim.fn.expand("%:p")
         local stem = vim.fn.expand("%:p:r")
 
+        -- Pass paths as argv, never as shell source. Only chained commands
+        -- need a shell; their script is constant and receives positional args.
         local cmd_map = {
-            c = { "bash", "-c", ("gcc '%s' -o '%s' && '%s'"):format(file, stem, stem) },
-            cpp = { "bash", "-c", ("g++ '%s' -o '%s' && '%s'"):format(file, stem, stem) },
-            python = { "bash", "-c", ("python3 '%s'"):format(file) },
+            c = { "bash", "-c", 'gcc "$1" -o "$2" && "$2"', "runner", file, stem },
+            cpp = { "bash", "-c", 'g++ "$1" -o "$2" && "$2"', "runner", file, stem },
+            python = { "python3", file },
             java = {
                 "bash",
                 "-c",
-                ("javac '%s' && java '%s'"):format(file, vim.fn.expand("%:t:r")),
+                'javac "$1" && java "$2"',
+                "runner",
+                file,
+                vim.fn.expand("%:t:r"),
             },
-            rust = { "bash", "-c", "cargo run" },
-            javascript = { "bash", "-c", ("node '%s'"):format(file) },
-            html = { "bash", "-c", ("open '%s'"):format(file) },
+            rust = { "cargo", "run" },
+            javascript = { "node", file },
+            html = { "open", file },
 
-            typescript = { "bash", "-c", ("npx ts-node '%s'"):format(file) },
-            go = { "bash", "-c", ("go run '%s'"):format(file) },
-            lua = { "bash", "-c", ("lua '%s'"):format(file) },
-            sh = { "bash", "-c", ("bash '%s'"):format(file) },
-            zsh = { "bash", "-c", ("zsh '%s'"):format(file) },
-            php = { "bash", "-c", ("php '%s'"):format(file) },
-            ruby = { "bash", "-c", ("ruby '%s'"):format(file) },
-            perl = { "bash", "-c", ("perl '%s'"):format(file) },
-            make = {
-                "bash",
-                "-c",
-                ("make -C '%s' %s"):format(
-                    vim.fn.fnamemodify(file, ":h"),
-                    vim.fn.fnamemodify(file, ":t:r")
-                ),
-            },
-            dockerfile = {
-                "bash",
-                "-c",
-                ("docker build -t %s '%s'"):format(stem, vim.fn.fnamemodify(file, ":h")),
-            },
+            typescript = { "npx", "ts-node", file },
+            go = { "go", "run", file },
+            lua = { "lua", file },
+            sh = { "bash", file },
+            zsh = { "zsh", file },
+            php = { "php", file },
+            ruby = { "ruby", file },
+            perl = { "perl", file },
+            make = { "make", "-C", vim.fn.fnamemodify(file, ":h"), "--", vim.fn.fnamemodify(file, ":t:r") },
+            dockerfile = { "docker", "build", "-t", stem, vim.fn.fnamemodify(file, ":h") },
         }
 
         local cmd = cmd_map[ft]

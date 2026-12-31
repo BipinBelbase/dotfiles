@@ -45,6 +45,9 @@ There is no need to re-run the installer for a documentation update.
 See the [Zsh maintenance guide](../ZSH.md) for the current cleanup candidate,
 the exact startup-file structure, command decisions and verification. The
 project picker and tmux lifecycle retain their existing controls.
+For forgotten engineering commands (uv, Python, FastAPI, AI/ML), see the
+[engineering workflow](../ENGINEERING_WORKFLOW.md). Use `ff --keys uv`; selecting
+an entry never executes it.
 
 ## Historical engineering record
 

@@ -134,3 +134,19 @@
     grep -F '[fedora bash]' "$CALLS.guide" | grep -F 'Open Neovim'
   fi
 }
+
+@test "engineering commands appear in the existing global help without executing" {
+  load helpers/common
+  setup_sandbox
+  export PATH="$STUB_BIN:$PATH"
+  unset TMUX
+  stub fzf 'cat > "$CALLS.guide"; printf "uv run pytest -q\n"; exit 0'
+  stub uv 'exit 99'
+  run "$REPO_ROOT/stow/tmux/.local/bin/tmux-sessionizer" --keys uv
+  assert_status 0
+  grep -F '[engineering commands]' "$CALLS.guide" | grep -F 'uv sync --locked'
+  grep -F '[engineering commands]' "$CALLS.guide" | grep -F 'uv run pytest -q'
+  grep -F '[engineering commands]' "$CALLS.guide" | grep -F 'fastapi dev'
+  grep -F '[engineering commands]' "$CALLS.guide" | grep -F 'torch.backends.mps.is_available()'
+  ! grep -q '^uv ' "$CALLS"
+}

@@ -4,6 +4,7 @@ import fcntl
 import os
 from pathlib import Path
 import pty
+import re
 import select
 import signal
 import struct
@@ -24,7 +25,7 @@ buffer = bytearray()
 def wait(marker):
     buffer.clear()
     deadline = time.monotonic() + 8
-    while marker not in buffer:
+    while marker not in re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", buffer):
         if time.monotonic() >= deadline:
             raise AssertionError((marker, bytes(buffer)))
         if select.select([fd], [], [], .1)[0]:
@@ -46,6 +47,8 @@ try:
     wait(b"All shortcuts >")
     os.write(fd, b"jk")
     wait(b"jk")
+    os.write(fd, b"\x15uv sync")  # Ctrl+U clears the old search.
+    wait(b"uv sync --locked")
     os.write(fd, b"\x1b")
     wait(b"Shortcuts >")
     os.write(fd, b"\x1b")

@@ -229,7 +229,9 @@ Both platforms show tmux, zsh, Neovim and Ghostty with the appropriate
 platform profiles. macOS adds desktop controls, IdeaVim and the repository
 VS Code snapshot. Linux adds Fedora Bash. For the entire Neovim inventory and
 context-specific bindings, see [its full reference](../../../stow/nvim/.config/nvim/REFERENCE.md)
-or use Space s k in Neovim. The menu never executes a selected command.
+or use Space s k in Neovim. The menu never executes a selected command. The engineering commands category
+adds examples for Python/uv, Git, FastAPI, Docker and AI/ML. Try `ff --keys uv`;
+see the [engineering workflow](../ENGINEERING_WORKFLOW.md).
 Window and pane numbering starts at 1. Closing a window can renumber the rest.
 Mouse, focus events and extended keys are enabled. History holds 20,000 lines
 per pane. The bright border marks the active pane.

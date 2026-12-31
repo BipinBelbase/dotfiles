@@ -56,3 +56,36 @@ with tempfile.TemporaryDirectory(dir="/tmp") as directory:
         lab.stop()
 PYTHON
 }
+
+@test "Neovim Space rr treats apostrophes and shell syntax in filenames literally" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  command -v python3 >/dev/null || skip "Python missing"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.10") | cquit | endif' -c qa || skip "needs Neovim 0.10"
+  run env RUNNER_REPO="$REPO_ROOT" RUNNER_TEST_DIR="$SANDBOX" RUNNER_SCENARIO=quoted \
+    nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_runner.lua"
+  assert_status 0
+}
+
+@test "Neovim Space rr normal-mode q closes the floating terminal" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  command -v python3 >/dev/null || skip "Python missing"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.10") | cquit | endif' -c qa || skip "needs Neovim 0.10"
+  run env RUNNER_REPO="$REPO_ROOT" RUNNER_TEST_DIR="$SANDBOX" RUNNER_SCENARIO=close \
+    nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_runner.lua"
+  assert_status 0
+}
+
+@test "Neovim Space rr compiles and runs C files with literal shell characters" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  command -v gcc >/dev/null || skip "gcc missing"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.10") | cquit | endif' -c qa || skip "needs Neovim 0.10"
+  run env RUNNER_REPO="$REPO_ROOT" RUNNER_TEST_DIR="$SANDBOX" RUNNER_SCENARIO=compile \
+    nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_runner.lua"
+  assert_status 0
+}
