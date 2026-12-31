@@ -48,6 +48,8 @@ linux_links() {
 .local/bin/open|stow/linux-tmux/.local/bin/open
 .config/nvim|stow/nvim/.config/nvim
 .ideavimrc|stow/ideavim/.ideavimrc
+.claude/CLAUDE.md|stow/ai/rules.md
+.codex/AGENTS.md|stow/ai/rules.md
 .config/ghostty/config|stow/linux-ghostty/.config/ghostty/config
 $code_dir/settings.json|stow/vscode/Library/Application Support/Code/User/settings.json
 $code_dir/keybindings.json|stow/vscode/Library/Application Support/Code/User/keybindings.json
@@ -286,7 +288,7 @@ nvim_asset() {
   [ "$status" -ne 0 ]
 }
 
-@test "Linux family fixtures preserve Code paths, conflicts and all 15 links through install.sh" {
+@test "Linux family fixtures preserve Code paths, conflicts and all 17 links through install.sh" {
   require_normal_user
   local repo="$SANDBOX/repo with spaces" distro code before
   mkdir "$repo"
@@ -308,7 +310,7 @@ nvim_asset() {
       assert_status 0
       assert_link_to "$HOME/$code/settings.json" "$repo/stow/vscode/Library/Application Support/Code/User/settings.json"
       assert_link_to "$HOME/.config/nvim" "$repo/stow/nvim/.config/nvim"
-      [ "$(find "$HOME" -type l | wc -l)" -eq 15 ]
+      [ "$(find "$HOME" -type l | wc -l)" -eq 17 ]
       [ "$(cat "$HOME"/.bashrc.dotfiles-backup-*)" = keep ]
       if [[ "$pass" == first ]]; then before=$(home_snapshot); else [ "$before" = "$(home_snapshot)" ]; fi
     done

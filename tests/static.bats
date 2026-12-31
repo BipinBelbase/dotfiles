@@ -142,8 +142,8 @@ PY
     [[ "$src" == stow/* && -e "$src" ]]
   done < packages/links.txt
   for platform in mac linux; do
-    count=15
-    if [[ "$platform" == mac ]]; then count=17; fi
+    count=17
+    if [[ "$platform" == mac ]]; then count=19; fi
     [ "$(grep -E "^($platform|both)[|]" packages/links.txt | cut -d'|' -f2 | sort -u | wc -l)" -eq "$count" ]
   done
 }

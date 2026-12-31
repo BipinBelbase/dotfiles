@@ -44,6 +44,7 @@ module_links() {
     wm) module_links yabai; module_links skhd ;;
     bash) printf '%s\n' '.bashrc|stow/bash/.bashrc' ;;
     ideavim) printf '%s\n' '.ideavimrc|stow/ideavim/.ideavimrc' ;;
+    ai) printf '%s\n' '.claude/CLAUDE.md|stow/ai/rules.md' '.codex/AGENTS.md|stow/ai/rules.md' ;;
     vscode) printf '%s\n' \
       'Library/Application Support/Code/User/settings.json|stow/vscode/Library/Application Support/Code/User/settings.json' \
       'Library/Application Support/Code/User/keybindings.json|stow/vscode/Library/Application Support/Code/User/keybindings.json' ;;
@@ -101,7 +102,7 @@ module_links() {
 }
 
 @test "--module links exactly that module's configs, for every module" {
-  for module in zsh nvim tmux ghostty yabai skhd wm bash ideavim vscode; do
+  for module in zsh nvim tmux ghostty yabai skhd wm bash ideavim vscode ai; do
     rm -rf "$HOME/.config" "$HOME/.local" "$HOME/Library"
     find "$HOME" -maxdepth 1 -name '.*' -exec rm -rf {} +
 

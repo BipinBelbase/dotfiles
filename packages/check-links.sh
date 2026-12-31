@@ -3,7 +3,7 @@
 check_links_inventory() {
     local root="$1" inventory="$1/packages/links.txt" platform dest src
     [[ -f "$inventory" && ! -L "$inventory" ]] || return 1
-    [[ "$(cksum < "$inventory" | awk '{print $1, $2}')" == "1420530766 1642" ]] || return 1
+    [[ "$(cksum < "$inventory" | awk '{print $1, $2}')" == "1178748670 1721" ]] || return 1
     while IFS='|' read -r platform dest src; do
         [[ -n "$platform" && -n "$dest" && -e "$root/$src" ]] || return 1
         case "$src" in

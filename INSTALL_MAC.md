@@ -28,7 +28,7 @@ command to link the module. The app and its dependencies must already exist.
 ```
 
 Replace `nvim` with `zsh`, `tmux`, `ghostty`, `yabai`, `skhd`, `wm`,
-`bash`, `ideavim`, or `vscode` as needed. The installer skips links that
+`bash`, `ideavim`, `vscode`, or `ai` as needed. The installer skips links that
 already resolve correctly and moves conflicts to timestamped backups.
 Inspect the backup before retrying a failed link operation. VS Code is
 opt-in on Mac. Raycast imports are manual. Leave ServBay's

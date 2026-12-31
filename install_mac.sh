@@ -42,6 +42,7 @@ MODULES=(
     wm ".config/skhd|.skhdrc|.config/yabai|.yabairc"
     bash ".bashrc"
     ideavim ".ideavimrc"
+    ai ".claude/CLAUDE.md|.codex/AGENTS.md"
     vscode "Library/Application Support/Code/User/settings.json|Library/Application Support/Code/User/keybindings.json"
 )
 
@@ -82,7 +83,7 @@ Usage: ./install_mac.sh [options]
 Options:
   --check             Report link and dependency state without installing.
   --module=NAME       Link only one module: zsh, nvim, tmux, ghostty,
-                      yabai, skhd, wm, bash, ideavim, vscode.
+                      yabai, skhd, wm, bash, ideavim, vscode, ai.
   --dry-run           Preview the full setup without applying changes.
   --slow              Play the banners with their original pauses
                       (or set DOTFILES_SLOW=true). Default is fast.

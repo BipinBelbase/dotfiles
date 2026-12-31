@@ -26,3 +26,5 @@ linux|.config/ghostty/config|stow/linux-ghostty/.config/ghostty/config
 linux|.config/Code/User/settings.json|stow/vscode/Library/Application Support/Code/User/settings.json
 linux|.config/Code/User/keybindings.json|stow/vscode/Library/Application Support/Code/User/keybindings.json
 linux|.config/Code/User/tasks.json|stow/vscode/Library/Application Support/Code/User/tasks.json
+both|.claude/CLAUDE.md|stow/ai/rules.md
+both|.codex/AGENTS.md|stow/ai/rules.md
