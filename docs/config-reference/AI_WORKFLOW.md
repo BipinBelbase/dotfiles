@@ -1,12 +1,12 @@
 # On-demand AI coding in Neovim
 
-**Candidate on `herbie/ai-workflow`.** The [key guide](../../stow/nvim/.config/nvim/REFERENCE.md#on-demand-ai) describes the implemented native CLI fallback. The original proposal below records the trial criteria. This branch has no CodeCompanion dependency, ACP package, installer change or new completion source.
+**Available and opt-in.** The [key guide](../../stow/nvim/.config/nvim/REFERENCE.md#on-demand-ai) describes the implemented native CLI fallback. The original proposal below records the trial criteria. It has no CodeCompanion dependency, ACP package, installer change or new completion source.
 
 ## Trial result
 
 In an isolated Neovim 0.12.7 session, CodeCompanion [v20.7.0](https://github.com/olimorris/codecompanion.nvim/tree/c3b0ce282c6610a496fd726b3315cdbef1d50287) ran with its mock ACP connection. An explain-only request allowed a mock agent to change the temporary copy. The plugin dropped out-of-range edits but put the selected edits into the source buffer before review. Rejection restored unsaved lines. Its [inline permission handler](https://github.com/olimorris/codecompanion.nvim/blob/v20.7.0/lua/codecompanion/interactions/inline/adapters/acp.lua#L235-L255) granted mock read, search and fetch requests automatically. The trial stopped there. The tagged [Codex adapter](https://github.com/olimorris/codecompanion.nvim/blob/v20.7.0/lua/codecompanion/adapters/acp/codex.lua) also defaults to API-key auth. The [Claude adapter's trust warning](https://github.com/agentclientprotocol/claude-agent-acp#trusted-folders) rules it out for this setup.
 
-## Before using the candidate
+## Before using it
 
 - Use a separate checkout and a disposable worktree. Keep the live dotfiles checkout on main. Use the existing signed-in CLIs and [shared instructions](../../stow/ai/rules.md). Project instructions take precedence. No setup script, plugin sync, adapter or new key is required by these changes.
 - Check the account, subscription limits, overage settings, installed flags and effective project rules yourself. Cancel if a credential helper, API billing, automatic permissions, hooks or MCP servers are active or uncertain. Native settings and managed policies vary. The helper cannot audit them or guarantee a provider's billing. A login check verifies a method, never the remaining allowance. The CLI may still read its own instructions and retain local data.
