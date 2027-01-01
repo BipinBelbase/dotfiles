@@ -39,6 +39,15 @@ Space j/k (N) | Next/previous diagnostic | <leader>j,<leader>k
 Ctrl+arrows (N) | Resize split by two | <C-Up>,<C-Down>,<C-Left>,<C-Right>
 Space c u | Toggle UndoTree | plugin:<leader>cu
 Space r r | Save and run current file in float | <leader>rr
+Space a s | Choose Codex or Claude for new requests | plugin:<leader>as
+Space a e (N/V) | Explain or plan a refactor of this file or selected lines | plugin:<leader>ae
+Space a e (plan) | Approve plan and request a replacement | <leader>ae
+Space a y / Space a n (review) | Accept or reject displayed hunk | <leader>ay,<leader>an
+Space a j / Space a k (review) | Next or previous pending hunk | <leader>aj,<leader>ak
+Space a a / Space a c | Toggle AI chat or project agent | plugin:<leader>aa,plugin:<leader>ac
+Space a r | Review Git changes since clean agent start | plugin:<leader>ar
+Space a x (AI float) | Stop request, review or native terminal | <leader>ax
+q (AI float, N) | Hide live terminal, cancel request or close review | q
 Space t t | Open floating shell | <leader>tt
 Space r l | Start a detached live-server session | <leader>rl
 Ctrl+backslash then Ctrl+n | Leave terminal input; q closes shell float |

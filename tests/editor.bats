@@ -142,3 +142,12 @@ LUA
   run nvim --headless -u NONE -i NONE -l "$SANDBOX/check.lua" "$REPO_ROOT" "$SANDBOX"
   assert_status 0
 }
+
+@test "Neovim on-demand AI uses explicit scopes, guarded review and isolated native terminals" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.12") | cquit | endif' -c qa || skip "needs Neovim 0.12"
+  run env -u CODEX_HOME -u CLAUDE_CONFIG_DIR nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_ai.lua"
+  assert_status 0
+}

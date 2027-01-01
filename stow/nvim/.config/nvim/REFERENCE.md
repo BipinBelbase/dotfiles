@@ -51,6 +51,22 @@ Reviewed against Neovim 0.12.5 and the locally installed LazyVim revision `99970
 5. For a small supported file, **Space r r** saves and runs it. Python uses `uv run` in a project with `uv.lock`, then the nearest `.venv`, then `python3`. Pyright reads the same `.venv`, so packages installed there are not marked as missing; `Space c v` picks another environment. Press Ctrl+\ then Ctrl+n to leave Terminal mode, then q to close the runner float (after checking the output). For an actual project, run its normal test/build command in a tmux pane or terminal.
 6. Use **Space D b**, then **Space D c** when you need a breakpoint and debugger.
 
+## On-demand AI
+
+Type normally for the same Blink list. AI stays idle until you ask. With Neovim 0.12, open a saved file and press **Space a** for the existing rounded Which-Key list.
+
+| Action | Keys |
+| --- | --- |
+| Choose your signed-in CLI | **Space a s** shows the current choice. Select `codex` or `claude`. Switching sends nothing. |
+| Learn | Select a function with **V** or leave the whole file in scope. **Space a e** → **Explain only** → ask “How is this dependency resolved?” Check the provider and scope before confirming. **q** closes the answer. |
+| Refactor | **Space a e** → **Plan refactor**. Read the structure and risks. **q** cancels. **Space a e** in the plan requests a replacement after a second confirmation. |
+| Review one change | Read `-` old and `+` new lines. **Space a j/k** moves forward/back, **Space a y/n** accepts/rejects just that hunk. **Space a x** or **q** drops the rest. Accepted lines stay unsaved. Use **u** to undo or **Space f s** to save. |
+| Chat or work on the project | **Space a a** opens a restricted chat. **Space a c** opens a coding terminal in a clean Git worktree. Type your own prompt. The agent can write before review. |
+| Hide, resume or stop | In a terminal press **Ctrl+\\** then **Ctrl+n**. **q** hides it. Repeat the opening shortcut in that project with that provider to resume. **Space a x** stops the local job. In a pending ask, **Space a x** or **q** cancels it. |
+| Inspect project changes | **Space a r** shows status and the tracked diff from the first clean agent start in this Neovim session. **q** closes. Use **Space g g** for normal Git work. |
+
+**Check before sending.** Visual mode limits replacements to whole selected lines. Both requests share the entire current buffer including unsaved text. Only confirm for a trusted project without sensitive text, extra billing, configured hooks or MCP servers. Review [the provider checks and limitations](../../../../docs/config-reference/AI_WORKFLOW.md) first. On a failure check the native CLI in **Space t t** or pick the other provider and ask again. Nothing retries or forwards the conversation.
+
 ## Remember the three layers
 
 | What you are controlling | Keys |

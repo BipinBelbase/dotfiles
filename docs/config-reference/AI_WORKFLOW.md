@@ -1,18 +1,40 @@
-# On-demand AI coding in Neovim — implementation plan
+# On-demand AI coding in Neovim
 
-Status: **plan only, no runtime changes**. Audited base: `a44696ddface3557979a3cf4b27954a49e315ec0` (main). Branch: `herbie/ai-workflow`. Recheck main and the final Mac verification before integration. Do not switch the live symlinked checkout.
+**Candidate on `herbie/ai-workflow`.** The [key guide](../../stow/nvim/.config/nvim/REFERENCE.md#on-demand-ai) describes the implemented native CLI fallback. The original proposal below records the trial criteria. This branch has no CodeCompanion dependency, ACP package, installer change or new completion source.
 
-## Goal
+## Trial result
+
+In an isolated Neovim 0.12.7 session, CodeCompanion [v20.7.0](https://github.com/olimorris/codecompanion.nvim/tree/c3b0ce282c6610a496fd726b3315cdbef1d50287) ran with its mock ACP connection. An explain-only request allowed a mock agent to change the temporary copy. The plugin dropped out-of-range edits but put the selected edits into the source buffer before review. Rejection restored unsaved lines. Its [inline permission handler](https://github.com/olimorris/codecompanion.nvim/blob/v20.7.0/lua/codecompanion/interactions/inline/adapters/acp.lua#L235-L255) granted mock read, search and fetch requests automatically. The trial stopped there. The tagged [Codex adapter](https://github.com/olimorris/codecompanion.nvim/blob/v20.7.0/lua/codecompanion/adapters/acp/codex.lua) also defaults to API-key auth. The [Claude adapter's trust warning](https://github.com/agentclientprotocol/claude-agent-acp#trusted-folders) rules it out for this setup.
+
+## Before using the candidate
+
+- Use a separate checkout and a disposable worktree. Keep the live dotfiles checkout on main. Use the existing signed-in CLIs and [shared instructions](../../stow/ai/rules.md). Project instructions take precedence. No setup script, plugin sync, adapter or new key is required by these changes.
+- Check the account, subscription limits, overage settings, installed flags and effective project rules yourself. Cancel if a credential helper, API billing, automatic permissions, hooks or MCP servers are active or uncertain. Native settings and managed policies vary. The helper cannot audit them or guarantee a provider's billing. A login check verifies a method, never the remaining allowance. The CLI may still read its own instructions and retain local data.
+- The editor stores only your chosen CLI name in `stdpath("state")/ai-provider`. It launches with a small environment allowlist and declines custom provider homes. Login, installation and account changes stay in your own terminal. Missing tools, unexpected login results or failed requests require manual action. After a quota error, use **Space a s** and explicitly send a new prompt or a short handoff with task, changed files, tests and next step.
+- [Codex](https://developers.openai.com/codex/cli/reference/) must report ChatGPT via `codex login status`. A one-shot ask uses `exec` with user config disabled, ephemeral mode and the same automatic [credential storage](https://developers.openai.com/codex/auth/#credential-storage) selection for its status check and request. Verify the intended account if Keychain and file logins differ. The interactive CLI uses its normal store. Chat and ask use a read-only sandbox with shell, subagents, image tools and web search disabled. A standalone file uses its directory. Codex may decline outside a Git repository. The helper never marks a directory trusted.
+- [Claude Code](https://code.claude.com/docs/en/cli-reference) must report a `claude.ai` sign-in via `claude auth status`. Ask uses [personal CLI print mode](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan) with session persistence off. Chat and ask disable built-in tools. Claude loads user settings with hooks disabled and strict MCP selection. Project settings and scoped rules may be unavailable. If a required project policy is missing, cancel and use the native CLI directly.
+- Only approve files safe to share in full. Git ignore patterns and some common sensitive filenames are blocked. This is not a secret scanner. A proposal must parse as an array of lines. Invalid output, a changed buffer or a provider switch cancels application. There is no accept-all action. Stopping a local job discards pending output but cannot retract data already sent.
+- Native agent sessions are keyed by real worktree root, provider and role. Use a fresh, clean worktree for project edits. Review covers on-disk changes since the first clean HEAD in this editor session, including any unrelated edits since then. It lists untracked names, omits ignored files and leaves nested submodule changes for separate review. Open another worktree separately. Restarting Neovim loses the in-memory baseline. The helper never stages, commits, pushes or rolls anything back.
+
+## Checks before integration
+
+Run `tests/run.sh --filter 'Neovim on-demand'` with Neovim 0.12 and Git, then `tests/run.sh`. The focused case uses disposable projects and fake CLI executables. The Mac gate still requires physical key, login, permission, cancellation, UI and timing checks on each installed provider. In the Linux fixture both versions loaded the signature plugin's Insert Ctrl+n binding when the mock language server attached after Blink. Verify both load orders on the Mac.
+
+## Original proposal
+
+Original status at `c14b895`: **plan only, no runtime changes**. Audited base: `a44696ddface3557979a3cf4b27954a49e315ec0` (main). Branch: `herbie/ai-workflow`. Recheck main and the final Mac verification before integration. Do not switch the live symlinked checkout.
+
+### Goal
 
 Keep the current fast, manually controlled terminal/editor workflow. Add one optional AI interface for asking, editing selected code, working on whole projects and reviewing changes, with both existing Codex and Claude CLI subscriptions. AI must never start, suggest, send, index or edit code solely because the editor opens or the user types. Prefer the smallest implementation with clear, visible controls. No additional paid API, new launcher, duplicate picker, assistant-specific completion engine, or speculative productivity tuning.
 
-## Existing behavior: preserve exactly
+### Existing behavior: preserve exactly
 
 The current [editor spec](../../stow/nvim/.config/nvim/lua/plugins/editor.lua) uses Blink with preset `none`, `ghost_text.enabled=false`, `preselect=false`, `auto_insert=false`, `documentation.auto_show=false`, rounded opaque completion/documentation/signature windows and label/description plus kind icon/kind columns. Ctrl+n/p selects, Ctrl+y accepts, Ctrl+e cancels and Ctrl+Space has no Blink action. This is ordinary language-server/path/snippet/buffer completion, not AI. Do not add an AI source or modify these settings (including inherited command-line behavior). Ctrl+k in Normal toggles signature help; Ctrl+y in Normal redoes. Preserve insert, visual, normal, terminal and command-line behavior.
 
 Keep all existing mappings and appearance: `Space f f`, `Space /`, `Space s k`, `Space ?`, Harpoon, `Space r r`, `Space r s`, `Space t t`, mini.diff / Git, LazyGit, clipboard, normal refactoring and diagnostics. Keep `gr` (references), native `ga`, ordinary y/n/q/u and tmux/Zsh/Ghostty keys. Keep existing colors, Which-Key, floating-window borders, no sidebar by default. Do not reopen unrelated IdeaVim, Harpoon or desktop work. See the [current Neovim guide](../../stow/nvim/.config/nvim/REFERENCE.md) and [mapping inventory](../../stow/nvim/.config/nvim/docs/reference-keymap-inventory.md). Dated reference snapshots are not a substitute for live maps.
 
-## Intended actions and appearance
+### Intended actions and appearance
 
 Press Space then a and use the existing compact rounded Which-Key list (not a second launcher):
 
@@ -35,7 +57,7 @@ Press Space then a and use the existing compact rounded Which-Key list (not a se
 
 These are candidate bindings, not already implemented. Check all modes and available filetypes for conflicts before adding anything; an existing mapping wins. Match the existing rounded, opaque style without changing the global theme. Do not alter existing completion boxes.
 
-## Technical choice and constraints
+### Technical choice and constraints
 
 Use [CodeCompanion.nvim v20.7.0](https://github.com/olimorris/codecompanion.nvim/releases/tag/v20.7.0) as a single pinned trial, requiring Neovim 0.12. [Tagged inline behavior](https://github.com/olimorris/codecompanion.nvim/blob/v20.7.0/doc/usage/inline.md) supports ACP Codex and Claude, visual selection, temporary ACP buffer copy and diff; actual behavior must be tested. It brings edits back into a buffer for review; do not claim an untouched original buffer or transactional approval if the runtime does otherwise. Reject/save/undo semantics and selection boundaries are release acceptance gates. If required safeguards cannot be met without a large custom wrapper, keep native CLI + existing Git tools and stop the plugin trial.
 
@@ -43,7 +65,7 @@ Use native Codex and Claude CLIs for project work; ACP inline/chat for each only
 
 Use the existing [shared AI rules](../../stow/ai/rules.md) linked to Codex and Claude, with project rules taking precedence. Do not duplicate rules or overwrite personal configurations. No blanket trust, `--yolo`, automatic MCP/hook execution, implicit clipboard inclusion or automatic network requests. AI context is sent only by a deliberate prompt; warn for sensitive buffers and do not include unrelated files/secrets/ignored data. Native agents may request more context and tool actions; keep normal prompts and sandbox/permission settings.
 
-## Implementation steps and boundary
+### Implementation steps and boundary
 
 1. Verify the source base and read AGENTS.md, CONTRIBUTING.md, Neovim reference, keymaps, editor/UI/LSP specs, lockfile, shared AI rules, package and link inventory. Read pinned plugin source rather than assume the latest docs match. Record exact installed versions. Check current main and branch diffs; do not discard anyone's work. Use an independent clone/worktree with temporary HOME, XDG config/data/state/cache and private tmux socket. Never change the live links, packages, sessions or backups. No CI requests or merge until authorized.
 2. Capture a baseline of existing mappings (including Normal/Insert/Visual/operator/terminal/command-line and LSP-local), Blink merged options, Which-Key style and startup. Use available tested dependencies; if missing, record blocked instead of touching live packages. Run relevant existing tests on the same isolated environment before modifications.
@@ -52,7 +74,7 @@ Use the existing [shared AI rules](../../stow/ai/rules.md) linked to Codex and C
 5. Add existing shortcut-catalog entries and one concise user help section in the Neovim reference; demonstrate normal editing, choose provider, explain, review/reject, resume, stop, and recover. No new search engine. Document any required package installation separately for approval, optional/manual availability, no installer rerun.
 6. Add focused regression tests, run baseline and candidate under comparable conditions, then test full suite. Report passed/failed/skipped and why; baseline failures do not become passes. Real Mac trial (physical keyboard, installed authentication, UI and timings) is a separate gate. Report exact files and change reasons. Push only to this candidate branch; no push to main, no merge/deletion, no package purchase/installation or live changes. A plan-only commit requires no runtime test claim.
 
-## Acceptance checklist
+### Acceptance checklist
 
 | Test | Required result |
 |---|---|
@@ -69,6 +91,6 @@ Use the existing [shared AI rules](../../stow/ai/rules.md) linked to Codex and C
 | Existing workflow smoke tests | Harpoon, Space rr, normal refactor, Git diff, Which-Key, shortcut search, Ctrl+F/R and tmux still behave like baseline |
 | Real Mac | Test with disposable config/worktree and authorized local providers. Actual keyboard/UI, cancellation, permissions, no auto-activity, startup and per-provider results. Mark untested if Mac unavailable. |
 
-## Decision
+### Decision
 
 Use it only if it saves a real context switch or makes reviews safer than opening the native CLI in tmux. Remove the candidate plugin if it fails that bar. Existing workflow is the fallback; there is no requirement to adopt AI while learning or to use it for every task.
