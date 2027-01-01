@@ -238,6 +238,13 @@ local function terminal(key, root)
     vim.cmd.stopinsert()
     keys("q")
     assert(api.nvim_buf_is_valid(buf))
+    -- Double Esc hides from typing mode and leaves the job running.
+    keys(key)
+    local hide = fn.maparg("<Esc><Esc>", "t", false, true)
+    assert(hide.buffer == 1, "double Esc must hide only AI terminals")
+    hide.callback()
+    vim.cmd.stopinsert()
+    assert(fn.bufwinid(buf) == -1 and fn.jobwait({ vim.b[buf].terminal_job_id }, 0)[1] == -1)
     return buf
 end
 write("mcp", '[{"name":"configured"}]')
@@ -270,7 +277,11 @@ local function layouts(buf)
         keys(" aw")
         check(false)
     end
+    keys("q")
+    -- A hidden chat reopens in the other layout.
     keys(" aw")
+    vim.cmd.stopinsert()
+    check(true)
     keys("q")
     assert(api.nvim_get_current_win() == origin and vim.deep_equal(before, api.nvim_list_wins()))
     keys(" aa")

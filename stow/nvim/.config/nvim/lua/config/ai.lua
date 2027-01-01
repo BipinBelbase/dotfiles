@@ -203,7 +203,7 @@ api.nvim_create_autocmd("VimLeavePre", {
     end,
 })
 
-local terminal_help = "Ctrl-\\ Ctrl-n then q hide • Space a x stop"
+local terminal_help = "Esc Esc hide • Ctrl-\\ Ctrl-n then Space a x stop"
 local function layout(session)
     if session.side and vim.o.columns >= 100 then
         return { split = "right", win = -1, width = math.min(80, math.floor(vim.o.columns * 0.4)), style = "minimal" }
@@ -215,10 +215,25 @@ local function show(session)
     local origin = api.nvim_get_current_win()
     local win = api.nvim_open_win(session.buf, true, layout(session))
     vim.wo[win].winblend = 0
-    vim.keymap.set("n", "q", function()
+    local function hide()
+        vim.cmd.stopinsert()
         api.nvim_win_hide(win)
         if api.nvim_win_is_valid(origin) then api.nvim_set_current_win(origin) end
-    end, { buffer = session.buf, desc = "Hide AI terminal" })
+    end
+    vim.keymap.set("n", "q", hide, { buffer = session.buf, desc = "Hide AI terminal" })
+    vim.keymap.set("t", "<Esc><Esc>", hide, { buffer = session.buf, desc = "Hide AI terminal" })
+end
+
+-- One Esc must still reach the CLI quickly, so wait only briefly for the second.
+local function quick_escape(buf)
+    api.nvim_create_autocmd("TermEnter", { buffer = buf, callback = function()
+        local saved = vim.o.timeoutlen
+        vim.o.timeoutlen = 250
+        -- Hiding can change the current buffer first, so do not match on buffer here.
+        api.nvim_create_autocmd("TermLeave", { once = true, callback = function()
+            vim.o.timeoutlen = saved
+        end })
+    end })
 end
 
 function M.toggle_layout()
@@ -228,11 +243,17 @@ function M.toggle_layout()
     local chat = name and sessions[root .. "\n" .. name .. " chat"]
     if not chat or not running[chat.buf] then return warn("Open chat with Space a i first") end
     local win = fn.bufwinid(chat.buf)
-    if win == -1 then return warn("Resume chat with Space a i first") end
-    if vim.o.columns < 100 and api.nvim_win_get_config(win).relative ~= "" then
+    local hidden = win == -1
+    local side
+    if hidden then side = not chat.side else side = api.nvim_win_get_config(win).relative ~= "" end
+    if side and vim.o.columns < 100 then
         return warn("Side chat needs at least 100 columns")
     end
-    chat.side = api.nvim_win_get_config(win).relative ~= ""
+    chat.side = side
+    if hidden then
+        show(chat)
+        return vim.cmd.startinsert()
+    end
     api.nvim_win_set_config(win, layout(chat))
 end
 
@@ -282,6 +303,7 @@ function M.terminal(kind)
     vim.b[buf].ai_root = root
     local session = { buf = buf, name = provider, title = title }
     if kind == "chat" then vim.b[buf].ai_chat_provider = provider end
+    quick_escape(buf)
     opts.term = true
     opts.on_exit = function()
         running[buf], sessions[key] = nil, nil
