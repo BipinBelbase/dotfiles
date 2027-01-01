@@ -82,6 +82,9 @@ Space c f | Format document or selection (inherited) |
 Space c v | Select Python environment if available (inherited) |
 Space x x / Space x X | Workspace/current buffer diagnostics (inherited) |
 [d / ]d / [e / ]e | Previous/next diagnostic or error (inherited) |
+Space g d | Check changed files, old and new side by side, one after another | <leader>gd
+y / n (side-by-side check, N/V) | Keep the change or selected lines / put the old ones back |
+i / u / q / Q (side-by-side check) | Edit / undo last answer / next file / stop |
 Space g g / Space g G | Lazygit: root/current directory (inherited) |
 Space g c / Space g l | Commit history (inherited) |
 Space g o / [h / ]h | Toggle mini.diff overlay/previous/next hunk (inherited) |

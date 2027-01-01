@@ -379,3 +379,39 @@ end, { silent = true, noremap = true, desc = "Toggle LSP Signature" })
 vim.keymap.set("n", "<leader>e", function()
     Snacks.picker.explorer()
 end, { desc = "Open Snacks Explorer" })
+
+-- Check changed files with old and new side by side, whoever wrote them.
+-- Git's own difftool does the work. These settings reach only programs started
+-- from this Neovim, so Ctrl+t in Lazygit gets the same keys.
+if not vim.env.GIT_CONFIG_COUNT then
+    local script = vim.fn.shellescape(vim.fn.stdpath("config") .. "/review.vim")
+    local settings = {
+        ["diff.tool"] = "sidebyside",
+        ["difftool.prompt"] = "false",
+        ["difftool.trustExitCode"] = "true",
+        -- Lazygit passes two folders when a folder row is selected.
+        ["difftool.sidebyside.cmd"] = 'if [ -d "$LOCAL" ]; then echo "Choose one file, or use Space g d for all."; '
+            .. 'else nvim -n -d "$LOCAL" "$REMOTE" -S ' .. script .. "; fi",
+    }
+    local count = 0
+    for key, value in pairs(settings) do
+        vim.env["GIT_CONFIG_KEY_" .. count], vim.env["GIT_CONFIG_VALUE_" .. count] = key, value
+        count = count + 1
+    end
+    vim.env.GIT_CONFIG_COUNT = tostring(count)
+end
+
+vim.keymap.set("n", "<leader>gd", function()
+    for _, buf in ipairs(vim.fn.getbufinfo({ bufmodified = 1 })) do
+        if vim.bo[buf.bufnr].buftype == "" then
+            return vim.notify("Save your files first (:wa)", vim.log.levels.WARN)
+        end
+    end
+    local changed = vim.system({ "git", "diff", "--name-only", "--diff-filter=M" }, { text = true }):wait()
+    if changed.code ~= 0 then return vim.notify("Open a file in a Git project first", vim.log.levels.WARN) end
+    if changed.stdout == "" then return vim.notify("No changed files to check") end
+    -- Git exits with 128 when Q stops the check. That is not an error here.
+    Snacks.terminal.open({ "sh", "-c", "git difftool --diff-filter=M || [ $? -eq 128 ]" }, {
+        win = { position = "float", width = 0, height = 0, border = "none" },
+    })
+end, { desc = "Diff old/new, yes or no" })

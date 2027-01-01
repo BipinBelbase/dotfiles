@@ -227,3 +227,71 @@ LUA
   run nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_completion.lua"
   assert_status 0
 }
+
+# review_keys KEYS: run Git's difftool on every changed file and press KEYS in each.
+review_keys() {
+  rm -f "$SANDBOX/open" "$SANDBOX/errors" "$SANDBOX/seen"
+  REVIEW_KEYS=$1 git -C "$project" -c diff.tool=t -c difftool.prompt=false -c difftool.trustExitCode=true \
+    -c "difftool.t.cmd=nvim --headless -u NONE -i NONE -n -d \"\$LOCAL\" \"\$REMOTE\" -S '$REPO_ROOT/stow/nvim/.config/nvim/review.vim' -S '$REPO_ROOT/tests/nvim_review.vim'" \
+    difftool --diff-filter=M </dev/null >/dev/null 2>&1 || true
+  [[ ! -e $SANDBOX/errors ]] || { cat "$SANDBOX/errors"; return 1; }
+}
+
+@test "Neovim side-by-side check answers changes and lines, undoes, closes itself and never stages" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.10") | cquit | endif' -c qa || skip "needs Neovim 0.10"
+  project="$SANDBOX/my project"
+  mkdir -p "$project/sub dir"
+  file="$project/sub dir/a.txt"
+  git -C "$project" init -q
+  printf '%s\n' 1 2 3 4 5 6 7 8 >"$file"
+  cp "$file" "$SANDBOX/old"
+  git -C "$project" add .
+  git -C "$project" -c user.name=T -c user.email=t@example.invalid commit -qm base
+
+  # No to everything restores the file, for edits, removals and additions anywhere.
+  for new in "X 2 3 4 5 6 7 8" "3 4 5 6 7 8" "1 2 3 4 5 6" "1 2 7 8" "0 1 2 3 4 5 6 7 8" \
+    "1 2 3 4 5 6 7 8 9" "1 2 3 x 4 5 6 7 8" "X 2 3 5 6 7 y 8 9"; do
+    tr ' ' '\n' <<<"$new" >"$file"
+    review_keys nnnn
+    cmp "$file" "$SANDBOX/old" || { echo "not restored: $new"; return 1; }
+    [[ ! -e $SANDBOX/open ]] || { echo "stayed open after no: $new"; return 1; }
+    tr ' ' '\n' <<<"$new" >"$file"
+    cp "$file" "$SANDBOX/new"
+    review_keys yyyy
+    cmp "$file" "$SANDBOX/new" || { echo "yes changed the file: $new"; return 1; }
+    [[ ! -e $SANDBOX/open ]] || { echo "stayed open after yes: $new"; return 1; }
+  done
+
+  check() { # NEW KEYS EXPECTED open|closed
+    tr ' ' '\n' <<<"$1" >"$file"
+    review_keys "$2"
+    [[ $(paste -sd' ' "$file") == "$3" ]] || { echo "$1 + $2 gave: $(paste -sd' ' "$file")"; return 1; }
+    if [[ $4 == open ]]; then [[ -e $SANDBOX/open ]]; else [[ ! -e $SANDBOX/open ]]; fi || { echo "$1 + $2 not $4"; return 1; }
+  }
+  check "A 2 3 4 B 6 7 C" yny "A 2 3 4 5 6 7 C" closed
+  check "1 A B C 5 6 7 8" '3G\<Esc>Vn' "1 A 3 C 5 6 7 8" open
+  check "1 A B C 5 6 7 8" '3G\<Esc>Vny2Gyy' "1 A 3 C 5 6 7 8" closed
+  check "A 2 3 4 B 6 7 8" nu "A 2 3 4 B 6 7 8" open
+  check "A 2 3 4 B 6 7 8" yuuu "A 2 3 4 B 6 7 8" open
+  check "A 2 3 4 B 6 7 8" 'AZ\<Esc>u' "A 2 3 4 B 6 7 8" open
+  check "A 2 3 4 B 6 7 8" 'AZ\<Esc>yy' "AZ 2 3 4 B 6 7 8" closed
+  # A skipped change above comes back after the last one.
+  check "A 2 3 4 B 6 7 8" 'Gkkknn' "1 2 3 4 5 6 7 8" closed
+
+  # Each changed file opens in turn. Q stops and keeps the rest untouched.
+  printf 'one\n' >"$project/b.txt"
+  git -C "$project" add b.txt
+  printf 'ONE\n' >"$project/b.txt"
+  printf '%s\n' A 2 3 4 5 6 7 8 >"$file"
+  staged=$(git -C "$project" ls-files -s)
+  review_keys Q
+  [[ $(cat "$project/b.txt") == ONE && $(head -1 "$file") == A && ! -e $SANDBOX/open ]] || return 1
+  [[ $(wc -l <"$SANDBOX/seen") -eq 1 ]] || { echo "Q opened the next file"; return 1; }
+  review_keys n
+  [[ $(wc -l <"$SANDBOX/seen") -eq 2 ]] || { echo "the next file did not open"; return 1; }
+  [[ $(cat "$project/b.txt") == one && $(head -1 "$file") == 1 ]] || return 1
+  [[ $(git -C "$project" ls-files -s) == "$staged" ]] || return 1
+}

@@ -51,6 +51,19 @@ Reviewed against Neovim 0.12.5 and the locally installed LazyVim revision `99970
 5. For a small supported file, **Space r r** saves and runs it. Python uses `uv run` in a project with `uv.lock`, then the nearest `.venv`, then `python3`. Pyright reads the same `.venv`, so packages installed there are not marked as missing; `Space c v` picks another environment. Press Ctrl+\ then Ctrl+n to leave Terminal mode, then q to close the runner float (after checking the output). For an actual project, run its normal test/build command in a tmux pane or terminal.
 6. Use **Space D b**, then **Space D c** when you need a breakpoint and debugger.
 
+## Check changes side by side
+
+After Claude, Codex or you change files, press **Space g d**. Git's version is on the left and your file on the right. It works for any tool because it only compares files.
+
+| Key | Action |
+| --- | --- |
+| **y** / **n** | Keep this change / put the old lines back, then jump to the next. Select lines with **V** first to answer for only those. |
+| **i** | Edit the new side. Press **y** afterwards to keep your version. |
+| **u** | Undo your last answer or typing in this file |
+| **q** / **Q** | Save and go to the next file / save and stop |
+
+A file closes once every change has an answer, and the next one opens. **Space g g**, then **Ctrl+t** opens the same view for one file in Lazygit. Old means the last staged or committed version, so commit before asking an AI for changes. Nothing is staged for you. Unanswered changes stay in the file and show again next time. So do changes you kept, until you stage or commit them. New and deleted files do not appear here, so check those in Lazygit.
+
 ## On-demand AI
 
 Type normally for the same Blink list. AI stays idle until you ask. With Neovim 0.12, open a saved file and press **Space a** for the existing rounded Which-Key list.
