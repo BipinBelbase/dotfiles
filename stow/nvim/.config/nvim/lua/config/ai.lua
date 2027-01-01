@@ -104,7 +104,11 @@ local function native(root, name, action)
         cmd = { exe, "--disable", "hooks", "--disable", "plugins", "--disable", "apps",
             "-c", 'model_provider="openai"', "-c", 'approvals_reviewer="user"',
             "-c", 'web_search="disabled"', "--ask-for-approval", "on-request" }
-        if action ~= "agent" then
+        if action == "chat" then
+            vim.list_extend(cmd, { "--sandbox", "workspace-write",
+                "--disable", "view_image", "--disable", "image_generation", "--disable", "memories",
+                "--disable", "multi_agent", "--disable", "multi_agent_v2", "-c", "agents.enabled=false" })
+        elseif action == "ask" then
             vim.list_extend(cmd, { "--sandbox", "read-only", "--disable", "shell_tool",
                 "--disable", "view_image", "--disable", "image_generation", "--disable", "memories",
                 "--disable", "multi_agent", "--disable", "multi_agent_v2", "-c", "agents.enabled=false" })
@@ -128,7 +132,13 @@ local function native(root, name, action)
                 precomputeCompactionEnabled = false, awaySummaryEnabled = false,
             }),
             "--permission-mode", "default", "--disallowedTools", "mcp__*" }
-        if action ~= "agent" then vim.list_extend(cmd, { "--tools", "", "--disable-slash-commands" }) end
+        if action == "chat" then
+            -- Keep Claude's normal permission prompts for edits and shell commands.
+            vim.list_extend(cmd, { "--tools", "Read,Write,Edit,Glob,Grep,Bash", "--disable-slash-commands" })
+        elseif action == "ask" then
+            -- Selected-code requests return a proposal for explicit review in Neovim.
+            vim.list_extend(cmd, { "--tools", "Read,Glob,Grep", "--disable-slash-commands" })
+        end
         if action == "ask" then vim.list_extend(cmd, { "-p", "--no-session-persistence" }) end
     end
     return cmd, options
