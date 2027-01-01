@@ -140,13 +140,17 @@ local function confirm(name, action, scope)
     return fn.confirm(prompt, "&Cancel\n&Yes", 1) == 2
 end
 
-local function float(buf, title, help)
+local function float_config(title, help)
     local w, h = math.floor(vim.o.columns * 0.85), math.floor(vim.o.lines * 0.7)
-    local win = api.nvim_open_win(buf, true, {
+    return {
         relative = "editor", style = "minimal", border = "rounded", title = " " .. title .. " ",
         footer = " " .. help .. " ", width = w, height = h,
         row = math.floor((vim.o.lines - h) / 2), col = math.floor((vim.o.columns - w) / 2),
-    })
+    }
+end
+
+local function float(buf, title, help)
+    local win = api.nvim_open_win(buf, true, float_config(title, help))
     vim.wo[win].winblend = 0
     vim.keymap.set("n", "q", function() api.nvim_win_hide(win) end, { buffer = buf, desc = "Close AI window" })
     return win
@@ -199,6 +203,39 @@ api.nvim_create_autocmd("VimLeavePre", {
     end,
 })
 
+local terminal_help = "Ctrl-\\ Ctrl-n then q hide • Space a x stop"
+local function layout(session)
+    if session.side and vim.o.columns >= 100 then
+        return { split = "right", win = -1, width = math.min(80, math.floor(vim.o.columns * 0.4)), style = "minimal" }
+    end
+    return float_config(session.title, terminal_help)
+end
+
+local function show(session)
+    local origin = api.nvim_get_current_win()
+    local win = api.nvim_open_win(session.buf, true, layout(session))
+    vim.wo[win].winblend = 0
+    vim.keymap.set("n", "q", function()
+        api.nvim_win_hide(win)
+        if api.nvim_win_is_valid(origin) then api.nvim_set_current_win(origin) end
+    end, { buffer = session.buf, desc = "Hide AI terminal" })
+end
+
+function M.toggle_layout()
+    local root = project(true)
+    if not root then return end
+    local name = vim.b.ai_chat_provider or provider
+    local chat = name and sessions[root .. "\n" .. name .. " chat"]
+    if not chat or not running[chat.buf] then return warn("Open chat with Space a i first") end
+    local win = fn.bufwinid(chat.buf)
+    if win == -1 then return warn("Resume chat with Space a i first") end
+    if vim.o.columns < 100 and api.nvim_win_get_config(win).relative ~= "" then
+        return warn("Side chat needs at least 100 columns")
+    end
+    chat.side = api.nvim_win_get_config(win).relative ~= ""
+    api.nvim_win_set_config(win, layout(chat))
+end
+
 function M.terminal(kind)
     local root = project(kind == "chat")
     if not root then return end
@@ -206,7 +243,6 @@ function M.terminal(kind)
     local key = root .. "\n" .. (kind == "agent" and "agent" or provider .. " chat")
     local existing = sessions[key]
     local title = provider .. " " .. kind .. " • " .. root
-    local help = "Ctrl-\\ Ctrl-n then q hide • Space a x stop"
     if existing then
         if not running[existing.buf] or not api.nvim_buf_is_valid(existing.buf) then
             return warn("Previous AI job is stopping. Try again after it exits.")
@@ -218,7 +254,7 @@ function M.terminal(kind)
         end
         local win = fn.bufwinid(existing.buf)
         if win ~= -1 then return api.nvim_win_hide(win) end
-        float(existing.buf, existing.title, help)
+        show(existing)
         return vim.cmd.startinsert()
     end
     if not confirm(provider, "Open " .. kind, root) then return end
@@ -244,6 +280,8 @@ function M.terminal(kind)
     local buf = api.nvim_create_buf(false, true)
     vim.bo[buf].bufhidden = "hide"
     vim.b[buf].ai_root = root
+    local session = { buf = buf, name = provider, title = title }
+    if kind == "chat" then vim.b[buf].ai_chat_provider = provider end
     opts.term = true
     opts.on_exit = function()
         running[buf], sessions[key] = nil, nil
@@ -254,7 +292,7 @@ function M.terminal(kind)
         end
     end
     local ok, job = pcall(function()
-        float(buf, title, help)
+        show(session)
         return fn.jobstart(cmd, opts)
     end)
     if not ok or job <= 0 then
@@ -263,7 +301,7 @@ function M.terminal(kind)
         return warn("Could not start " .. provider)
     end
     if base then starts[root] = base end
-    sessions[key] = { buf = buf, name = provider, title = title }
+    sessions[key] = session
     track(buf, fn.jobpid(job))
     vim.keymap.set("n", "<leader>ax", function() stop(buf) end, { buffer = buf, desc = "Stop AI terminal" })
     vim.cmd.startinsert()

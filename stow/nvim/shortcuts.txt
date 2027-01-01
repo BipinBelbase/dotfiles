@@ -45,6 +45,7 @@ Space a e (plan) | Approve plan and request a replacement | <leader>ae
 Space a y / Space a n (review) | Accept or reject displayed hunk | <leader>ay,<leader>an
 Space a j / Space a k (review) | Next or previous pending hunk | <leader>aj,<leader>ak
 Space a i / Space a a | Toggle restricted AI chat (same session) | plugin:<leader>ai,plugin:<leader>aa
+Space a w | Switch visible AI chat between float and right split | plugin:<leader>aw
 Space a c | Toggle the worktree coding agent | plugin:<leader>ac
 Enter / Esc / Ctrl+c (AI question) | Continue to confirmation or cancel | <CR>,<Esc>,<C-c>
 Space a r | Review Git changes since clean agent start | plugin:<leader>ar
