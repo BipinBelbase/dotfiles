@@ -311,6 +311,7 @@ local function layouts(buf)
     vim.o.columns = width
 end
 local chat = terminal(" ai", first)
+assert(vim.b[chat].ai_root == first)
 assert(read("log"):find("--sandbox workspace-write", 1, true))
 local codex_chat = assert(read("log"):match("[^\n]*--sandbox workspace%-write[^\n]*"))
 assert(not codex_chat:find("--disable shell_tool", 1, true))

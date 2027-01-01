@@ -273,7 +273,9 @@ function M.terminal(kind)
     if not provider then return warn("Choose a provider with Space a s") end
     local key = root .. "\n" .. (kind == "agent" and "agent" or provider .. " chat")
     local existing = sessions[key]
+    local current = kind == "chat" and vim.bo.buftype == "" and api.nvim_buf_get_name(0) or ""
     local title = provider .. " " .. kind .. " • " .. root
+    if current ~= "" then title = title .. " • " .. vim.fn.fnamemodify(current, ":~:.") end
     if existing then
         if not running[existing.buf] or not api.nvim_buf_is_valid(existing.buf) then
             return warn("Previous AI job is stopping. Try again after it exits.")
