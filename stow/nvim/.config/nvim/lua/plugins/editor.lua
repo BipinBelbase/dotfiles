@@ -124,7 +124,7 @@ return {
                 preset = "none",
                 ["<C-y>"] = { "accept", "fallback" },
                 ["<C-p>"] = { "select_prev", "fallback" },
-                ["<C-n>"] = { "select_next" },
+                ["<C-n>"] = { "select_next", "fallback_to_mappings" },
                 ["<C-e>"] = { "cancel", "fallback" },
                 ["<C-space>"] = {},
             })
@@ -155,6 +155,25 @@ return {
                 -- db = require("harpoon.persist.sqlite"), -- use SQLite to persist
             },
         },
+        config = function(_, opts)
+            local harpoon = require("harpoon")
+            harpoon:setup(opts)
+
+            -- Harpoon keeps lists by cwd but normally reads just the first cwd's file.
+            -- Give each list its own native store, including when syncing on exit.
+            local stores = { [opts.settings.key()] = harpoon.data }
+            local function store(key)
+                if not stores[key] then
+                    stores[key] = require("harpoon.data").Data:new(harpoon.config)
+                end
+                return stores[key]
+            end
+            harpoon.data = {
+                data = function(_, key, name) return store(key):data(key, name) end,
+                update = function(_, key, name, values) store(key):update(key, name, values) end,
+                sync = function() store(opts.settings.key()):sync() end,
+            }
+        end,
         keys = function()
             local keys = {
                 -- disable LazyVim’s default "<leader>H" mapping

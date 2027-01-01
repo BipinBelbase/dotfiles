@@ -37,13 +37,24 @@ set -eu
 test -z "${ANTHROPIC_API_KEY-}${OPENAI_API_KEY-}" || exit 7
 echo "${0##*/} $PWD $*" >> "$HOME/log"
 case "$*" in
+  --version) read -r version < "$HOME/version"; echo "$version (Claude Code)"; exit 0 ;;
+  *"mcp list --json"*) read -r servers < "$HOME/mcp"; echo "$servers"; exit 0 ;;
   *"login status"*) read -r status < "$HOME/status"; echo "$status" >&2; exit 0 ;;
   *"auth status"*) read -r status < "$HOME/status"; echo "$status"; exit 0 ;;
   *--ephemeral*|*--no-session-persistence*)
+    if [ "${0##*/}" = claude ]; then
+      test "$CLAUDE_CODE_DISABLE_ATTACHMENTS" = 1
+      test "$CLAUDE_CODE_DISABLE_TERMINAL_TITLE" = 1
+    fi
     while IFS= read -r line || [ -n "$line" ]; do echo "$line"; done > "$HOME/in"
     read -r reply < "$HOME/reply"
     case "$reply" in
       wait) echo "$$" > "$HOME/pid"; exec /bin/sleep 20 ;;
+      resistant)
+        trap '' TERM HUP
+        /bin/sleep 15 &
+        echo "$$ $!" > "$HOME/pair"
+        wait ;;
       offline) exit 1 ;;
       *) echo "$reply" ;;
     esac ;;
@@ -58,14 +69,24 @@ assert(vim.uv.fs_symlink(fn.exepath("git"), bin .. "/git"))
 vim.env.PATH = bin
 vim.env.OPENAI_API_KEY, vim.env.ANTHROPIC_API_KEY = "test", "test"
 mock("codex")
-local choice, approve, warning = 1, true, ""
+write("mcp", "[]")
+local choice, approve, warning, conflict = 1, true, "", 1
 vim.ui.select = function(items, _, cb) cb(items[choice]) end
-vim.ui.input = function(_, cb) cb("Explain or plan") end
-fn.confirm = function() return approve and 2 or 1 end
+vim.ui.input = function() error("AI questions must bypass shared input history") end
+fn.confirm = function(_, buttons)
+    if buttons:find("Resume") then return conflict end
+    return approve and 2 or 1
+end
 vim.notify = function(msg) warning = msg end
 local function keys(sequence)
     warning = ""
     api.nvim_feedkeys(vim.keycode(sequence), "mx", false)
+    if vim.bo.filetype == "ai_prompt" then
+        assert(not vim.bo.swapfile and not vim.bo.undofile and vim.bo.bufhidden == "wipe")
+        vim.cmd.stopinsert()
+        api.nvim_buf_set_lines(0, 0, -1, false, { "Explain or plan" })
+        api.nvim_feedkeys(vim.keycode("<CR>"), "mx", false)
+    end
     assert(vim.v.errmsg == "", vim.v.errmsg)
 end
 local function edit(file) vim.cmd.edit(fn.fnameescape(file)) end
@@ -105,11 +126,20 @@ write("status", "API key")
 keys(" ae")
 assert(warning:find("unconfirmed") and fn.filereadable(home .. "/in") == 0, warning)
 write("status", "Logged in using ChatGPT")
+if vim.env.AI_SHUTDOWN then
+    write("reply", "resistant")
+    keys(" ae")
+    expect("Waiting")
+    wait(function() return fn.getfsize(home .. "/pair") > 0 end)
+    vim.cmd.qa({ bang = true })
+end
 write("reply", "Answer")
 keys(" ae")
 expect("Answer")
 assert(read("in"):find("whole file") and read("in"):find("unsaved before"))
 assert(read("log"):find("--sandbox read-only", 1, true))
+assert(read("log"):find("--disable multi_agent_v2", 1, true))
+assert(read("log"):find("agents.enabled=false", 1, true))
 assert(read("log"):find('login status -c cli_auth_credentials_store="auto"', 1, true))
 assert(read("log"):find('--ignore-user-config -c cli_auth_credentials_store="auto"', 1, true))
 keys("q")
@@ -207,12 +237,28 @@ local function terminal(key, root)
     assert(api.nvim_buf_is_valid(buf))
     return buf
 end
+write("mcp", '[{"name":"configured"}]')
+keys(" ai")
+assert(warning:find("MCP") and api.nvim_get_current_buf() == original)
+write("mcp", "[]")
 local agent = terminal(" ac", first)
-local chat = terminal(" aa", first)
+local chat = terminal(" ai", first)
+assert(terminal(" aa", first) == chat and terminal(" ai", first) == chat)
+assert(fn.maparg(" ai", "x") == "" and fn.maparg(" aa", "x") == "")
 assert(agent ~= chat and terminal(" ac", first) == agent)
 assert(read("log"):find(first .. " ", 1, true))
 edit(second .. "/src/main.lua")
-assert(terminal(" ac", second) ~= agent)
+local other = terminal(" ac", second)
+assert(other ~= agent)
+-- Switching providers must stop only the writer for the current worktree.
+local other_job = vim.b[other].terminal_job_id
+choice, conflict = 2, 3
+keys(" as")
+keys(" ac")
+wait(function() return fn.jobwait({ other_job }, 0)[1] ~= -1 end)
+assert(fn.jobwait({ vim.b[agent].terminal_job_id }, 0)[1] == -1)
+choice, conflict = 1, 1
+keys(" as")
 edit(path)
 fn.writefile({ "tracked change" }, path)
 fn.writefile({ "untracked contents" }, first .. "/extra")
@@ -225,16 +271,28 @@ keys(" as")
 keys(" aa")
 assert(warning:find("missing"), warning)
 mock("claude")
+keys(" ac")
+assert(api.nvim_get_current_buf() == original and vim.b.terminal_job_id == nil)
+conflict = 2
+assert(terminal(" ac", first) == agent)
+for _, version in ipairs({ "2.1.233", "unknown" }) do
+    write("version", version)
+    keys(" ai")
+    assert(warning:find("version"), warning)
+end
+write("version", "2.1.290")
 write("status", '{"loggedIn":true,"authMethod":"api_key"}')
 keys(" aa")
 assert(warning:find("unconfirmed"), warning)
 write("status", '{"loggedIn":true,"authMethod":"claude.ai"}')
-assert(terminal(" aa", first) ~= chat)
+local claude = terminal(" aa", first)
+assert(claude ~= chat and terminal(" ai", first) == claude)
 choice = 1
 write("reply", "Claude answer")
 keys(" ae")
 expect("Claude answer")
 assert(read("log"):find("--strict-mcp-config", 1, true))
+assert(read("log"):find('"autoContinueAtUsageLimit":false', 1, true))
 assert(read("log"):find("--tools  --disable-slash-commands -p --no-session-persistence", 1, true))
 keys("q")
 write("reply", "offline")
@@ -249,4 +307,9 @@ local id = vim.b.terminal_job_id
 vim.cmd.stopinsert()
 keys(" ax")
 wait(function() return fn.jobwait({ id }, 0)[1] ~= -1 end)
+keys("q")
+edit(dir .. "/saved")
+local before = read("log")
+keys(" ae")
+assert(warning:find("Git") and read("log") == before, warning)
 print("AI entry points passed")

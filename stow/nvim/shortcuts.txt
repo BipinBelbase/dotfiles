@@ -7,7 +7,7 @@ Space f F (N) | Search files under home including hidden files | plugin:<leader>
 Space f r (N) | Replace current word throughout file | <leader>fr
 Space f R (N) | Recent files; reapplied after Telescope loads | <leader>fR
 Ctrl+F (N) | Project picker in tmux; tmux normally intercepts | <C-f>
-Space f x (N) | Make current file executable; filename quoting is limited | <leader>fx
+Space f x (N) | Make the current file executable with a shell-escaped path | <leader>fx
 Ctrl+q (N) | Close editor window; unsaved buffers can block it | <C-q>
 Space Space (N) | Disabled; use Space f f | <leader><leader>
 Space y (N/V) | Yank motion or selection to system clipboard | <leader>y
@@ -33,8 +33,8 @@ Ctrl+n / Ctrl+p (I) | Blink next/previous suggestion | blink:<C-n>,blink:<C-p>
 Ctrl+y / Ctrl+e (I) | Blink accepts/cancels suggestion | blink:<C-y>,blink:<C-e>
 Ctrl+Space (I) | No Blink action; intercepted by tmux prefix | blink:<C-space>
 Ctrl+k (N) | Toggle LSP signature help | <C-k>
-Ctrl+n (signature) | Cycle function signatures when active | signature:<C-n>
-Space c b (N) | Show diagnostic at cursor | <leader>cb
+Ctrl+n (signature) | Cycle active signatures when the completion list is closed | signature:<C-n>
+Space c b (N) | Show the current error in a float | <leader>cb
 Space j/k (N) | Next/previous diagnostic | <leader>j,<leader>k
 Ctrl+arrows (N) | Resize split by two | <C-Up>,<C-Down>,<C-Left>,<C-Right>
 Space c u | Toggle UndoTree | plugin:<leader>cu
@@ -44,14 +44,16 @@ Space a e (N/V) | Explain or plan a refactor of this file or selected lines | pl
 Space a e (plan) | Approve plan and request a replacement | <leader>ae
 Space a y / Space a n (review) | Accept or reject displayed hunk | <leader>ay,<leader>an
 Space a j / Space a k (review) | Next or previous pending hunk | <leader>aj,<leader>ak
-Space a a / Space a c | Toggle AI chat or project agent | plugin:<leader>aa,plugin:<leader>ac
+Space a i / Space a a | Toggle restricted AI chat (same session) | plugin:<leader>ai,plugin:<leader>aa
+Space a c | Toggle the worktree coding agent | plugin:<leader>ac
+Enter / Esc / Ctrl+c (AI question) | Continue to confirmation or cancel | <CR>,<Esc>,<C-c>
 Space a r | Review Git changes since clean agent start | plugin:<leader>ar
 Space a x (AI float) | Stop request, review or native terminal | <leader>ax
 q (AI float, N) | Hide live terminal, cancel request or close review | q
-Space t t | Open floating shell | <leader>tt
+Space t t | Open a fresh shell, checking for active jobs first | <leader>tt
 Space r l | Start a detached live-server session | <leader>rl
 Ctrl+backslash then Ctrl+n | Leave terminal input; q closes shell float |
-q (float, N) | Close shell float; use :close for run output if q fails | q
+q (float, N) | End idle shell or close run output. Keep active shell jobs unless you confirm Stop | q
 Space D b / D B | Debug: toggle/set conditional breakpoint (requires adapter) |
 Space D c / Space D a / Space D C | Debug: continue/run with args/run to cursor |
 Space D i / D O / D o | Debug: step into/over/out |

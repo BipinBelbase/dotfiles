@@ -90,6 +90,17 @@ PYTHON
   assert_status 0
 }
 
+@test "Neovim Space rr compiles and runs C++ files with literal shell characters" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  command -v g++ >/dev/null || skip "g++ missing"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.10") | cquit | endif' -c qa || skip "needs Neovim 0.10"
+  run env RUNNER_REPO="$REPO_ROOT" RUNNER_TEST_DIR="$SANDBOX" RUNNER_SCENARIO=cpp \
+    nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_runner.lua"
+  assert_status 0
+}
+
 @test "Neovim Space rr runs Python in the uv project, then the nearest .venv" {
   command -v nvim >/dev/null || skip "Neovim missing"
   load helpers/common
@@ -149,5 +160,70 @@ LUA
   setup_sandbox
   nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.12") | cquit | endif' -c qa || skip "needs Neovim 0.12"
   run env -u CODEX_HOME -u CLAUDE_CONFIG_DIR nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_ai.lua"
+  assert_status 0
+}
+
+@test "Neovim Space tt ends idle shells and checks before stopping active jobs" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.10") | cquit | endif' -c qa || skip "needs Neovim 0.10"
+  printf '%s\n' '#!/bin/sh' 'exec /bin/bash --noprofile --norc -i' > "$STUB_BIN/bash"
+  chmod +x "$STUB_BIN/bash"
+  run env SHELL="$STUB_BIN/bash" BASH_ENV= nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_shell.lua"
+  assert_status 0
+  [ -f "$HOME/checked" ]
+  if [[ -x /bin/zsh ]]; then
+    mv "$HOME/checked" "$HOME/bash-checked"
+    printf '%s\n' '#!/bin/sh' 'exec /bin/zsh -f -i' > "$STUB_BIN/zsh"
+    chmod +x "$STUB_BIN/zsh"
+    run env SHELL="$STUB_BIN/zsh" nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_shell.lua"
+    assert_status 0
+    [ -f "$HOME/checked" ]
+  fi
+}
+
+@test "Neovim Harpoon preserves separately saved pins across directories and restarts" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  [[ -d ${NVIM_TEST_PLUGINS:-}/harpoon && -d ${NVIM_TEST_PLUGINS:-}/plenary.nvim ]] || skip "provide NVIM_TEST_PLUGINS with pinned Harpoon and Plenary"
+  load helpers/common
+  setup_sandbox
+  for folder in A B; do
+    mkdir "$SANDBOX/$folder"
+    touch "$SANDBOX/$folder/one.lua" "$SANDBOX/$folder/two.lua"
+    run nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_pins.lua" "$folder"
+    assert_status 0
+  done
+  for order in AB BA; do
+    run nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_pins.lua" "$order"
+    assert_status 0
+  done
+}
+
+@test "Neovim exit cancels a resistant AI request and its child" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.12") | cquit | endif' -c qa || skip "needs Neovim 0.12"
+  run env -u CODEX_HOME -u CLAUDE_CONFIG_DIR AI_SHUTDOWN=1 nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_ai.lua"
+  assert_status 0
+  read -r parent child < "$HOME/pair"
+  for pid in "$parent" "$child"; do
+    for ((attempt = 0; attempt < 40; attempt++)); do
+      state=$(ps -p "$pid" -o state= 2>/dev/null || true)
+      [[ -z $state || $state = Z* ]] && break
+      sleep 0.05
+    done
+    [[ -z $state || $state = Z* ]]
+  done
+}
+
+@test "Neovim Ctrl+n prefers Blink in both LSP attachment orders" {
+  command -v nvim >/dev/null || skip "Neovim missing"
+  [[ -d ${NVIM_TEST_PLUGINS:-}/blink.cmp ]] || skip "provide NVIM_TEST_PLUGINS with pinned Blink"
+  load helpers/common
+  setup_sandbox
+  nvim --headless -u NONE -i NONE -c 'if !has("nvim-0.11") | cquit | endif' -c qa || skip "needs Neovim 0.11"
+  run nvim --headless -u NONE -i NONE --noplugin -l "$REPO_ROOT/tests/nvim_completion.lua"
   assert_status 0
 }

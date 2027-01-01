@@ -197,7 +197,6 @@ do
 
         local ft = vim.bo.filetype
         local file = vim.fn.expand("%:p")
-        local stem = vim.fn.expand("%:p:r")
         -- Docker refuses paths and capitals in an image name, so use the folder's name.
         local image = vim.fn.fnamemodify(file, ":h:t"):lower():gsub("[^a-z0-9]+", "-"):gsub("^%-", ""):gsub("%-$", "")
         if image == "" then
@@ -206,9 +205,14 @@ do
 
         -- Pass paths as argv, never as shell source. Only chained commands
         -- need a shell; their script is constant and receives positional args.
+        local compile = [[
+            dir=$(mktemp -d "${TMPDIR:-/tmp}/nvim-run.XXXXXXXX") || exit 1
+            trap 'rm -f "$dir/program"; rmdir "$dir"' EXIT
+            "$1" "$2" -o "$dir/program" && "$dir/program"
+        ]]
         local cmd_map = {
-            c = { "bash", "-c", 'gcc "$1" -o "$2" && "$2"', "runner", file, stem },
-            cpp = { "bash", "-c", 'g++ "$1" -o "$2" && "$2"', "runner", file, stem },
+            c = { "bash", "-c", compile, "runner", "gcc", file },
+            cpp = { "bash", "-c", compile, "runner", "g++", file },
             python = python_command(file),
             java = {
                 "bash",
@@ -250,26 +254,54 @@ do
 end
 
 -- Floating Terminal with <leader>tt (Space + t + t)
--- Store floating terminal state
-local float_term = { buf = nil, win = nil }
--- Function to close the terminal
-local function close_float()
-    if float_term.win and vim.api.nvim_win_is_valid(float_term.win) then
-        vim.api.nvim_win_close(float_term.win, true)
-        float_term.win = nil
-        float_term.buf = nil
+local shell
+
+-- A sleeping foreground shell with no children is the ordinary idle case.
+-- An exec'd program, background child or incomplete process listing needs consent.
+local function idle(term)
+    if not vim.tbl_contains({ "bash", "zsh", "sh", "dash", "fish" }, term.name) then return false end
+    local result = vim.system({ "/bin/ps", "-A", "-o", "pid=,ppid=,pgid=,tpgid=,state=,comm=" },
+        { text = true }):wait(1000)
+    if result.code ~= 0 then return false end
+    local waiting = false
+    for line in result.stdout:gmatch("[^\n]+") do
+        local pid, parent, group, foreground, state, name =
+            line:match("^%s*(%d+)%s+(%d+)%s+(%d+)%s+(%-?%d+)%s+(%S+)%s+(.+)$")
+        if not pid or parent == term.pid then return false end
+        if pid == term.pid then
+            waiting = group == pid and foreground == pid and state:sub(1, 1) == "S"
+                and vim.fs.basename(name) == term.name
+        end
     end
+    return waiting
 end
 
--- Function to open terminal in a floating window
-local function open_floating_terminal()
-    close_float()
-    float_term.buf = vim.api.nvim_create_buf(false, true)
+local function close_shell(exiting)
+    local term = shell
+    if not term then return true end
+    local status = vim.fn.jobwait({ term.job }, 0)[1]
+    if status == -2 then return false end
+    if status == -1 then
+        local ok, waiting = pcall(idle, term)
+        if not ok or not waiting then
+            local choice = vim.fn.confirm("Shell may have running jobs. Stop the shell and its jobs?", "&Keep\n&Stop", 1)
+            if choice ~= 2 then return false end
+        end
+        vim.fn.jobstop(term.job)
+    end
+    shell = nil
+    if not exiting and vim.api.nvim_buf_is_valid(term.buf) then
+        vim.api.nvim_buf_delete(term.buf, { force = true })
+    end
+    return true
+end
+
+local function show_shell(buf)
     local width = math.floor(vim.o.columns * 0.7)
     local height = math.floor(vim.o.lines * 0.60)
     local row = math.floor((vim.o.lines - height) / 2)
     local col = math.floor((vim.o.columns - width) / 2)
-    float_term.win = vim.api.nvim_open_win(float_term.buf, true, {
+    local win = vim.api.nvim_open_win(buf, true, {
         relative = "editor",
         width = width,
         height = height,
@@ -278,16 +310,47 @@ local function open_floating_terminal()
         style = "minimal",
         border = "rounded",
     })
-    -- Open terminal in the buffer
-    vim.fn.termopen(os.getenv("SHELL") or "bash")
-    vim.cmd("startinsert")
-    -- Close with 'q'
-    vim.api.nvim_buf_set_keymap(float_term.buf, "n", "q", "", {
-        callback = close_float,
-        noremap = true,
-        silent = true,
+    vim.api.nvim_create_autocmd("WinClosed", {
+        pattern = tostring(win), once = true,
+        callback = vim.schedule_wrap(function()
+            if shell and shell.buf == buf and vim.fn.bufwinid(buf) == -1 and not close_shell() then
+                show_shell(buf)
+            end
+        end),
     })
 end
+
+local function open_floating_terminal()
+    if not close_shell() then return end
+    local buf = vim.api.nvim_create_buf(false, true)
+    show_shell(buf)
+    local executable = os.getenv("SHELL") or "bash"
+    local ok, job = pcall(vim.fn.jobstart, { executable }, { term = true })
+    if not ok or job <= 0 then
+        vim.api.nvim_buf_delete(buf, { force = true })
+        return vim.notify("Could not start " .. executable, vim.log.levels.ERROR)
+    end
+    shell = { buf = buf, job = job, pid = tostring(vim.fn.jobpid(job)), name = vim.fs.basename(executable) }
+    vim.keymap.set("n", "q", close_shell, { buffer = buf, silent = true })
+    vim.cmd.startinsert()
+end
+
+vim.api.nvim_create_autocmd("ExitPre", {
+    callback = function()
+        if close_shell(true) then return end
+        -- ExitPre errors cannot veto :qa!. Moving the quit target out of
+        -- the current tab does. Drop only the temporary view on the next tick.
+        local original = vim.api.nvim_get_current_win()
+        vim.cmd("noautocmd tab split")
+        local temporary = vim.api.nvim_get_current_win()
+        vim.schedule(function()
+            if vim.api.nvim_win_is_valid(original) then vim.api.nvim_set_current_win(original) end
+            if temporary ~= original and vim.api.nvim_win_is_valid(temporary) then
+                vim.api.nvim_win_hide(temporary)
+            end
+        end)
+    end,
+})
 
 -- 🧠 Keybinding to <leader>tt (space t t)
 vim.keymap.set("n", "<leader>tt", open_floating_terminal, {

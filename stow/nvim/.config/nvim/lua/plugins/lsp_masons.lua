@@ -76,15 +76,30 @@ return {
     },
     {
         "ray-x/lsp_signature.nvim",
-        -- event = "InsertEnter",
         event = "LspAttach",
+        init = function()
+            -- Blink can load either before or after the first signature-capable client.
+            -- Keep this Insert-only so Select-mode snippet controls stay untouched.
+            local select_signature_key = "<C-n>"
+            vim.api.nvim_create_autocmd("LspAttach", {
+                callback = function(ev)
+                    local client = vim.lsp.get_client_by_id(ev.data.client_id)
+                    if not client or not client:supports_method("textDocument/signatureHelp", ev.buf) then return end
+                    vim.keymap.set("i", select_signature_key, function()
+                        local cmp = package.loaded["blink.cmp"]
+                        if cmp and cmp.is_menu_visible() then return cmp.select_next() end
+                        local signature = require("lsp_signature")
+                        if signature.status_line().label ~= "" then signature.signature({ trigger = "NextSignature" }) end
+                    end, { buffer = ev.buf, desc = "Next completion or active signature" })
+                end,
+            })
+        end,
         opts = {
             bind = true,
             timer_interval = 200,
             auto_close_after = 3,
             hint_enable = false,
             always_trigger = false,
-            select_signature_key = "<C-n>",
             handler_opts = {
                 border = "rounded",
             },

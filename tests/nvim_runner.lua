@@ -12,10 +12,16 @@ local function run()
     end
     local filetype = "python"
     local contents = { "print('runner-ok')" }
-    if scenario == "compile" then
-        file = directory .. "/O'Brien $(touch runner-injected).c"
-        filetype = "c"
-        contents = { "#include <stdio.h>", 'int main(void) { puts("runner-ok"); return 0; }' }
+    if scenario == "compile" or scenario == "cpp" then
+        filetype = scenario == "cpp" and "cpp" or "c"
+        local stem = directory .. "/O'Brien $(touch runner-injected)"
+        file = stem .. "." .. filetype
+        vim.fn.writefile({ "keep this sibling" }, stem)
+        contents = {
+            "#include <stdio.h>",
+            'int main(int argc, char **argv) { FILE *f = fopen("binary-path", "w");',
+            'fputs(argv[0], f); fclose(f); puts("runner-ok"); return 0; }',
+        }
     end
     if scenario == "dockerfile" or scenario == "make" then
         -- Print the arguments instead of building anything.
@@ -71,6 +77,14 @@ local function run()
         assert(vim.deep_equal(vim.fn.readfile(directory .. "/args"), expected), "wrong arguments")
     end
     assert(vim.fn.filereadable(directory .. "/runner-injected") == 0, "filename executed shell substitution")
+
+    if filetype == "c" or filetype == "cpp" then
+        local stem = vim.fn.fnamemodify(file, ":r")
+        assert(vim.deep_equal(vim.fn.readfile(stem), { "keep this sibling" }), "runner overwrote a sibling")
+        local binary = vim.fn.readfile(directory .. "/binary-path")[1]
+        assert(not vim.startswith(binary, directory .. "/"), "binary in project")
+        assert(vim.wait(3000, function() return vim.uv.fs_stat(binary) == nil end), "binary left behind")
+    end
 
     if scenario == "close" then
         vim.cmd("stopinsert")

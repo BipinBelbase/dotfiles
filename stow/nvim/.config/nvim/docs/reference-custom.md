@@ -16,7 +16,7 @@ Start in Normal mode unless a row says otherwise. Space is the leader. Case matt
 | `Space f r` | Find and replace the word under the cursor throughout the file | Reapplied after Telescope loads |
 | `Space f R` | Open recent files | Reapplied after Telescope loads |
 | `Ctrl+f` | Open a tmux window running your project sessionizer; otherwise print “Not in a tmux session” | Normal mode only; replaces forward page scrolling there |
-| `Space f x` | Make the current file executable | Runs chmod on the file; current mapping does not quote the filename |
+| `Space f x` | Make the current file executable | Passes the shell-escaped filename to chmod |
 | `Ctrl+q` | Close the current Neovim window with ordinary unsaved-change protection | Can be intercepted by terminal flow control |
 
 `Space Space` stays disabled even after Telescope loads. Use **Space f f** to find project files.
@@ -75,7 +75,7 @@ These completion keys apply while typing with Blink's menu active.
 | `Ctrl+e` | Cancel completion; fall back when appropriate |
 | `Ctrl+Space` | No Blink action in your custom Insert-mode map; tmux uses it as prefix |
 | `Ctrl+k` in Normal mode | Toggle the lsp_signature floating help window |
-| `Ctrl+n` while signature help handles input | Cycle available function signatures; this overlaps completion's next-item key |
+| `Ctrl+n` while signature help handles input | Cycle available signatures when the Blink list is closed. A visible list gets priority |
 
 You use Blink's `none` key preset: do not assume generic Tab/Enter-to-accept instructions apply. Suggestions are not preselected or inserted automatically. Inline ghost text and automatic completion documentation are off. Signature help has a rounded, compact popup and requires an attached server.
 
@@ -100,14 +100,14 @@ For errors only, use the inherited **]e / [e**. For a whole-file list use **Spac
 | `Space r l` | Request a detached tmux session named live-server |
 | `Space r s` | Select a refactoring action after the refactoring plugin loads |
 
-In the shell opened by Space t t, **Ctrl+backslash, then Ctrl+n** leaves terminal-input mode; then **q** closes that float. Reopening Space t t creates a new shell; it is not a persistent terminal toggle.
+In **Space t t**, type `exit` or press **Ctrl+backslash, Ctrl+n**, then **q** to end the idle shell. Reopening starts a fresh shell. If a foreground or background job is running, or the process check is inconclusive, choose **Keep** to continue working. **Stop** ends the shell and can interrupt its jobs. The same check runs before replacing the shell or quitting the editor.
 
-The run-output float's q callback currently references a local function as though it were global. Use **Ctrl+backslash, Ctrl+n**, then **:close** to close that output window instead. See the settings page for runner limitations.
+In the **Space r r** output window, **Ctrl+backslash, Ctrl+n**, then **q** closes the float. Interrupt a long-running command first if you want it stopped. In [AI terminals](../REFERENCE.md#on-demand-ai), **q** hides the session and **Space a x** stops it.
 
 | File type | Configured runner |
 | --- | --- |
-| C / C++ | gcc / g++, executable beside the source, then run |
-| Python | python3 on the current file |
+| C / C++ | gcc / g++, run a unique temporary binary and clean it up on exit |
+| Python | uv project with a lockfile, nearest executable .venv Python, then python3 |
 | Java | javac, then java using the source basename |
 | Rust | cargo run from the current directory |
 | JavaScript / TypeScript | node / npx ts-node |

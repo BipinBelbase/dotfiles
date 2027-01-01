@@ -61,11 +61,13 @@ Type normally for the same Blink list. AI stays idle until you ask. With Neovim 
 | Learn | Select a function with **V** or leave the whole file in scope. **Space a e** → **Explain only** → ask “How is this dependency resolved?” Check the provider and scope before confirming. **q** closes the answer. |
 | Refactor | **Space a e** → **Plan refactor**. Read the structure and risks. **q** cancels. **Space a e** in the plan requests a replacement after a second confirmation. |
 | Review one change | Read `-` old and `+` new lines. **Space a j/k** moves forward/back, **Space a y/n** accepts/rejects just that hunk. **Space a x** or **q** drops the rest. Accepted lines stay unsaved. Use **u** to undo or **Space f s** to save. |
-| Chat or work on the project | **Space a a** opens a restricted chat. **Space a c** opens a coding terminal in a clean Git worktree. Type your own prompt. The agent can write before review. |
-| Hide, resume or stop | In a terminal press **Ctrl+\\** then **Ctrl+n**. **q** hides it. Repeat the opening shortcut in that project with that provider to resume. **Space a x** stops the local job. In a pending ask, **Space a x** or **q** cancels it. |
+| Chat or work on the project | **Space a i** toggles restricted chat. **Space a a** is an alias for the same session. **Space a c** opens a coding terminal in a clean Git worktree. Type your own prompt. The agent can write before review. |
+| Hide, resume or stop | In a terminal press **Ctrl+\\** then **Ctrl+n**. **q** hides it. Repeat the shortcut in that project with that provider to resume. After switching providers, **Space a c** offers to resume or stop an existing agent. Stopping it leaves the new agent unopened. **Space a x** stops the local job. In a pending ask, **Space a x** or **q** cancels it. |
 | Inspect project changes | **Space a r** shows status and the tracked diff from the first clean agent start in this Neovim session. **q** closes. Use **Space g g** for normal Git work. |
 
-**Check before sending.** Visual mode limits replacements to whole selected lines. Both requests share the entire current buffer including unsaved text. Only confirm for a trusted project without sensitive text, extra billing, configured hooks or MCP servers. Review [the provider checks and limitations](../../../../docs/config-reference/AI_WORKFLOW.md) first. On a failure check the native CLI in **Space t t** or pick the other provider and ask again. Nothing retries or forwards the conversation.
+Type the question in the rounded prompt. **Enter** continues to confirmation. **Esc** or **Ctrl+c** cancels. The prompt bypasses shared input history. Native CLI sessions may keep their own records.
+
+**Check before sending.** Visual mode limits replacements to whole selected lines. Both requests share the entire current buffer including unsaved text. Only confirm for a trusted project without sensitive text, extra billing, configured hooks or MCP servers. Review [the provider checks and limitations](../../../../docs/config-reference/AI_WORKFLOW.md) first. On a failure check the native CLI in **Space t t** or pick the other provider and ask again. The Neovim helper never resends or forwards a conversation. Hiding the terminal leaves the CLI running.
 
 ## Remember the three layers
 

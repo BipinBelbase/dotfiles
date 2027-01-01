@@ -53,7 +53,7 @@ Filetype settings, EditorConfig, plugins and explicit runtime changes can overri
 - Netrw is configured as a tree, with no banner, browsing in the current window and a nominal width of 60. Snacks is also configured to replace Netrw, so the custom Netrw helper does not guarantee a Netrw view.
 - Snacks Explorer is configured with width 0.22, rounded borders and close-on-file-jump. The normal file search remains Telescope.
 - Your home-directory Telescope finder includes hidden files, a preview and an 80%-width/height dropdown configuration.
-- Harpoon uses branch harpoon2, a menu almost as wide as the editor, save-on-toggle, and a list key based on the working directory. Your config supplies `sync_on_toggle = false`; the installed plugin's documented setting is `sync_on_ui_close`, so do not treat the former spelling as a verified control.
+- Harpoon uses harpoon2, a wide menu and save-on-toggle. Each working directory reads and updates its existing Harpoon file independently. No pin migration is required.
 
 ## Completion, snippets and signatures
 
@@ -61,7 +61,7 @@ Filetype settings, EditorConfig, plugins and explicit runtime changes can overri
 - No automatic suggestion preselection or insertion; no completion ghost text; completion documentation does not open automatically. Menu/documentation/signature borders are rounded and opaque.
 - The merged configuration still has a separate Blink command-line preset and command-line ghost text. Insert-mode choices do not describe every command-line behavior.
 - LuaSnip is declared, with friendly snippets limited to Python, JavaScript, TypeScript and C when loaded. The inspected Blink configuration still selects its built-in `default` snippet preset; merely declaring LuaSnip does not prove Blink uses it.
-- lsp_signature loads on LspAttach. Its popup has at most 3 lines of height and 40 columns, up to 3 documentation lines, no inline hint, a 200-ms timer, configured auto-close value 3 and close timeout 3000 ms. Ctrl+n selects another signature, overlapping completion navigation.
+- lsp_signature loads on LspAttach. Its popup has at most 3 lines of height and 40 columns, up to 3 documentation lines, no inline hint, a 200-ms timer, configured auto-close value 3 and close timeout 3000 ms. Ctrl+n selects the next visible Blink suggestion first. With the list closed, it cycles active signatures.
 - Noice's separate signature integration is disabled. Normal Ctrl+k is your lsp_signature toggle; inherited gK is another route to LSP signature help.
 
 ## Languages, formatting and debugging
@@ -88,7 +88,7 @@ Your explicit Treesitter parser list contains Bash, HTML, CSS, JavaScript, TypeS
 
 ## Diagnostics
 
-You configure quiet diagnostics: inline virtual text off, LSP underlining off, no updates while inserting, sorted severity and custom error/warning/info icons. Separately, lazy.lua requests error-only signs and floating diagnostics.
+After LSP setup, messages appear on the cursor line. Errors and warnings have signs. Underlining and updates while inserting are off, and diagnostics are sorted by severity. Space c b opens an error-only float.
 
 These settings come from two places. The isolated startup snapshot showed underlining still on and severity sorting off before nvim-lspconfig loaded; the merged LSP options set underlining off and severity sorting on. Do not describe the startup snapshot as the final state in every code buffer. Open a code file and inspect `:lua print(vim.inspect(vim.diagnostic.config()))` if needed.
 
@@ -132,8 +132,8 @@ Other details that can explain surprising behavior:
 - **Signature toggle errors before an LSP attaches:** lsp_signature is configured for LspAttach. Normal Ctrl+k may not have usable signature context yet.
 - **Quitting and macros** — In Normal mode, use `Space q q` to quit all windows or `Ctrl+q` to close the current one. If the mapping times out, `q` followed by a register name starts recording. Press `q` once in Normal mode to stop recording. Which-key can keep a prefix active longer.
 - **Space d waits:** inherited Space dpp/dph/dps profiler bindings share your black-hole-delete prefix. Debugger remapping to uppercase D does not remove these profiler bindings.
-- **Runner q fails:** the runner's mapping calls a local close function by a global name. Exit terminal mode and use :close. The separately implemented Space tt close callback is valid.
-- **Runner paths / environments:** shell commands interpolate filenames, Java assumes a simple class layout, Make assumes a filename-derived target, and Docker derives a tag from an absolute stem. These helpers are not verified project build systems. Closing/recreating the terminal can also affect a running job.
+- **Runner and shell** — Leave terminal mode with Ctrl+backslash then Ctrl+n. In Space rr, q closes output and can leave a running command alive. In Space tt, q stops the idle shell. A process check asks before stopping jobs or an uncertain shell. Keep cancels that action. Use the shell's own jobs command to inspect background work.
+- **Runner paths** — Paths are passed as arguments. C and C++ use temporary binaries. Java assumes a simple class layout, Make uses the first target and Docker derives the image name from the directory.
 - **live-server message is optimistic:** its helper does not verify successful creation of the fixed-name tmux session. A duplicate name or missing executable can fail while the message still prints success.
 - **Ctrl+f belongs to the first layer that receives it:** tmux binds it without a prefix; when Neovim receives it, only Normal mode runs your picker. Outside tmux that custom mapping only displays a message.
 - **Space fc/fF vs cwd:** project-root search and current-directory search differ, especially with autochdir on. Space fF is specifically your home finder.
